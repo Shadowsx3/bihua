@@ -235,3 +235,19 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
 - [ ] Verify rotation, split view/Stage Manager window resize, and back/close
       paths do not leave the chrome hidden or flash it mid-transition.
 - [ ] Add focused iPhone/iPad UI checks.
+
+## Remaining parity gaps (release queue)
+
+- [ ] Word practice landscape canvas + real modal check result (in progress).
+- [ ] Full-screen chrome hiding for onboarding/quest/review on iPhone/iPad and Android.
+- [ ] Full guided tour beyond the four Home stops; add real anchors or curate steps. No sync/Google Play copy.
+- [ ] Android backup-format import; keep iOS JSON export/import and manual onboarding guidance.
+- [ ] ML Kit model management/download UI and Apple Pencil pressure support.
+- [ ] Mnemonic Studio and memory-palace screens.
+- [ ] Known-list import.
+- [ ] Clipboard actions and orientation lock.
+- [ ] Rate row on iOS once the App Store record exists.
+- [ ] Study-list import preview and delete confirmation (Android parity).
+- [ ] Contrast, TalkBack/VoiceOver, Dynamic Type/AX5, unique labels, 48dp/44pt sweep.
+- [ ] Spell quest visual/device screenshot pass (cast, guide, result, grimoire, tablet).
+- [ ] Final full iPhone/iPad suite, screenshots, Android AAB rebuild, archive/TestFlight.
