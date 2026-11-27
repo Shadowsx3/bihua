@@ -300,3 +300,24 @@ Root cause: the gift effect captured `bookGuide` in a `snapshotFlow`; because it
 was a plain local value, the flow never saw the asynchronously loaded guide, so
 the player was never started. The effect is now keyed on `bookGuide` and plays
 when it arrives. Tracked by `testGiftFinishesDrawingItsGuide`.
+
+## Performance pass (in progress)
+
+High-load paths that must stay off the main thread and bounded in memory:
+
+- [ ] Progress persistence must not serialize the whole JSON document on every
+      grade; coalesce writes and flush on background/termination.
+- [ ] Content cache: keep one/two parsed scripts, not all four dictionaries.
+- [ ] Guide shard cache: bounded LRU (32 shards ≈ 29 MB total).
+- [ ] XP/aggregation scans off the main thread.
+- [ ] Quest/backdrop/ink animation allocation audit.
+- [ ] Measure cold launch, script switch, 3180 grid, compare, quest on iPhone
+      and iPad.
+
+## QA status after the interrupted runs
+
+- Android phone: 10/12 completed scenarios passed; debug QA bridge manifest bug
+  fixed; 111 phone scenarios and all fold/tablet profiles still unrun.
+- iOS iPhone: 46/56 passed, 0 failures, 10 not run; iPad suite not started.
+- Both findings docs are merged: `docs/android-qa-findings.md`,
+  `docs/ios-qa-findings.md`.
