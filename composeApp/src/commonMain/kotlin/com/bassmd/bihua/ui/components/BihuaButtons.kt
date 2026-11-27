@@ -30,8 +30,10 @@ import androidx.compose.ui.unit.dp
 import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
+import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import com.bassmd.bihua.ui.theme.Sky
 import com.bassmd.bihua.ui.theme.TouchTarget
+import com.bassmd.bihua.ui.theme.relativeLuminance
 
 /** One spoken node for the whole action; the visual label stays a child. */
 private fun Modifier.actionLabel(
@@ -98,13 +100,25 @@ fun TonalAction(
     enabled: Boolean = true,
     accent: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
+    val dark = LocalBihuaPalette.current.isDark
+    // Keep the label legible: a translucent accent over dark paper is capped,
+    // and a solid pastel switches to dark ink.
+    val container = if (dark && accent.alpha < 0.99f) {
+        accent.copy(alpha = accent.alpha.coerceAtMost(0.40f))
+    } else {
+        accent
+    }
+    val content = when {
+        dark && accent.alpha >= 0.99f && accent.relativeLuminance() > 0.35 -> AccentInk
+        else -> InkDark
+    }
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
         colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = accent,
-            contentColor = InkDark,
+            containerColor = container,
+            contentColor = content,
         ),
         modifier = modifier.heightIn(min = TouchTarget).actionLabel(text, enabled, onClick),
     ) {

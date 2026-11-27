@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,7 +74,7 @@ fun StudyCalendarCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text("Practice days", style = MaterialTheme.typography.titleMedium, color = InkDark)
                     Text(
                         if (practiced == 0) "The first day you write starts the calendar."
@@ -82,6 +83,7 @@ fun StudyCalendarCard(
                         color = InkSoft,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 Pill(
                     if (practiced == 0) "None yet" else "$practiced practiced",
                     Sky.copy(alpha = 0.45f),
@@ -100,7 +102,7 @@ fun StudyCalendarCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(28.dp)
+                                .heightIn(min = 28.dp)
                                 .background(
                                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                                     RoundedCornerShape(8.dp),
@@ -196,7 +198,7 @@ private fun CalendarGrid(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(32.dp)
+                                .heightIn(min = 48.dp)
                                 .background(color.copy(alpha = if (wrote) 0.88f else 0.45f), RoundedCornerShape(8.dp))
                                 .then(
                                     if (day.date == today) {

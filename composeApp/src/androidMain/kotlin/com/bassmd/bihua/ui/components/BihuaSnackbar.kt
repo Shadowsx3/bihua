@@ -107,7 +107,6 @@ private fun BihuaSnackbar(data: SnackbarData) {
             if (data.visuals.withDismissAction) {
                 IconButton(
                     onClick = { data.dismiss() },
-                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         Icons.Rounded.Close,

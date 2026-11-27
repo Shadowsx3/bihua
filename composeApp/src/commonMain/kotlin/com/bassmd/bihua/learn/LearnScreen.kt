@@ -100,7 +100,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
@@ -818,7 +817,17 @@ fun LearnScreen(
                                     speechEnabled = speechEnabled,
                                     words = introWords,
                                     showWords = false,
-                                    characterSize = 220.sp,
+                                    // Keep the display glyph inside its halo:
+                                    // sp grows with Dynamic Type, so cap the
+                                    // painted growth at 1.3x to avoid clipping.
+                                    characterSize = (
+                                        220f * minOf(
+                                            androidx.compose.ui.platform.LocalDensity.current.fontScale,
+                                            1.3f,
+                                        ) /
+                                            androidx.compose.ui.platform.LocalDensity.current.fontScale
+                                            .coerceAtLeast(0.1f)
+                                        ).sp,
                                 )
                             }
                         } else {
@@ -1003,7 +1012,7 @@ fun LearnScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .clipToBounds(),
+                                .verticalScroll(rememberScrollState()),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             IntroCharacter(item, mode, onSpeak, speechEnabled, introWords)
@@ -1475,7 +1484,6 @@ private fun SessionTopBar(
             onAddReason?.let {
                 IconButton(
                     onClick = it,
-                    modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         Icons.Rounded.EditNote,
@@ -1654,7 +1662,12 @@ private fun IntroWords(
     val widthDp = with(androidx.compose.ui.platform.LocalDensity.current) {
         LocalWindowInfo.current.containerSize.width.toDp()
     }
-    val columns = if (widthDp >= 720.dp) 3 else 2
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val columns = when {
+        widthDp >= 720.dp -> 3
+        largeText -> 1
+        else -> 2
+    }
     Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -1744,6 +1757,7 @@ private fun IntroWordCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = InkSoft,
                             maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                     Text(
@@ -1751,6 +1765,7 @@ private fun IntroWordCard(
                         style = MaterialTheme.typography.headlineSmall,
                         color = InkDark,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     if (mode != StudyMode.JAPANESE) {
                         Text(
@@ -1758,6 +1773,7 @@ private fun IntroWordCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = InkSoft,
                             maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -1785,6 +1801,7 @@ private fun IntroWordCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1793,6 +1810,7 @@ private fun IntroWordCard(
                         style = MaterialTheme.typography.titleMedium,
                         color = InkDark,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     word.level?.let {
@@ -1809,6 +1827,7 @@ private fun IntroWordCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
                         maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
                 Text(
@@ -2634,7 +2653,6 @@ private fun MeaningReview(
                                     )
                                     IconButton(
                                         onClick = { onRemoveSynonym(synonym) },
-                                        modifier = Modifier.size(28.dp),
                                     ) {
                                         Icon(
                                             Icons.Rounded.Close,
@@ -3349,7 +3367,7 @@ private fun CompactToolChip(
             1.dp,
             if (active && enabled) accent.copy(alpha = 0.50f) else InkSoft.copy(alpha = 0.16f),
         ),
-        modifier = Modifier.height(40.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Row(
             Modifier.padding(horizontal = 10.dp),
@@ -3401,7 +3419,6 @@ private fun CanvasTools(
                     player.play()
                 },
                 enabled = player.strokeCount > 0,
-                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     Icons.Rounded.PlayArrow,

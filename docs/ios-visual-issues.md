@@ -64,3 +64,76 @@ debug app on iPhone 17 simulator, light and dark.
 
 - Home, Practice, and the quest gate/card look correct in light and dark.
 - No text overflow or broken rows found on Home.
+
+## Accessibility and contrast sweep — 27 Nov 2026 (`feat/a11y`)
+
+Evidence: `.qa/a11y/` (gitignored). iPhone 17, iPad Pro 11-inch, light,
+dark, and AX3 (`accessibility-extra-large`).
+
+### Fixed
+
+- **A11Y-01 P1 — Dictionary readings were invisible in dark mode.** The
+  readings used the fixed `AccentInk` (#15221A) on dark paper (#101712):
+  **1.11:1**. They now use the theme-aware `SkyInk`: **5.62:1** light,
+  **10.01:1** dark.
+- **A11Y-02 P1 — Home hero text failed in dark mode.** The bright Sky→Mint
+  card kept light `InkDark` copy in dark mode: **2.11:1** on Sky, **1.94:1**
+  on Mint. It now uses `AccentInk`: **6.9:1** and **7.5:1**.
+- **A11Y-03 P1 — Pills and tonal buttons failed on dark tinted fills.** Solid
+  pastel pills kept light text, and translucent pastel fills reached
+  **3.0–3.8:1**. `Pill` and `TonalAction` now pick the readable ink and cap
+  translucent accent fills at 0.40 in dark mode; measured dark pill fill
+  **5.02:1** and all six accents pass in `PaletteContrastTest`.
+- **A11Y-04 P2 — Selected character tiles lost their secondary text.** The
+  selected Sky tile used `InkSoft`: **2.61:1** dark. Selected tiles now use
+  `InkDark` (**4.73:1**) and a 0.45 fill.
+- **A11Y-05 P2 — Quest and word-practice status text on light parchment.**
+  Mint on parchment was **1.5:1**; Sky on card was **1.71:1**. Now
+  `QuestMoss` and `SkyInk`.
+- **A11Y-06 P2 — Android bottom tab label.** Active label on the Sky pill was
+  **4.44:1** dark; `InkBlack` gives **4.72:1**. Short labels were already used
+  above 1.15x.
+- **A11Y-07 P2 — Dark inactive known dots (Android).** The empty dot used
+  `surfaceVariant` on paper: **1.19:1** light / **1.46:1** dark. Android now
+  draws a hollow ring at `InkSoft` 0.8 alpha: **4.07:1** / **6.07:1**.
+- **A11Y-08 P1 — Icon-only clear button had no label.** The word-practice
+  eraser now announces "Clear ink".
+- **A11Y-09 P1 — Two mnemonic switches shared one label.** The palace-bar
+  switch is now "Show memory pages in lessons, palace bar".
+- **A11Y-10 P1 — Tap targets under 48dp.** Icon buttons in stroke playback,
+  word practice, the lesson top bar and canvas tools, the quest note and brush
+  tray, the grimoire pager, memory-level chips and snackbar dismiss are now
+  at least 48dp. Pager pills, quest "Go back", Progress day rows, Characters
+  action rows, the Home "See all" action and the study-tools preset chips were
+  raised to 48dp.
+- **A11Y-11 P1 — AX3 clipping and mid-word wraps.** Practice summary actions
+  now move to their own row and Guide/Order get full-width rows. Memory-level
+  chips moved to a `FlowRow` above 1.3x and no longer show "Shak/Soli/Stre".
+  The lesson display glyph is capped and the intro pane scrolls. Word cue
+  boxes scale with Dynamic Type. Character detail rows stack the label above
+  the value above 1.3x. Calendar cells grow instead of clipping. Stat and
+  reading labels gained ellipsis; the intro word grid drops to one column.
+- **A11Y-12 P2 — Quest result announcement.** The circle stage is a polite
+  live region, so "Your spell: …" is announced without moving focus.
+
+### Hand-off — files owned by visual-polish
+
+- **A11Y-13 P2 — `CharactersOverviewScreen.kt`: inactive known dots.** Fill is
+  `surfaceVariant`: **1.15:1** on light paper and **1.46:1** on dark paper. Use
+  the same hollow `Dot` ring added to `Components.kt`
+  (`border = InkSoft.copy(alpha = 0.8f)`, 1.5dp).
+- **A11Y-14 P2 — `CharactersOverviewScreen.kt`: tile status dot.** The 5dp dot
+  is the only status cue. On light cards Sky is **2.1:1**, Mint **1.63:1**,
+  Butter **1.25:1**, Rose **1.9:1**, Lilac **2.0:1** — all below 3:1. Add a
+  ring or the status word in light mode.
+- **A11Y-15 P3 — `CharactersOverviewScreen.kt`: detail label column.** The
+  110dp `DetailRow` label breaks "Frequency rank" mid-word above 1.3x; mirror
+  the stacking branch in the Android `CharactersScreen.kt`.
+- **A11Y-16 P3 — `CharactersOverviewScreen.kt`: AX3 search placeholder.**
+  "Search characters" truncates to "Search c…" at AX3. Use a shorter
+  placeholder at large text (the Settings field already fits).
+- **A11Y-17 P2 — `RootTabs.swift`: iPad floating tab bar.** VIS-13 still
+  stands: measure and raise the selected label contrast in light and dark.
+  Not shown in these captures (the bar was hidden on the iPad root), so the
+  ratio still needs a dedicated capture.
+

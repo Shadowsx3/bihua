@@ -69,7 +69,7 @@ import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.PrimaryAction
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.components.TonalAction
-import com.bassmd.bihua.ui.theme.AccentInk
+import com.bassmd.bihua.ui.theme.SkyInk
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
@@ -361,7 +361,7 @@ private fun DictionaryLanding(
                             Text(
                                 displayReading(entry.reading, mode),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = AccentInk,
+                                color = SkyInk,
                             )
                         }
                         Text(
@@ -479,7 +479,7 @@ private fun WordRow(
                 Text(
                     displayReading(result.reading, mode),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AccentInk,
+                    color = SkyInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -569,7 +569,7 @@ private fun DictionaryDetail(
         Text(
             displayReading(detail.reading, mode),
             style = MaterialTheme.typography.titleMedium,
-            color = AccentInk,
+            color = SkyInk,
         )
         Spacer(Modifier.height(8.dp))
         Text(
@@ -630,7 +630,7 @@ private fun DictionaryDetail(
                                     displayReading(entry?.reading.orEmpty(), mode)
                                         .ifBlank { " " },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = AccentInk,
+                                    color = SkyInk,
                                 )
                                 Text(
                                     entry?.meaning.orEmpty(),
@@ -748,7 +748,7 @@ private fun DictionaryDetail(
                             Text(
                                 displayReading(example.reading, mode),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = AccentInk,
+                                color = SkyInk,
                             )
                         }
                         Text(

@@ -55,7 +55,6 @@ fun InkHistoryPlaybackBar(
                 IconButton(
                     onClick = ink::undo,
                     enabled = editable && ink.canUndo,
-                    modifier = Modifier.size(38.dp),
                 ) {
                     Icon(
                         Icons.Rounded.Undo,
@@ -67,7 +66,6 @@ fun InkHistoryPlaybackBar(
                 IconButton(
                     onClick = ink::redo,
                     enabled = editable && ink.canRedo,
-                    modifier = Modifier.size(38.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Redo,
@@ -80,7 +78,6 @@ fun InkHistoryPlaybackBar(
                     onClick = ink::clear,
                     enabled = editable && ink.canUndo,
                     modifier = Modifier
-                        .size(38.dp)
                         .semantics { contentDescription = "Clear canvas" },
                 ) {
                     EraserIcon(

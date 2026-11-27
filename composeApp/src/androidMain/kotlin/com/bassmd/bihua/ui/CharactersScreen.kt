@@ -988,7 +988,9 @@ private fun CategoryHeader(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1066,8 +1068,9 @@ private fun CharacterTile(
             Text(
                 reading,
                 style = MaterialTheme.typography.labelSmall,
-                color = InkSoft,
+                color = if (selected) InkDark else InkSoft,
                 maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1085,7 +1088,7 @@ private fun CharacterTile(
                 Text(
                     detail,
                     style = MaterialTheme.typography.labelSmall,
-                    color = InkSoft,
+                    color = if (selected) InkDark else InkSoft,
                 )
             }
         }
@@ -1245,10 +1248,18 @@ private fun CharacterDetail(
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     repeat(2) { index ->
-                        Dot(
-                            if (index < entry.knownDots) Mint else MaterialTheme.colorScheme.surfaceVariant,
-                            9.dp,
-                        )
+                        if (index < entry.knownDots) {
+                            Dot(Mint, 9.dp)
+                        } else {
+                            // An empty dot needs a visible ring in both themes:
+                            // the surface-variant fill alone is ~1.3:1 on paper.
+                            Dot(
+                                color = Color.Transparent,
+                                size = 9.dp,
+                                border = InkSoft.copy(alpha = 0.8f),
+                                borderWidth = 1.5.dp,
+                            )
+                        }
                     }
                 }
                 Text(
@@ -1337,7 +1348,6 @@ private fun CharacterDetail(
                                                 )
                                                 onRemoveSynonym(synonym)
                                             },
-                                            modifier = Modifier.size(30.dp),
                                         ) {
                                             Icon(
                                                 Icons.Rounded.Close,
@@ -1405,9 +1415,10 @@ private fun CharacterDetail(
                 }
             }
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (featureWord == null) {
                 words.firstOrNull()?.let { word ->
@@ -1440,7 +1451,7 @@ private fun CharacterDetail(
             val names = sharedModes.filter { it != entry.mode }.joinToString(" and ") { it.label() }
             Surface(
                 shape = CircleShape,
-                color = if (sharingEffective) Mint.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant,
+                color = if (sharingEffective) Mint.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 Text(
                     if (sharingEffective) {
@@ -2081,7 +2092,7 @@ private fun CharacterActionChip(
         color = PaperWarm,
         border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.14f)),
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = 48.dp)
             .semantics { contentDescription = description },
     ) {
         Row(
@@ -2098,6 +2109,7 @@ private fun CharacterActionChip(
                 style = MaterialTheme.typography.labelLarge,
                 color = InkDark,
                 maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
     }
@@ -2115,6 +2127,7 @@ private fun ActionLine(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2153,24 +2166,44 @@ private fun StudyMode.label(): String = when (this) {
 
 @Composable
 private fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = InkSoft,
-            modifier = Modifier.width(120.dp),
-        )
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = InkDark,
-            modifier = Modifier.weight(1f),
-        )
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    if (largeText) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 3.dp),
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = InkSoft,
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkDark,
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = InkSoft,
+                modifier = Modifier.width(120.dp),
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = InkDark,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

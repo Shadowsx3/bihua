@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.Coral
 import com.bassmd.bihua.ui.theme.Gem
@@ -51,6 +52,7 @@ import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Peach
 import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
+import com.bassmd.bihua.ui.theme.relativeLuminance
 
 /** The app background: warm paper with two soft color washes. */
 @Composable
@@ -155,18 +157,31 @@ fun Pill(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
-    textColor: Color = InkDark,
+    textColor: Color? = null,
 ) {
+    val dark = LocalBihuaPalette.current.isDark
+    // A tinted pill must keep its label readable in both themes. In dark mode a
+    // translucent pastel is capped so light ink keeps ~4.5:1, and a solid
+    // pastel switches to the dark accent ink.
+    val fill = if (dark && color.alpha < 0.99f) {
+        color.copy(alpha = color.alpha.coerceAtMost(0.40f))
+    } else {
+        color
+    }
+    val ink = textColor ?: when {
+        dark && color.alpha >= 0.99f && color.relativeLuminance() > 0.35 -> AccentInk
+        else -> InkDark
+    }
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = color,
+        color = fill,
     ) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             style = MaterialTheme.typography.labelMedium,
-            color = textColor,
+            color = ink,
         )
     }
 }
@@ -175,21 +190,23 @@ fun Pill(
 fun Dot(
     color: Color,
     size: Dp = 8.dp,
-    borderColor: Color? = null,
-    borderWidth: Dp = 1.dp,
+    border: Color? = null,
+    borderColor: Color? = border,
+    borderWidth: Dp = 1.5.dp,
 ) {
+    val edge = borderColor ?: border
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(color)
             .then(
-                if (borderColor != null) {
-                    Modifier.border(borderWidth, borderColor, CircleShape)
+                if (edge != null) {
+                    Modifier.border(borderWidth, edge, CircleShape)
                 } else {
                     Modifier
-                },
+                }
             )
+            .background(color)
     )
 }
 

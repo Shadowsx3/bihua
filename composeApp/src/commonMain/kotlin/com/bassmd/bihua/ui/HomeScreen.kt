@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -95,6 +96,7 @@ import com.bassmd.bihua.ui.components.ProfileAvatar
 import com.bassmd.bihua.ui.components.StudyCalendarCard
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.components.TonalAction
+import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.Gem
@@ -846,7 +848,7 @@ private fun WordSparkCard(
                     word.meaning,
                     style = MaterialTheme.typography.bodySmall,
                     color = InkSoft,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
@@ -927,6 +929,7 @@ private fun StudyHero(
                     Pill(
                         text = if (vacation) "Vacation" else "Today",
                         color = Color.White.copy(alpha = 0.42f),
+                        textColor = AccentInk,
                     )
                 }
                 Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
@@ -943,7 +946,7 @@ private fun StudyHero(
                 } else {
                     MaterialTheme.typography.headlineMedium
                 },
-                color = InkDark,
+                color = AccentInk,
                 modifier = Modifier.tourAnchor("home.reviews"),
             )
             Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
@@ -958,7 +961,7 @@ private fun StudyHero(
                         if (easeBack) " · shorter sessions this week" else ""
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = InkDark.copy(alpha = 0.76f),
+                color = AccentInk.copy(alpha = 0.76f),
                 maxLines = if (compact) 2 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1006,7 +1009,6 @@ private fun StudyHero(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
                 )
                 Spacer(Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -1020,7 +1022,7 @@ private fun StudyHero(
                 Text(
                     "Extra practice · Spell quest",
                     style = MaterialTheme.typography.labelLarge,
-                    color = InkDark,
+                    color = AccentInk,
                 )
             }
         }
@@ -1292,6 +1294,7 @@ private fun CharacterPeek(entry: CharacterEntry, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = InkSoft,
                 maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1518,6 +1521,7 @@ private fun SectionTitle(title: String, subtitle: String? = null, action: String
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable(onClick = onAction)
+                    .heightIn(min = 48.dp)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }

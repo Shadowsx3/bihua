@@ -870,7 +870,7 @@ private fun PalaceHeader(
                     checked = hooksEnabled,
                     onCheckedChange = onHooks,
                     modifier = Modifier.semantics {
-                        contentDescription = "Show memory pages in lessons"
+                        contentDescription = "Show memory pages in lessons, palace bar"
                     },
                 )
             }

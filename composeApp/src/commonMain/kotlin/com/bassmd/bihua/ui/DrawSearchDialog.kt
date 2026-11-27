@@ -131,7 +131,7 @@ fun DrawSearchDialog(
                         Text(
                             "Draw here",
                             style = MaterialTheme.typography.labelMedium,
-                            color = InkSoft.copy(alpha = 0.45f),
+                            color = InkSoft,
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }

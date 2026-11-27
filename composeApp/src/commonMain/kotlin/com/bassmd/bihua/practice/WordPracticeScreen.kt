@@ -107,6 +107,7 @@ import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
+import com.bassmd.bihua.ui.theme.SkyInk
 
 /** How much of the reference is visible while writing a word. */
 private enum class WordGuideMode(val label: String) {
@@ -265,7 +266,6 @@ fun WordPracticeScreen(
                 Box {
                     IconButton(
                         onClick = { showBrushMenu = true },
-                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             Icons.Rounded.Brush,
@@ -302,7 +302,7 @@ fun WordPracticeScreen(
                         Icon(
                             if (addedToList) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                             contentDescription = if (addedToList) "Remove from list" else "Add word to list",
-                            tint = if (addedToList) Sky else InkSoft,
+                            tint = if (addedToList) SkyInk else InkSoft,
                         )
                     }
                 }
@@ -326,11 +326,13 @@ fun WordPracticeScreen(
                         )
                     }
                     Spacer(Modifier.height(6.dp))
-                    val cueSize = when {
+                    val cueBase = when {
                         word.word.length >= 6 -> 30.dp
                         word.word.length >= 4 -> 34.dp
                         else -> 38.dp
                     }
+                    val cueSize = cueBase *
+                        androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                             word.word.forEachIndexed { charIndex, char ->
@@ -355,7 +357,7 @@ fun WordPracticeScreen(
                                 ) {
                                     Text(
                                         if (shown) char.toString() else "＿",
-                                        fontSize = if (cueSize == 30.dp) 18.sp else 21.sp,
+                                        fontSize = if (cueBase == 30.dp) 18.sp else 21.sp,
                                         color = if (shown) InkDark else InkSoft,
                                     )
                                 }
@@ -367,7 +369,6 @@ fun WordPracticeScreen(
                                 onClick = {
                                     onSpeak(if (mode == StudyMode.KOREAN) word.reading else word.word)
                                 },
-                                modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
                                     Icons.Rounded.VolumeUp,
@@ -426,7 +427,7 @@ fun WordPracticeScreen(
                 ) {
                     Row(
                         Modifier
-                            .height(42.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(50)),
                     ) {
                         WordModeSegment(
@@ -499,7 +500,6 @@ fun WordPracticeScreen(
                     IconButton(
                         onClick = { cluePlaying = !cluePlaying },
                         enabled = totalClueStrokes > 0,
-                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             if (cluePlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -578,7 +578,6 @@ fun WordPracticeScreen(
                             enabled = guideMode == WordGuideMode.STROKES &&
                                 player.strokeCount > 0 &&
                                 !player.isPlaying,
-                            modifier = Modifier.size(40.dp),
                         ) {
                             Icon(
                                 Icons.Rounded.PlayArrow,
@@ -610,7 +609,6 @@ fun WordPracticeScreen(
                         IconButton(
                             onClick = { activeInk.undo() },
                             enabled = activeInk.canUndo,
-                            modifier = Modifier.size(38.dp),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.Undo,
@@ -622,7 +620,6 @@ fun WordPracticeScreen(
                         IconButton(
                             onClick = { activeInk.redo() },
                             enabled = activeInk.canRedo,
-                            modifier = Modifier.size(38.dp),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.Redo,
@@ -643,7 +640,7 @@ fun WordPracticeScreen(
                                 }
                             },
                             enabled = activeInk.canUndo,
-                            modifier = Modifier.size(38.dp),
+                            modifier = Modifier.semantics { contentDescription = "Clear ink" },
                         ) {
                             EraserIcon(
                                 size = 19.dp,
@@ -1185,7 +1182,7 @@ private fun WordCheckCard(
                                 read,
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Sky,
+                                color = SkyInk,
                             )
                         }
                     }

@@ -2736,7 +2736,7 @@ private fun CardTitle(
 @Composable
 private fun HelpGrade(label: String, body: String, accent: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = CircleShape, color = accent.copy(alpha = 0.45f)) {
+        Surface(shape = CircleShape, color = accent.copy(alpha = 0.40f)) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,

@@ -598,6 +598,7 @@ private fun PagerPill(label: String, enabled: Boolean, ink: GrimoireInk, onClick
             .background(ink.accent.copy(alpha = 0.14f * alpha))
             .border(1.dp, ink.accent.copy(alpha = 0.55f * alpha), RoundedCornerShape(50))
             .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 48.dp)
             .padding(horizontal = 18.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {

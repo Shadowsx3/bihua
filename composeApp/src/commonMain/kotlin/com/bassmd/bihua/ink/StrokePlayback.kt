@@ -197,7 +197,6 @@ private fun CompactControl(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(34.dp),
     ) {
         Icon(
             icon,
