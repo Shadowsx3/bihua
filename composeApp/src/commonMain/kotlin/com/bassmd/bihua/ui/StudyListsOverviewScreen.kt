@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -65,6 +66,7 @@ import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterSearch
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.settings.StudyList
+import com.bassmd.bihua.settings.StudyListImportResult
 import com.bassmd.bihua.settings.StudyListPreset
 import com.bassmd.bihua.settings.summaryLabel
 import com.bassmd.bihua.ui.components.Pill
@@ -105,8 +107,10 @@ fun StudyListsOverviewScreen(
 ) {
     val byId = remember(characters) { characters.associateBy { it.id } }
     val active = lists.firstOrNull { it.id == activeId }
+    var deleteTarget by remember { mutableStateOf<StudyList?>(null) }
+    Box(modifier = modifier.fillMaxWidth()) {
     LazyColumn(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .imePadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
@@ -234,7 +238,26 @@ fun StudyListsOverviewScreen(
                 onMakeActive = { onActivate(list) },
                 onDuplicate = { onDuplicate(list) },
                 onExport = { onExport(list) },
-                onDelete = { onDelete(list) },
+                onDelete = { deleteTarget = list },
+            )
+        }
+    }
+        deleteTarget?.let { list ->
+            AlertDialog(
+                onDismissRequest = { deleteTarget = null },
+                title = { Text("Delete ${list.name}?") },
+                text = { Text("The characters stay in your course. Only this list is removed.") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            deleteTarget = null
+                            onDelete(list)
+                        },
+                    ) { Text("Delete") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteTarget = null }) { Text("Keep") }
+                },
             )
         }
     }
@@ -756,4 +779,79 @@ fun StudyListDetailScreen(
             }
         }
     }
+}
+
+/**
+ * The Android import check: show what the file actually contains, let the
+ * learner rename it, and add nothing until Add list is tapped.
+ */
+@Composable
+fun StudyListImportDialog(
+    preview: StudyListImportResult,
+    onName: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Import list") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    buildList {
+                        if (preview.found.isNotEmpty()) {
+                            add(
+                                "${preview.found.size} " +
+                                    if (preview.found.size == 1) "character" else "characters",
+                            )
+                        }
+                        if (preview.words.isNotEmpty()) {
+                            add("${preview.words.size} ${if (preview.words.size == 1) "word" else "words"}")
+                        }
+                        if (preview.duplicates > 0) add("${preview.duplicates} duplicates")
+                        if (preview.skipped > 0) add("${preview.skipped} not in this script")
+                    }.joinToString(" · ").ifEmpty { "Nothing readable" },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
+                )
+                if (preview.found.isNotEmpty()) {
+                    GlyphRow(preview.found)
+                }
+                if (preview.words.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        preview.words.take(10).forEach { word ->
+                            Surface(shape = RoundedCornerShape(8.dp), color = Sky.copy(alpha = 0.12f)) {
+                                Text(
+                                    word,
+                                    fontSize = 13.sp,
+                                    color = InkDark,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                        if (preview.words.size > 10) {
+                            Text(
+                                "+${preview.words.size - 10} more words",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkSoft,
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = preview.name,
+                    onValueChange = onName,
+                    label = { Text("List name") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { Button(onClick = onConfirm) { Text("Add list") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

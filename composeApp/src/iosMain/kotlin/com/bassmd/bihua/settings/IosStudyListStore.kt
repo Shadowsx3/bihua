@@ -78,6 +78,13 @@ class IosStudyListStore(
         commit(StudyLists.activate(store(), id))
     }
 
+    /** Replaces every list after a backup import. */
+    fun replaceAll(next: List<StudyList>, active: String?) {
+        lists = next
+        activeId = active?.takeIf { id -> next.any { it.id == id } }
+        save()
+    }
+
     fun duplicate(id: String) {
         StudyLists.duplicate(store(), id)?.let(::commit)
     }
