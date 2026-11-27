@@ -364,6 +364,43 @@ final class BihuaUITests: XCTestCase {
         XCTAssertGreaterThan(canvas.frame.height, 120, "the landscape canvas must stay usable")
     }
 
+    /// The check result is a modal; it must not move or shrink the writing
+    /// canvas. Needs the on-device ink model, so it skips on a simulator.
+    func testWordPracticeCheckOpensADialogWithoutMovingTheCanvas() throws {
+        let app = launch()
+        let write = element(app, "Write")
+        XCTAssertTrue(write.waitForExistence(timeout: 15))
+        write.tap()
+        XCTAssertTrue(containing(app, "Write the word").waitForExistence(timeout: 10))
+
+        let canvas = containing(app, "Handwriting canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        let before = canvas.frame
+
+        let check = app.buttons["Check word"]
+        guard check.waitForExistence(timeout: 8) else {
+            throw XCTSkip("the ink reader is only available in the device build")
+        }
+
+        canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.32))
+            .press(
+                forDuration: 0.1,
+                thenDragTo: canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.66))
+            )
+        check.tap()
+
+        let dialogTitle = app.staticTexts["Handwriting check"]
+        XCTAssertTrue(dialogTitle.waitForExistence(timeout: 30), "the result must be a real dialog")
+        let after = canvas.frame
+        XCTAssertEqual(before.midX, after.midX, accuracy: 2, "the canvas must not move")
+        XCTAssertEqual(before.midY, after.midY, accuracy: 2, "the canvas must not move")
+        XCTAssertEqual(before.height, after.height, accuracy: 2, "the canvas must not shrink")
+
+        // The dialog owns the result actions; only Close is shown while reading.
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 2) { close.tap() }
+    }
+
     /// Onboarding, the quest, and review own the screen; the native tab chrome
     /// must return on exit without losing the selected tab.
     func testQuestHidesTabChromeAndRestoresIt() {
@@ -505,6 +542,26 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
         app.buttons["Open the grimoire"].tap()
         XCTAssertTrue(containing(app, "Grimoire").waitForExistence(timeout: 10))
+    }
+
+    /// The quest is full-bleed and its phone card sits on the bottom edge;
+    /// no floating tab-bar pill may overlap it.
+    func testSpellQuestFillsTheScreenAndDocksTheCard() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        app.buttons["Start the road"].tap()
+
+        XCTAssertFalse(tabChromeVisible(app), "the quest must not show the tab bar")
+        let action = app.buttons["Open the grimoire"].firstMatch.exists
+            ? app.buttons["Open the grimoire"].firstMatch
+            : app.buttons["Grimoire"].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(
+            action.frame.maxY,
+            app.frame.height - 120,
+            "the dialogue card must dock to the bottom edge"
+        )
+        XCTAssertFalse(tabChromeVisible(app), "the tab bar must stay hidden in the game")
     }
 
     func testCompareAddsASecondCharacterAndWritesBoth() {

@@ -431,7 +431,10 @@ fun IosRouteScreen(
     }
 
     if (routeId == "quest") {
-        Themed(settings.themeMode, maxWidth = 900.dp) {
+        // The quest is its own full-bleed storybook: no paper backdrop, no
+        // safe-area box, and no tablet max-width. SpellQuestScreen owns its
+        // insets so the scene can use every edge of the screen.
+        BihuaTheme(settings.themeMode) {
             val loaded = decorated
             val quest by androidx.compose.runtime.produceState<com.bassmd.bihua.spellbook.QuestData?>(
                 initialValue = null,

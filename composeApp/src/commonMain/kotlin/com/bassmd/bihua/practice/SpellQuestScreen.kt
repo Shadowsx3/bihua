@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -727,6 +729,11 @@ private fun SpellQuestContent(
     val windowHeight = with(windowDensity) {
         LocalWindowInfo.current.containerSize.height.toDp()
     }
+    // The phone card docks to the bottom edge, so its own surface reaches the
+    // home indicator instead of leaving a floating rounded shape above it.
+    val bottomInset = with(windowDensity) {
+        WindowInsets.safeDrawing.getBottom(this).toDp()
+    }
     val dialogueHeight = when {
         // A hint is short. A 500dp card left a field of empty paper and
         // squeezed the circle; let the hint scroll if it ever needs to.
@@ -795,8 +802,10 @@ private fun SpellQuestContent(
         // is folded, rotated, or half-open stays a phone for the story.
         val landscape = maxWidth > maxHeight
         // A short landscape window is still a phone, not a two-page desk.
-        // A landscape phone has the same wide, short shape as a book fold.
-        val wideScreen = book || (landscape && maxWidth >= 700.dp)
+        // A tablet gets the spread in portrait as well: the page should use the
+        // full width instead of a phone column with borders on both sides.
+        val wideScreen = book ||
+            (maxWidth >= 700.dp && (landscape || maxHeight >= 700.dp))
         SceneBackdrop(place = scene.place, family = family, style = style, animate = !reduceMotion)
 
         // The circle stage: the outer ring with its runes, the drawn circle, the lead-in and
@@ -862,7 +871,7 @@ private fun SpellQuestContent(
                                 character = circleCharacter,
                                 glow = ring,
                                 traced = circleTraced,
-                                player = if (bookPick != null && bookId != null && bookGuide != null) bookPlayer else null,
+                                player = if (bookPick != null) bookPlayer else null,
                                 reduceMotion = reduceMotion,
                                 modifier = Modifier.fillMaxSize(0.78f),
                             )
@@ -940,7 +949,7 @@ private fun SpellQuestContent(
 
         // The visual-novel card: a fixed size, so the circle never resizes. Text scrolls inside it.
         @Composable
-        fun DialogueCard(modifier: Modifier) {
+        fun DialogueCard(modifier: Modifier, docked: Boolean = false) {
             var showNote by remember(scene.place) { mutableStateOf(false) }
             val bodyScroll = remember(scene.place, phase) { ScrollState(0) }
             var bodyScrolling by remember(scene.place) { mutableStateOf(false) }
@@ -955,13 +964,23 @@ private fun SpellQuestContent(
             val noteCharacter = badgeCharacter.ifEmpty { castCharacter }
             val noteEntry = entryByGlyph[noteCharacter]
             val noteTint = chapterColor(SpellFamilies.chapter(headerFamily))
+            val cardShape = if (docked) {
+                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            } else {
+                RoundedCornerShape(24.dp)
+            }
             Column(
                 modifier = modifier
-                    .height(dialogueHeight)
-                    .clip(RoundedCornerShape(24.dp))
+                    .height(dialogueHeight + if (docked) bottomInset else 0.dp)
+                    .clip(cardShape)
                     .then(Modifier.oldPaper())
-                    .border(1.dp, Color(0x553D2766), RoundedCornerShape(24.dp))
-                    .padding(16.dp),
+                    .border(1.dp, Color(0x553D2766), cardShape)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 16.dp + if (docked) bottomInset else 0.dp,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // The scene name and speaker are fixed. Only the problem text
@@ -1288,8 +1307,10 @@ private fun SpellQuestContent(
             modifier = Modifier
                 .fillMaxSize()
                 .appStatusBarsPadding()
-                .appNavigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (wideScreen) 8.dp else 16.dp,
+                    vertical = 10.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1315,7 +1336,7 @@ private fun SpellQuestContent(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .padding(start = 24.dp),
+                            .padding(start = 12.dp),
                         verticalArrangement = Arrangement.Center,
                     ) {
                         DialogueCard(modifier = Modifier.fillMaxWidth())
@@ -1323,7 +1344,7 @@ private fun SpellQuestContent(
                     CircleStage(modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(end = 24.dp))
+                        .padding(end = 12.dp))
                 }
             } else {
                 // The Leave row is the top border. The circle is centred in the
@@ -1331,10 +1352,10 @@ private fun SpellQuestContent(
                 CircleStage(modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth())
-                DialogueCard(modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .align(Alignment.CenterHorizontally))
+                DialogueCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    docked = true,
+                )
             }
         }
 
@@ -1496,7 +1517,8 @@ private fun QuestGate(
         // A landscape phone reads the gate as a spread too: the intro on one
         // page, the rules and the start button on the facing page.
         val wideGate = book ||
-            (fold == FoldState.NONE && maxWidth > maxHeight && maxWidth >= 700.dp)
+            (fold == FoldState.NONE && maxWidth > maxHeight && maxWidth >= 700.dp) ||
+            (maxWidth >= 700.dp && maxHeight >= 700.dp)
 
         @Composable
         fun Intro() {
@@ -3363,14 +3385,6 @@ private fun GiftCircle(
                 strokeColor = glow,
                 paperGap = false,
             )
-        } else if (player != null && character.isNotEmpty()) {
-            // A script with no stroke source still gets a readable gift.
-            WritingReveal(
-                character = character,
-                glow = glow,
-                modifier = Modifier.fillMaxSize(0.74f),
-                reduceMotion = reduceMotion,
-            )
         } else if (strokes.isNotEmpty()) {
             GuideWriting(
                 strokes = strokes,
@@ -3381,6 +3395,15 @@ private fun GiftCircle(
                 strokeMs = guideStrokeMs(strokes.size).toFloat(),
                 gapMs = (guideStrokeMs(strokes.size) * 0.15f).coerceAtLeast(30f),
                 animate = !reduceMotion,
+            )
+        } else if (character.isNotEmpty()) {
+            // A page without a stroke source still gets a readable gift. The
+            // result circle must never be empty: that reads as a broken gift.
+            WritingReveal(
+                character = character,
+                glow = glow,
+                modifier = Modifier.fillMaxSize(0.74f),
+                reduceMotion = reduceMotion,
             )
         }
     }
