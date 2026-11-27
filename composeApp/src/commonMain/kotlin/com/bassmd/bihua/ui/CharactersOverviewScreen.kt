@@ -1187,19 +1187,12 @@ private fun CharacterStatusBlock(
             repeat(2) { index ->
                 val known = index < entry.knownDots
                 Dot(
-                    color = if (known) {
-                        Mint
-                    } else if (isDark) {
-                        InkSoft.copy(alpha = 0.40f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
+                    color = if (known) Mint else Color.Transparent,
                     size = 9.dp,
-                    borderColor = if (known) {
-                        null
-                    } else {
-                        InkSoft.copy(alpha = if (isDark) 0.90f else 0.45f)
-                    },
+                    // An empty dot is a state cue, not decoration: a full-strength
+                    // ring stays visible on paper and night surfaces.
+                    borderColor = if (known) null else InkSoft,
+                    borderWidth = 1.5.dp,
                 )
             }
         }
