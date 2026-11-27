@@ -53,6 +53,11 @@ struct RootTabsView: UIViewControllerRepresentable {
                 controller.present(alert, animated: true)
             }
         }
+        let renderWorksheetPdf: (String) -> Void = { path in
+            if let pdf = WorksheetPdfRenderer.make(from: path) {
+                shareFile(pdf)
+            }
+        }
         let onboardingChanged: (KotlinBoolean) -> Void = { [weak controller] visible in
             controller?.tabBar.isHidden = visible.boolValue
         }
@@ -108,7 +113,8 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onShareFile: shareFile,
                 onRequestFilePicker: requestFilePicker,
                 onOnboardingChanged: onboardingChanged,
-                onRenderProgressPdf: renderProgressPdf
+                onRenderProgressPdf: renderProgressPdf,
+                onRenderWorksheetPdf: renderWorksheetPdf
             )
             screen.navigationItem.title = Self.title(for: route)
             screen.hidesBottomBarWhenPushed = route == "review"
@@ -116,11 +122,11 @@ struct RootTabsView: UIViewControllerRepresentable {
             navigation.pushViewController(screen, animated: true)
         }
         controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf),
+            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
+            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
+            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
         ]
 
         let ink = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
@@ -156,7 +162,8 @@ struct RootTabsView: UIViewControllerRepresentable {
         onShareFile: @escaping (String) -> Void,
         onRequestFilePicker: @escaping () -> Void,
         onOnboardingChanged: @escaping (KotlinBoolean) -> Void,
-        onRenderProgressPdf: @escaping (String) -> Void
+        onRenderProgressPdf: @escaping (String) -> Void,
+        onRenderWorksheetPdf: @escaping (String) -> Void
     ) -> UINavigationController {
         var screen: UIViewController!
         let navigation = RootNavigationController()
@@ -172,7 +179,8 @@ struct RootTabsView: UIViewControllerRepresentable {
             onShareFile: onShareFile,
             onRequestFilePicker: onRequestFilePicker,
             onOnboardingChanged: onOnboardingChanged,
-            onRenderProgressPdf: onRenderProgressPdf
+            onRenderProgressPdf: onRenderProgressPdf,
+            onRenderWorksheetPdf: onRenderWorksheetPdf
         )
         screen.navigationItem.title = title
         navigation.setViewControllers([screen], animated: false)
@@ -197,6 +205,7 @@ struct RootTabsView: UIViewControllerRepresentable {
 
     private static func title(for route: String) -> String {
         if route == "review" { return "Review" }
+        if route == "quest" { return "Spell quest" }
         if route == "dictionary" { return "Dictionary" }
         if route == "word-practice" { return "Word practice" }
         if route == "lists" { return "Study lists" }

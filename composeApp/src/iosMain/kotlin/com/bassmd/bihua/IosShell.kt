@@ -40,7 +40,10 @@ import com.bassmd.bihua.progress.IosProgressStore
 import com.bassmd.bihua.progress.PdfCharacter
 import com.bassmd.bihua.progress.PdfStat
 import com.bassmd.bihua.progress.ProgressPdfData
+import com.bassmd.bihua.progress.WorksheetPdfCharacter
+import com.bassmd.bihua.progress.WorksheetPdfData
 import com.bassmd.bihua.progress.PlayerStats
+import com.bassmd.bihua.spellbook.IosQuestRepository
 import com.bassmd.bihua.settings.IosSettingsStore
 import com.bassmd.bihua.settings.IosStudyListStore
 import com.bassmd.bihua.settings.ThemeMode
@@ -55,6 +58,7 @@ import com.bassmd.bihua.ui.LocalPinyinNumbers
 import com.bassmd.bihua.ui.IosOnboardingScreen
 import com.bassmd.bihua.ui.PracticeOverviewScreen
 import com.bassmd.bihua.ui.ProgressOverviewScreen
+import com.bassmd.bihua.ui.QuestScreen
 import com.bassmd.bihua.ui.ReviewOverviewScreen
 import com.bassmd.bihua.ui.SettingsOverviewScreen
 import com.bassmd.bihua.ui.StudyListDetailScreen
@@ -86,6 +90,7 @@ private object IosDesk {
     val sfx = IosSfx()
     val studyLists = IosStudyListStore()
     val guides = IosGuideRepository()
+    val quests = IosQuestRepository()
     var pendingWord: WordContext? = null
 }
 
@@ -100,6 +105,7 @@ fun IosRouteScreen(
     onRequestFilePicker: () -> Unit = {},
     onOnboardingChanged: (Boolean) -> Unit = {},
     onRenderProgressPdf: (String) -> Unit = {},
+    onRenderWorksheetPdf: (String) -> Unit = {},
 ) {
     val route = IosRoute.from(routeId)
     val settings = IosDesk.store.settings
@@ -147,6 +153,31 @@ fun IosRouteScreen(
         }.getOrNull()
     }
 
+    if (routeId == "quest") {
+        Themed(settings.themeMode, maxWidth = 900.dp) {
+            val loaded = decorated
+            val quest by androidx.compose.runtime.produceState<com.bassmd.bihua.spellbook.QuestData?>(
+                initialValue = null,
+                loaded,
+                mode,
+            ) {
+                if (loaded != null) {
+                    value = runCatching { IosDesk.quests.load(mode, loaded) }.getOrNull()
+                }
+            }
+            if (quest == null) {
+                Loading()
+            } else {
+                QuestScreen(
+                    data = quest!!,
+                    onCastSound = { good ->
+                        IosDesk.sfx.play(if (good) IosSfx.Effect.CHECK else IosSfx.Effect.WRONG)
+                    },
+                )
+            }
+        }
+        return
+    }
     if (routeId?.startsWith("compare/") == true) {
         val id = routeId.removePrefix("compare/")
         Themed(settings.themeMode, maxWidth = 900.dp) {
@@ -346,10 +377,10 @@ fun IosRouteScreen(
                 speechEnabled = settings.readAloud,
                 reduceMotion = settings.reduceMotion,
                 onSpeak = { text -> IosDesk.speech.speak(text, mode) },
-                onOpenQuest = {},
+                onOpenQuest = { onPush("quest") },
                 onOpenMnemonicPalace = {},
                 showStudyTools = false,
-                showSpellQuest = false,
+                showSpellQuest = true,
             )
         }
         return
@@ -379,6 +410,26 @@ fun IosRouteScreen(
                 guide = loaded?.firstOrNull(),
                 onStrokeOrder = loaded?.firstOrNull()?.let { entry ->
                     { onPush("stroke/${entry.id}") }
+                },
+                onWorksheetPdf = {
+                    val entries = loaded.orEmpty().take(12)
+                    val data = WorksheetPdfData(
+                        title = "Bihua practice sheet",
+                        subtitle = "${mode.label} · write each character, then write it from memory.",
+                        characters = entries.map { entry ->
+                            WorksheetPdfCharacter(
+                                character = entry.character,
+                                reading = entry.reading,
+                                meaning = entry.meaning,
+                            )
+                        },
+                    )
+                    val text = kotlinx.serialization.json.Json { encodeDefaults = true }
+                        .encodeToString(WorksheetPdfData.serializer(), data)
+                    val name = "bihua-worksheet.json"
+                    if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                        onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
+                    }
                 },
                 modifier = Modifier.padding(bottom = 8.dp),
             )

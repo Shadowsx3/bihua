@@ -33,6 +33,14 @@ def main() -> int:
     else:
         print("FAIL: no stroke guides")
         failures += 1
+    quest = CONTENT / "puzzle_parts.json"
+    spells = CONTENT / "spellbook.csv"
+    if quest.is_file() and spells.is_file():
+        parts = json.loads(quest.read_text(encoding="utf-8"))
+        print(f"ok: {len(parts.get('obstacles', []))} quest obstacles, spellbook present")
+    else:
+        print("FAIL: quest data missing")
+        failures += 1
     for mode in MODES:
         target = CONTENT / f"content_{mode.lower()}.json"
         if not target.is_file():

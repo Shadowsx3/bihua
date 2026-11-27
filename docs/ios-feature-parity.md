@@ -22,10 +22,10 @@ design).
 | Practice canvas | Yes | shared | done | Free pad with guide toggle, clear, undo, and a smooth local stroke; per-character brush sizes follow |
 | Compare | Yes | shared | done | Up to four characters side by side, search to add, remove; entry from character detail |
 | Word practice | Yes | shared | done | Whole-word pad from Home and Dictionary; never scheduled |
-| Spell quest and grimoire | Yes | **not in 1.0** | — | Deferred; the Home link and Study tools card are hidden |
+| Spell quest and grimoire | Yes | shared domain + UI | in progress | Real authored spellbook and puzzle parts, six-scene chapters, any honest family/category/character answer, grimoire by chapter, cast sounds; no grading |
 | Progress | Yes | shared | in progress | Real level, known/review/new, calendar, learned chart, and study days; range selector and PDF follow |
 | Progress PDF | Yes | shared model + Swift writer | done | Real local stats and characters, US Letter PDF through the share sheet; entry at the end of Progress |
-| Worksheet PDF | Yes | **not in 1.0** | — | Deferred; no entry point is shown |
+| Worksheet PDF | Yes | shared model + Swift writer | done | Twelve-character tracing sheet from Practice, US Letter, share sheet |
 | Study lists | Yes | shared | in progress | Create, rename, add/remove, persist; Android-format import/export follows |
 | Known-list import | Yes | **not in 1.0** | — | Deferred |
 | Backup export/import | Yes | shared JSON + picker | done | iOS JSON backup of settings, pet, and progress; system share sheet and Files picker. The Android database format is not read yet. |

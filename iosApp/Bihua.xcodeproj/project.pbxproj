@@ -19,12 +19,15 @@
 		53DFEE2A879C1DBA72094BFF /* guide_27.json in Resources */ = {isa = PBXBuildFile; fileRef = EBD911E06C15A98C4093D338 /* guide_27.json */; };
 		5478A2862D7D7F87B4C4EB80 /* guide_31.json in Resources */ = {isa = PBXBuildFile; fileRef = BE4DB2EA13796A94B1793EC4 /* guide_31.json */; };
 		56BD1047F6B72487B094D94B /* guide_08.json in Resources */ = {isa = PBXBuildFile; fileRef = 9BD3D8ABFD0802DF656933F0 /* guide_08.json */; };
+		5878A5524D02D50861C76093 /* puzzle_parts.json in Resources */ = {isa = PBXBuildFile; fileRef = 37EA71B93CA6A3174C5ADA30 /* puzzle_parts.json */; };
+		5ACBD260B21D53D813021C5F /* WorksheetPdfRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B240B2D11D75A70540CD5CFD /* WorksheetPdfRenderer.swift */; };
 		5B95988B7E089773F9F732DB /* content_korean.json in Resources */ = {isa = PBXBuildFile; fileRef = 73848E353725A6A4F18A3247 /* content_korean.json */; };
 		6097176C4B1E0798659B6BE9 /* guide_06.json in Resources */ = {isa = PBXBuildFile; fileRef = 91DCF139717FAC8710F7D4D0 /* guide_06.json */; };
 		6395B8E3D6E9032EF3850AD2 /* guide_05.json in Resources */ = {isa = PBXBuildFile; fileRef = 904672F10A038C20DF130CBA /* guide_05.json */; };
 		66A2C3D7F7AF6491ED53F2EF /* guide_20.json in Resources */ = {isa = PBXBuildFile; fileRef = F5338AFECEE7334491D27FDF /* guide_20.json */; };
 		73002E1793F2572868B6AFD7 /* guide_23.json in Resources */ = {isa = PBXBuildFile; fileRef = CE561102323641C2D29A3DC3 /* guide_23.json */; };
 		767765F924C43CE9E4BE4C3C /* guide_01.json in Resources */ = {isa = PBXBuildFile; fileRef = E8D8272D6664CF47B8C2F53B /* guide_01.json */; };
+		7F24A4EDACC8EEFD6C60E5F3 /* spellbook.csv in Resources */ = {isa = PBXBuildFile; fileRef = 2AC05543C50C6B8F05B92F04 /* spellbook.csv */; };
 		86B4A0C1F5E354B8185FAC26 /* guide_19.json in Resources */ = {isa = PBXBuildFile; fileRef = 72B497AC2E70CB5F1AEDF535 /* guide_19.json */; };
 		8817A08BF81FAC240979AA3F /* guide_11.json in Resources */ = {isa = PBXBuildFile; fileRef = 262C0D33336298AD1AE69A97 /* guide_11.json */; };
 		899810FBDE17825474B0F6EB /* guide_16.json in Resources */ = {isa = PBXBuildFile; fileRef = 41EF4B36A6C68AC6A72E126C /* guide_16.json */; };
@@ -49,7 +52,6 @@
 		EFDD2D1CA686334F41B66908 /* guide_24.json in Resources */ = {isa = PBXBuildFile; fileRef = 2B35BF41EC46A0BC2A68C95E /* guide_24.json */; };
 		F1EB61F1D04B1D396C850D62 /* guide_09.json in Resources */ = {isa = PBXBuildFile; fileRef = 39E039EF9E02A658EF302F3B /* guide_09.json */; };
 		F41CA7E54A76CFC5AFC69534 /* guide_30.json in Resources */ = {isa = PBXBuildFile; fileRef = F8E02B6DB4D747DA13B4DECA /* guide_30.json */; };
-		F7DD33E432046E2482866D12 /* Pods_Bihua.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 31EBDBC0FF7C3144D70257EF /* Pods_Bihua.framework */; };
 		FF257CFC0409ED8C98E2EE37 /* guide_29.json in Resources */ = {isa = PBXBuildFile; fileRef = 91645D55EB4FA3EF13B2D475 /* guide_29.json */; };
 /* End PBXBuildFile section */
 
@@ -71,10 +73,10 @@
 		22FFDECF963F86B118258E59 /* guide_07.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_07.json; sourceTree = "<group>"; };
 		24AB25DA921E5B85D1D86921 /* guide_25.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_25.json; sourceTree = "<group>"; };
 		262C0D33336298AD1AE69A97 /* guide_11.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_11.json; sourceTree = "<group>"; };
+		2AC05543C50C6B8F05B92F04 /* spellbook.csv */ = {isa = PBXFileReference; path = spellbook.csv; sourceTree = "<group>"; };
 		2B35BF41EC46A0BC2A68C95E /* guide_24.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_24.json; sourceTree = "<group>"; };
-		310C65D1C240A922C27D000B /* Pods-Bihua.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Bihua.release.xcconfig"; path = "Target Support Files/Pods-Bihua/Pods-Bihua.release.xcconfig"; sourceTree = "<group>"; };
 		312950953E1D5D343264703B /* guide_26.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_26.json; sourceTree = "<group>"; };
-		31EBDBC0FF7C3144D70257EF /* Pods_Bihua.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Bihua.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		37EA71B93CA6A3174C5ADA30 /* puzzle_parts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = puzzle_parts.json; sourceTree = "<group>"; };
 		39E039EF9E02A658EF302F3B /* guide_09.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_09.json; sourceTree = "<group>"; };
 		3BC2B5BF9C5EBFF966C89266 /* guide_18.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_18.json; sourceTree = "<group>"; };
 		4057272350F0B0CE832BEC4E /* guide_04.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_04.json; sourceTree = "<group>"; };
@@ -87,7 +89,6 @@
 		603553AF6D8C5A83C4A7C76F /* guide_03.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_03.json; sourceTree = "<group>"; };
 		68F9259BE20FC70B401F1E70 /* Bihua.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Bihua.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		72B497AC2E70CB5F1AEDF535 /* guide_19.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_19.json; sourceTree = "<group>"; };
-		73475C78A38845A45B0FC832 /* Pods-Bihua.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Bihua.debug.xcconfig"; path = "Target Support Files/Pods-Bihua/Pods-Bihua.debug.xcconfig"; sourceTree = "<group>"; };
 		73848E353725A6A4F18A3247 /* content_korean.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = content_korean.json; sourceTree = "<group>"; };
 		844149251D0D7BAAA4D921CF /* guide_14.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_14.json; sourceTree = "<group>"; };
 		8E8C63F04EC20D2DD32FD13D /* guide_21.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_21.json; sourceTree = "<group>"; };
@@ -99,6 +100,7 @@
 		9BD3D8ABFD0802DF656933F0 /* guide_08.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_08.json; sourceTree = "<group>"; };
 		9D49C06409696DC9BADD24C4 /* guide_12.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_12.json; sourceTree = "<group>"; };
 		A5D98EC987E25B3EA1FB7001 /* guide_13.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_13.json; sourceTree = "<group>"; };
+		B240B2D11D75A70540CD5CFD /* WorksheetPdfRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorksheetPdfRenderer.swift; sourceTree = "<group>"; };
 		B5F1FC04F37A2AA63702FBB4 /* BihuaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BihuaUITests.swift; sourceTree = "<group>"; };
 		B7F13160EFB76B885ECE52D8 /* content_traditional.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = content_traditional.json; sourceTree = "<group>"; };
 		BD6048CEBD46BE5718DF4C9C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -115,26 +117,7 @@
 		FE6E2B88AA4C160AB1859B15 /* guide_00.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_00.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
-/* Begin PBXFrameworksBuildPhase section */
-		AE1CF216A48EF9ABE6B59937 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				F7DD33E432046E2482866D12 /* Pods_Bihua.framework in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
-
 /* Begin PBXGroup section */
-		3DE79CF3CD95826044FAF32A /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				31EBDBC0FF7C3144D70257EF /* Pods_Bihua.framework */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
 		4298075FC1FBCABCFC1D6BD9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
@@ -144,24 +127,12 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		511AA5464B8D249417F6881B /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				73475C78A38845A45B0FC832 /* Pods-Bihua.debug.xcconfig */,
-				310C65D1C240A922C27D000B /* Pods-Bihua.release.xcconfig */,
-			);
-			name = Pods;
-			path = Pods;
-			sourceTree = "<group>";
-		};
 		A315756FB381712A525FA327 = {
 			isa = PBXGroup;
 			children = (
 				E1CCB903792FA7B1E1AE472A /* Bihua */,
 				EF8DF2C591C3FD8166715D5A /* BihuaUITests */,
 				4298075FC1FBCABCFC1D6BD9 /* Products */,
-				511AA5464B8D249417F6881B /* Pods */,
-				3DE79CF3CD95826044FAF32A /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -204,6 +175,8 @@
 				91645D55EB4FA3EF13B2D475 /* guide_29.json */,
 				F8E02B6DB4D747DA13B4DECA /* guide_30.json */,
 				BE4DB2EA13796A94B1793EC4 /* guide_31.json */,
+				37EA71B93CA6A3174C5ADA30 /* puzzle_parts.json */,
+				2AC05543C50C6B8F05B92F04 /* spellbook.csv */,
 			);
 			path = Content;
 			sourceTree = "<group>";
@@ -218,6 +191,7 @@
 				D2FD5BFFD12B18F6D9770E26 /* ProgressPdfRenderer.swift */,
 				1C40D2C9C8E2D79990C3A39E /* RootTabs.swift */,
 				02E01D5A5353BE7B82B3B288 /* RootView.swift */,
+				B240B2D11D75A70540CD5CFD /* WorksheetPdfRenderer.swift */,
 				AF13AD20EBAA8800F3F15C43 /* Content */,
 			);
 			path = Bihua;
@@ -238,17 +212,17 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 496C289DA6B9DA787B1D9F4A /* Build configuration list for PBXNativeTarget "Bihua" */;
 			buildPhases = (
-				6D7A956A017C234746C123C4 /* [CP] Check Pods Manifest.lock */,
 				0186B68DFF496E1CC4CFF994 /* Build BihuaKit */,
 				5B5074DF831DFBEE29D73CF5 /* Sources */,
 				68EC76D79A745ACFE57D50BF /* Resources */,
-				AE1CF216A48EF9ABE6B59937 /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			name = Bihua;
+			packageProductDependencies = (
+			);
 			productName = Bihua;
 			productReference = 68F9259BE20FC70B401F1E70 /* Bihua.app */;
 			productType = "com.apple.product-type.application";
@@ -265,6 +239,8 @@
 				01AC377266499BE83BB9C9AF /* PBXTargetDependency */,
 			);
 			name = BihuaUITests;
+			packageProductDependencies = (
+			);
 			productName = BihuaUITests;
 			productReference = F3955A1EC61C6756854D436E /* BihuaUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
@@ -346,6 +322,8 @@
 				FF257CFC0409ED8C98E2EE37 /* guide_29.json in Resources */,
 				F41CA7E54A76CFC5AFC69534 /* guide_30.json in Resources */,
 				5478A2862D7D7F87B4C4EB80 /* guide_31.json in Resources */,
+				5878A5524D02D50861C76093 /* puzzle_parts.json in Resources */,
+				7F24A4EDACC8EEFD6C60E5F3 /* spellbook.csv in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -371,28 +349,6 @@
 			shellPath = /bin/sh;
 			shellScript = "cd \"$SRCROOT/..\"\ncase \"$SDK_NAME\" in\n  iphoneos*)\n    if [ \"$CONFIGURATION\" = \"Release\" ]; then\n      TASK=\":composeApp:linkReleaseFrameworkIosArm64\"\n    else\n      TASK=\":composeApp:linkDebugFrameworkIosArm64\"\n    fi\n    ;;\n  *)\n    if [ \"$CONFIGURATION\" = \"Release\" ]; then\n      TASK=\":composeApp:linkReleaseFrameworkIosSimulatorArm64\"\n    else\n      TASK=\":composeApp:linkDebugFrameworkIosSimulatorArm64\"\n    fi\n    ;;\nesac\n./gradlew \"$TASK\" --console=plain\n";
 		};
-		6D7A956A017C234746C123C4 /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-Bihua-checkManifestLockResult.txt",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -412,6 +368,7 @@
 				C58112C37F5E44D4EE368A0D /* ProgressPdfRenderer.swift in Sources */,
 				BB79D99DAB7D2383FD37F384 /* RootTabs.swift in Sources */,
 				986E73724D57C8FF0A419AFD /* RootView.swift in Sources */,
+				5ACBD260B21D53D813021C5F /* WorksheetPdfRenderer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -446,7 +403,6 @@
 		};
 		953ED54BD10763B3481F163B /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 310C65D1C240A922C27D000B /* Pods-Bihua.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -562,7 +518,6 @@
 		};
 		ECD47485A3904B96B8B6668D /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 73475C78A38845A45B0FC832 /* Pods-Bihua.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

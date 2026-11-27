@@ -207,6 +207,18 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "爱情").waitForExistence(timeout: 10))
     }
 
+    func testSpellQuestCastsTheSceneSpell() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["Spell quest"].waitForExistence(timeout: 15))
+        let cast = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Cast'")).firstMatch
+        XCTAssertTrue(cast.waitForExistence(timeout: 10))
+        cast.tap()
+        XCTAssertTrue(
+            app.buttons["Next scene"].waitForExistence(timeout: 10) ||
+                app.buttons["Finish chapter"].waitForExistence(timeout: 2)
+        )
+    }
+
     func testCompareShowsTheInitialCharacter() {
         let app = launch(["-push", "compare/SIMPLIFIED:U+7231"])
         XCTAssertTrue(app.staticTexts["爱"].waitForExistence(timeout: 15))
@@ -260,6 +272,21 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
         XCTAssertTrue(app.staticTexts["1 character"].waitForExistence(timeout: 10))
+    }
+
+    func testWorksheetPdfOpensTheShareSheet() {
+        let app = launch()
+        tabButton(app, "Practice").tap()
+        let export = containing(app, "Worksheet PDF")
+        for _ in 0..<10 where !export.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(export.isHittable)
+        usleep(500_000)
+        export.tap()
+        let sheet = app.sheets.firstMatch
+        let activity = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10) || activity.waitForExistence(timeout: 2))
     }
 
     func testProgressPdfOpensTheShareSheet() {

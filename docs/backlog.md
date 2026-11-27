@@ -24,8 +24,8 @@ Updated: 2026-11-26
 - **iOS 1.0 is feature-complete for the first review scope.** Onboarding,
   real content, persisted FSRS-7 progress, review, Characters, Dictionary,
   Practice, Word practice, stroke-order playback, Compare, Progress PDF,
-  Settings, study lists, speech, sounds, reminders, and JSON backup
-  export/import are working. Widgets, sync, PDF, spell quest,
+  worksheet PDF, spell quest and grimoire, Settings, study lists, speech,
+  sounds, reminders, and JSON backup export/import are working. Widgets, sync, PDF, spell quest,
   compare, the ML Kit reader, and sounds are deliberately out.
 - **Backup transfer works both ways**: Settings → Data exports a JSON file
   through the share sheet and imports it through the Files picker. The file

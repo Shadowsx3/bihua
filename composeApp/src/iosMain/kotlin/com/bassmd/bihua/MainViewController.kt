@@ -19,6 +19,7 @@ fun MainViewController(
     onRequestFilePicker: () -> Unit,
     onOnboardingChanged: (Boolean) -> Unit,
     onRenderProgressPdf: (String) -> Unit,
+    onRenderWorksheetPdf: (String) -> Unit,
 ): UIViewController {
     Services.install(IosPlatformServices())
     return ComposeUIViewController {
@@ -33,6 +34,7 @@ fun MainViewController(
                 onRequestFilePicker = onRequestFilePicker,
                 onOnboardingChanged = onOnboardingChanged,
                 onRenderProgressPdf = onRenderProgressPdf,
+                onRenderWorksheetPdf = onRenderWorksheetPdf,
             )
         }
     }

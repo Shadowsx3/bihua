@@ -40,6 +40,7 @@ fun PracticeOverviewScreen(
     modeLabel: String,
     guide: CharacterEntry?,
     onStrokeOrder: (() -> Unit)? = null,
+    onWorksheetPdf: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var strokes by remember { mutableStateOf(listOf<List<Offset>>()) }
@@ -114,6 +115,15 @@ fun PracticeOverviewScreen(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Mint.copy(alpha = 0.30f), contentColor = InkDark),
                 ) { Text("Undo stroke") }
+            }
+        }
+        if (onWorksheetPdf != null) {
+            item {
+                OutlinedButton(
+                    onClick = onWorksheetPdf,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Worksheet PDF") }
             }
         }
         item {
