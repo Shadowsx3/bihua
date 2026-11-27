@@ -622,6 +622,25 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(hook.exists)
     }
 
+    func testCharacterDetailActionsClearTheTabBar() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+
+        let suspend = app.buttons["Suspend"]
+        for _ in 0..<12 where !suspend.isHittable { app.swipeUp() }
+        XCTAssertTrue(suspend.waitForExistence(timeout: 5))
+        XCTAssertTrue(suspend.isHittable, "Suspend must be reachable above the tab bar")
+        XCTAssertLessThan(
+            suspend.frame.maxY,
+            app.frame.height - 80,
+            "the last action must not sit under the floating tab bar"
+        )
+    }
+
     func testCharacterPracticeActionOpensPractice() {
         let app = launch()
         tabButton(app, "Characters").tap()

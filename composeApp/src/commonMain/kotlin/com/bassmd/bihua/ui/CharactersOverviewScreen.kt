@@ -118,7 +118,6 @@ fun CharactersOverviewScreen(
     var frequencyLimit by rememberSaveable { mutableStateOf<Int?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showDrawSearch by rememberSaveable { mutableStateOf(false) }
-    val floatingChrome = appFloatingChromeBottomInset()
     val levels = remember(characters) {
         characters.map { it.levelLabel.ifBlank { "Level ${it.level}" } }.distinct()
     }
@@ -256,7 +255,7 @@ fun CharactersOverviewScreen(
                 start = 20.dp,
                 end = 20.dp,
                 top = 8.dp,
-                bottom = 28.dp + floatingChrome,
+                bottom = 28.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -548,7 +547,6 @@ fun CharacterDetailOverviewScreen(
     }
     val hasMatureWords = remember(entry.words) { entry.words.any { it.mature } }
     val known = entry.status == StudyStatus.KNOWN
-    val floatingChrome = appFloatingChromeBottomInset()
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (showMnemonic) {
@@ -580,7 +578,7 @@ fun CharacterDetailOverviewScreen(
                 start = 18.dp,
                 end = 18.dp,
                 top = 16.dp,
-                bottom = 28.dp + floatingChrome,
+                bottom = 28.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

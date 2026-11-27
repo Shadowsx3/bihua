@@ -38,10 +38,6 @@ actual fun Modifier.appNavigationBarsPadding(trim: Dp): Modifier {
     return padding(bottom = with(density) { trimmed.toDp() })
 }
 
-/** Android's system navigation inset already owns the bottom edge. */
-@Composable
-actual fun appFloatingChromeBottomInset(): Dp = 0.dp
-
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
     BackHandler(enabled = enabled, onBack = onBack)
