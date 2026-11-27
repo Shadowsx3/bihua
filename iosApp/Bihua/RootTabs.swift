@@ -21,6 +21,30 @@ private enum BihuaChrome {
             ? UIColor(red: 0.72, green: 0.78, blue: 0.74, alpha: 1)
             : UIColor(red: 0.30, green: 0.37, blue: 0.32, alpha: 1)
     }
+
+    /// A real tab-bar appearance, not just the two tint properties. On iPadOS
+    /// 26/27 the top tab bar draws its selected label through the inline item
+    /// appearance; leaving that to the system puts a mint label on a mint pill
+    /// in light mode and washes out dark mode. The opaque paper/night
+    /// background keeps the selected ink and muted unselected tone readable in
+    /// both themes, for the stacked (iPhone), inline, and compact inline
+    /// (iPad) layouts.
+    static func tabBarAppearance() -> UITabBarAppearance {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor { traits in
+            traits.userInterfaceStyle == .dark ? night : paper
+        }
+        let item = UITabBarItemAppearance()
+        item.normal.iconColor = unselectedTint
+        item.normal.titleTextAttributes = [.foregroundColor: unselectedTint]
+        item.selected.iconColor = tint
+        item.selected.titleTextAttributes = [.foregroundColor: tint]
+        appearance.stackedLayoutAppearance = item
+        appearance.inlineLayoutAppearance = item
+        appearance.compactInlineLayoutAppearance = item
+        return appearance
+    }
 }
 
 /// The native iPhone/iPad shell. UITabBarController keeps the tab stacks and
@@ -131,6 +155,9 @@ struct RootTabsView: UIViewControllerRepresentable {
             controller?.overrideUserInterfaceStyle = style
             controller?.tabBar.tintColor = BihuaChrome.tint
             controller?.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
+            controller?.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
+            controller?.tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
+            controller?.applyTabTint(force: true)
             controller?.viewControllers?.forEach { child in
                 child.overrideUserInterfaceStyle = style
                 guard let navigation = child as? UINavigationController else { return }
@@ -227,7 +254,10 @@ struct RootTabsView: UIViewControllerRepresentable {
 
         controller.tabBar.tintColor = BihuaChrome.tint
         controller.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
+        controller.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
+        controller.tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
         controller.view.backgroundColor = BihuaChrome.paper
+        controller.applyTabTint(force: true)
         #if DEBUG
         // Screenshot and QA helper: `-tab 2` opens that tab; `-push
         // character/SIMPLIFIED:爱` opens a detail route.
@@ -348,6 +378,7 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         // bar. Reassert the current intent without animating, so it cannot
         // flash and an iOS 26 floating pill cannot reappear on a hidden screen.
         applyChrome(animated: false, force: true)
+        applyTabTint()
     }
 
     func setOnboardingHidden(_ hidden: Bool) {
@@ -361,6 +392,26 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         // Reassert even when the intent is unchanged: a push or pop can reset
         // the platform flag while our own state stays the same.
         applyChrome(animated: false, force: true)
+    }
+
+    /// iPadOS 18+ draws the top tab bar in a separate floating tab-bar view
+    /// that does not inherit `controller.tabBar.tintColor`; it keeps the app's
+    /// AccentColor, which is the pale mint that washed out the selected label
+    /// in light mode. Walk the public `UITabBar` instances in the controller
+    /// hierarchy and give each the dynamic ink tint. The floating bar rejects
+    /// the appearance setters, so only touch `tintColor` here. iPhone's
+    /// bottom bar keeps its own appearance from `applyTheme`.
+    func applyTabTint(force: Bool = false) {
+        applyTabTint(in: view, force: force)
+    }
+
+    private func applyTabTint(in view: UIView, force: Bool) {
+        if let bar = view as? UITabBar, force || bar.tintColor !== BihuaChrome.tint {
+            bar.tintColor = BihuaChrome.tint
+        }
+        for child in view.subviews {
+            applyTabTint(in: child, force: force)
+        }
     }
 
     /// Reapply after a push or pop animation has settled; used by the shell and

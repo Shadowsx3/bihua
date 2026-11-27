@@ -2,6 +2,7 @@ package com.bassmd.bihua.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -171,12 +172,24 @@ fun Pill(
 }
 
 @Composable
-fun Dot(color: Color, size: Dp = 8.dp) {
+fun Dot(
+    color: Color,
+    size: Dp = 8.dp,
+    borderColor: Color? = null,
+    borderWidth: Dp = 1.dp,
+) {
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
             .background(color)
+            .then(
+                if (borderColor != null) {
+                    Modifier.border(borderWidth, borderColor, CircleShape)
+                } else {
+                    Modifier
+                },
+            )
     )
 }
 
