@@ -302,6 +302,7 @@ private fun SpellQuestContent(
     val bookGuide: com.bassmd.bihua.content.CharacterGuide? = rememberStrokeGuide(bookId)
     val bookStrokeCount = bookGuide?.strokes?.size ?: 0
     var giftToken by remember { mutableIntStateOf(0) }
+
     val bookPlayer = rememberStrokeOrderPlayer(
         bookId,
         startComplete = false,
@@ -559,25 +560,25 @@ private fun SpellQuestContent(
         // is no extra delay after the last stroke.
     }
 
-    // Each pick gets its own animation. Wait for the page's guide to arrive,
-    // then play it from an empty circle; never treat a just-picked page as a
-    // character with no strokes.
-    LaunchedEffect(bookPick, bookId, giftToken) {
+    // Each pick gets its own animation. The guide loads asynchronously, so the
+    // effect is keyed on it: the first pass sees null and returns, then the
+    // loaded guide restarts the effect and plays from an empty circle. A plain
+    // captured value inside snapshotFlow would stay null forever, which is why
+    // the draw screen played but the result circle stayed empty.
+    LaunchedEffect(bookPick, bookId, bookGuide, giftToken) {
         val pick = bookPick ?: return@LaunchedEffect
         giftTraced = false
-        if (bookId == null) {
-            // The content lookup is in flight. Give it a moment, then unlock
-            // rather than leaving the learner without a way on.
-            kotlinx.coroutines.delay(1_500L)
+        val guide = bookGuide
+        if (guide == null) {
+            // Still loading, or the page has no stroke source. The next key
+            // change (guide arrives) starts the real animation.
             if (bookId == null) {
+                kotlinx.coroutines.delay(1_500L)
                 giftTraced = true
-                return@LaunchedEffect
             }
+            return@LaunchedEffect
         }
-        val guide = kotlinx.coroutines.withTimeoutOrNull(2_500L) {
-            androidx.compose.runtime.snapshotFlow { bookGuide }.first { it != null }
-        } ?: bookGuide
-        val strokes = guide?.strokes?.size ?: 0
+        val strokes = guide.strokes.size
         if (strokes == 0) {
             giftTraced = true
             return@LaunchedEffect

@@ -273,3 +273,25 @@ All subagent branches are merged into `ios/kmp`:
 
 Focused device verification is still required for the mnemonic UI test, the
 gift-stroke result, and the orientation lock on a real phone.
+
+## Lesson order parity (must fix)
+
+The iOS session queue reimplements Android's instead of sharing it, so the
+lesson order can diverge.
+
+- [ ] Move `ReviewQueue` to `commonMain` and add one pure `SessionPlanner`.
+- [ ] Feed both stores the same card facts: due, last review, FSRS long/short,
+      known/leech, shared-glyph resolution.
+- [ ] Use `Curriculum.order` for new cards on iOS (it currently keeps raw list
+      order).
+- [ ] Use `dayStartHour` and `shareIdenticalGlyphs` for the daily new allowance.
+- [ ] Apply ease-back to the requested session size, not the built list size.
+- [ ] Add a shared fixture test that asserts identical ordered IDs from the
+      Android and iOS inputs.
+
+## Spell quest gift result
+
+Root cause: the gift effect captured `bookGuide` in a `snapshotFlow`; because it
+was a plain local value, the flow never saw the asynchronously loaded guide, so
+the player was never started. The effect is now keyed on `bookGuide` and plays
+when it arrives. Tracked by `testGiftFinishesDrawingItsGuide`.

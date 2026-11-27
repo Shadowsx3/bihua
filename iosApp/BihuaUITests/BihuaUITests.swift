@@ -565,6 +565,35 @@ final class BihuaUITests: XCTestCase {
         XCTAssertFalse(tabChromeVisible(app), "the tab bar must stay hidden in the game")
     }
 
+    /// A grimoire gift must finish drawing its guide. A stale captured guide
+    /// used to leave "Mò is drawing" on screen forever with an empty circle.
+    func testGiftFinishesDrawingItsGuide() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        app.buttons["Start the road"].tap()
+
+        let openBook = app.buttons["Open the grimoire"].firstMatch.exists
+            ? app.buttons["Open the grimoire"].firstMatch
+            : app.buttons["Grimoire"].firstMatch
+        XCTAssertTrue(openBook.waitForExistence(timeout: 10))
+        openBook.tap()
+
+        let chapter = app.buttons["Tides chapter"]
+        XCTAssertTrue(chapter.waitForExistence(timeout: 8))
+        chapter.tap()
+        let tile = app.buttons["水"].firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        tile.tap()
+
+        let drawing = app.staticTexts["Mò is drawing the character…"]
+        _ = drawing.waitForExistence(timeout: 3)
+        let finished = app.buttons["Walk on"].waitForExistence(timeout: 12) ||
+            app.buttons["Show me one answer"].waitForExistence(timeout: 2) ||
+            app.buttons["Open the grimoire"].waitForExistence(timeout: 2)
+        XCTAssertTrue(finished, "the gift must finish drawing and offer its actions")
+        XCTAssertFalse(drawing.exists, "the drawing note must clear once the guide is on the circle")
+    }
+
     func testCompareAddsASecondCharacterAndWritesBoth() {
         let app = launch(["-push", "compare/SIMPLIFIED:U+7231"])
         XCTAssertTrue(app.staticTexts["爱"].waitForExistence(timeout: 15))
