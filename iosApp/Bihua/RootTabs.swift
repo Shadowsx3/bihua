@@ -290,7 +290,12 @@ final class RootNavigationController: UINavigationController,
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        viewControllers.count > 1 && transitionCoordinator == nil
+        guard viewControllers.count > 1, transitionCoordinator == nil else { return false }
+        // The interactive pop must start at the screen edge. Otherwise a
+        // horizontal finger stroke on the writing canvas is stolen by the
+        // navigation gesture and the learner is thrown back a screen.
+        let location = gestureRecognizer.location(in: view)
+        return location.x <= 24
     }
 }
 
