@@ -323,3 +323,13 @@ High-load paths that must stay off the main thread and bounded in memory:
 - iOS iPhone: 46/56 passed, 0 failures, 10 not run; iPad suite not started.
 - Both findings docs are merged: `docs/android-qa-findings.md`,
   `docs/ios-qa-findings.md`.
+
+## Session parity notes
+
+- XP now comes from the shared `XpLedger` over stored review history; Android
+  backups still do not carry `xp_log`, so imported progress replays XP rather
+  than preserving the original ledger.
+- A manually seeded FAIR card that becomes known on its first review of a day
+  can miss the +20 known bonus because the seed known-state is not stored.
+- Save failures are reported asynchronously; a grade may briefly show “Grade
+  saved” before the failure notice.
