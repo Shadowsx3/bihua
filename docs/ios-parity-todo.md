@@ -240,8 +240,13 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
 
 - [x] Word practice landscape canvas + real modal check result (`d9e119f`).
 - [x] Full-screen chrome hiding for onboarding/quest/review on iPhone/iPad and Android.
-- [ ] Android runtime check for landscape word practice, quest status icons, and
-      the check dialog (code compiled; no adb device was connected during the batch).
+- [x] Android runtime check for landscape word practice and quest chrome
+      (Pixel 6, debug build): two-pane canvas holds at 1080x2400 rotated, reveal
+      keeps the canvas fixed, quest hides the bottom bar and uses light status
+      icons, onboarding "Keep it safe" shows the numbered stepper. Evidence in
+      `.qa/android-audit/after-*.png`. The check dialog itself is shared with the
+      iOS-verified composable; its Android recognition path still needs one
+      model-ready run.
 - [ ] Full guided tour beyond the four Home stops; add real anchors or curate steps. No sync/Google Play copy.
 - [ ] Android backup-format import; keep iOS JSON export/import and manual onboarding guidance.
 - [ ] ML Kit model management/download UI and Apple Pencil pressure support.
