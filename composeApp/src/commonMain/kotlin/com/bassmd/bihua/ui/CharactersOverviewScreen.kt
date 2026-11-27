@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -92,6 +93,7 @@ import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
+import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
@@ -572,59 +574,168 @@ fun CharacterDetailOverviewScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         val compactHeight = maxHeight < 500.dp
+        // iPad portrait and landscape have room for a real two-column header;
+        // the phone keeps the stacked Android header in both orientations.
+        // The height guard matters: iPhone landscape is wide but short, and
+        // must stay on the compact stacked path.
+        val wideHeader = maxWidth >= 700.dp && maxHeight >= 600.dp
+        val isDark = LocalBihuaPalette.current.isDark
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 18.dp,
                 end = 18.dp,
-                top = 16.dp,
+                top = if (compactHeight) 8.dp else 16.dp,
                 bottom = 28.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactHeight) 8.dp else 14.dp),
         ) {
         item {
             Column(
                 verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 14.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            entry.character,
-                            fontSize = if (compactHeight) 56.sp else 76.sp,
-                            color = InkDark,
-                        )
-                        Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
-                        Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
-                        CopyMenuButton(
-                            choices = listOf(
-                                CopyChoice("Copy character", ClipboardText.character(entry)),
-                                CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
-                                CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
-                                CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
-                            ),
-                            onCopy = onCopyText,
-                            modifier = Modifier.padding(top = 2.dp),
+                if (wideHeader) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.character, fontSize = 76.sp, color = InkDark)
+                            Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
+                            Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
+                            CopyMenuButton(
+                                choices = listOf(
+                                    CopyChoice("Copy character", ClipboardText.character(entry)),
+                                    CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                                    CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                                    CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                                ),
+                                onCopy = onCopyText,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                        // The wide header gives the status its own column
+                        // instead of leaving a phone-sized block against a
+                        // far-right pill with dead space between them.
+                        CharacterStatusBlock(
+                            entry = entry,
+                            isDark = isDark,
+                            onCopyText = onCopyText,
+                            modifier = Modifier
+                                .widthIn(min = 250.dp)
+                                .background(
+                                    PaperWarm.copy(alpha = 0.62f),
+                                    RoundedCornerShape(22.dp),
+                                )
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Pill(entry.status.label, statusColor(entry.status).copy(alpha = 0.55f))
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            repeat(2) { index ->
-                                Dot(
-                                    if (index < entry.knownDots) Mint
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                    9.dp,
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                entry.character,
+                                fontSize = if (compactHeight) 44.sp else 76.sp,
+                                color = InkDark,
+                            )
+                            if (compactHeight) {
+                                // Landscape phones are about 400dp tall. One
+                                // reading/meaning line keeps every tool and
+                                // status control above the floating tab bar.
+                                Text(
+                                    "$reading · ${entry.meaning}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = InkDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else {
+                                Text(
+                                    reading,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = InkSoft,
+                                )
+                                Text(
+                                    entry.meaning,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = InkDark,
+                                )
+                            }
+                            if (!compactHeight) {
+                                CopyMenuButton(
+                                    choices = listOf(
+                                        CopyChoice("Copy character", ClipboardText.character(entry)),
+                                        CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                                        CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                                        CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                                    ),
+                                    onCopy = onCopyText,
+                                    modifier = Modifier.padding(top = 2.dp),
                                 )
                             }
                         }
-                        Text(
-                            "${entry.knownDots} of 2 known",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = InkSoft,
+                        CharacterStatusBlock(
+                            entry = entry,
+                            isDark = isDark,
+                            onCopyText = onCopyText,
+                            showCopy = compactHeight,
+                        )
+                    }
+                }
+                val secondaryActions: @Composable () -> Unit = {
+                    if (onCompare != null) {
+                        DetailAction(
+                            icon = Icons.Rounded.Compare,
+                            label = "Compare",
+                            onClick = onCompare,
+                        )
+                    }
+                    if (onPaper != null) {
+                        DetailAction(
+                            icon = Icons.Rounded.Brush,
+                            label = "Practice sheet",
+                            onClick = onPaper,
+                        )
+                    }
+                    if (onDrill != null) {
+                        DetailAction(
+                            icon = Icons.Rounded.Edit,
+                            label = "Character drill",
+                            onClick = onDrill,
+                        )
+                    }
+                }
+                val statusActions: @Composable () -> Unit = {
+                    DetailButton(
+                        label = if (known) "Mark learning" else "Mark known",
+                        onClick = { onSetStatus(if (known) StudyStatus.LEARNING else StudyStatus.KNOWN) },
+                    )
+                    DetailButton(
+                        label = if (inStudyList) "In study list" else "Add to list",
+                        onClick = onToggleStudyList,
+                    )
+                }
+                val studyActions: @Composable () -> Unit = {
+                    onTogglePin?.let { toggle ->
+                        DetailButton(
+                            label = if (pinned) "Unpin" else "Pin",
+                            onClick = toggle,
+                        )
+                    }
+                    onSkip?.let { skip ->
+                        DetailButton(
+                            label = if (skipped) "Resume today" else "Skip today",
+                            onClick = skip,
+                        )
+                    }
+                    onSuspend?.let { suspend ->
+                        DetailButton(
+                            label = if (suspended) "Resume always" else "Suspend",
+                            onClick = suspend,
                         )
                     }
                 }
@@ -658,70 +769,43 @@ fun CharacterDetailOverviewScreen(
                         ) { Text("Stroke order", textAlign = TextAlign.Center) }
                     }
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (onCompare != null) {
-                        DetailAction(
-                            icon = Icons.Rounded.Compare,
-                            label = "Compare",
-                            onClick = onCompare,
-                        )
-                    }
-                    if (onPaper != null) {
-                        DetailAction(
-                            icon = Icons.Rounded.Brush,
-                            label = "Practice sheet",
-                            onClick = onPaper,
-                        )
-                    }
-                    if (onDrill != null) {
-                        DetailAction(
-                            icon = Icons.Rounded.Edit,
-                            label = "Character drill",
-                            onClick = onDrill,
-                        )
-                    }
-                }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    DetailButton(
-                        label = if (known) "Mark learning" else "Mark known",
-                        onClick = { onSetStatus(if (known) StudyStatus.LEARNING else StudyStatus.KNOWN) },
-                    )
-                    DetailButton(
-                        label = if (inStudyList) "In study list" else "Add to list",
-                        onClick = onToggleStudyList,
-                    )
-                }
-                if (onTogglePin != null || onSkip != null || onSuspend != null) {
+                if (compactHeight) {
+                    // Phone landscape is only about 340dp of visible height
+                    // above the floating bar. The three secondary groups keep
+                    // their order but share one wrap, so every tool and status
+                    // control sits on the first screen instead of peeking out
+                    // from under the tab bar.
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        onTogglePin?.let { toggle ->
-                            DetailButton(
-                                label = if (pinned) "Unpin" else "Pin",
-                                onClick = toggle,
-                            )
-                        }
-                        onSkip?.let { skip ->
-                            DetailButton(
-                                label = if (skipped) "Resume today" else "Skip today",
-                                onClick = skip,
-                            )
-                        }
-                        onSuspend?.let { suspend ->
-                            DetailButton(
-                                label = if (suspended) "Resume always" else "Suspend",
-                                onClick = suspend,
-                            )
+                        secondaryActions()
+                        statusActions()
+                        studyActions()
+                    }
+                } else {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        secondaryActions()
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        statusActions()
+                    }
+                    if (onTogglePin != null || onSkip != null || onSuspend != null) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            studyActions()
                         }
                     }
                 }
@@ -1058,6 +1142,72 @@ private fun FilterPill(
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+/**
+ * Status, the two known dots, and (in phone landscape) the copy menu. The
+ * inactive dot gets a sage ring in dark mode: a plain surfaceVariant fill is
+ * nearly the same value as the night paper, so the empty half of the pair
+ * disappeared.
+ */
+@Composable
+private fun CharacterStatusBlock(
+    entry: CharacterEntry,
+    isDark: Boolean,
+    onCopyText: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
+    showCopy: Boolean = false,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.End,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Pill(entry.status.label, statusColor(entry.status).copy(alpha = 0.55f))
+            if (showCopy) {
+                // Phone landscape: keep the copy menu beside the status pill
+                // so it does not add a fourth row above the fold.
+                CopyMenuButton(
+                    choices = listOf(
+                        CopyChoice("Copy character", ClipboardText.character(entry)),
+                        CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                        CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                        CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                    ),
+                    onCopy = onCopyText,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(2) { index ->
+                val known = index < entry.knownDots
+                Dot(
+                    color = if (known) {
+                        Mint
+                    } else if (isDark) {
+                        InkSoft.copy(alpha = 0.40f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    size = 9.dp,
+                    borderColor = if (known) {
+                        null
+                    } else {
+                        InkSoft.copy(alpha = if (isDark) 0.90f else 0.45f)
+                    },
+                )
+            }
+        }
+        Text(
+            "${entry.knownDots} of 2 known",
+            style = MaterialTheme.typography.labelSmall,
+            color = InkSoft,
+        )
     }
 }
 
