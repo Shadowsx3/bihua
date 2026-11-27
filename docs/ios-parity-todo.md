@@ -306,13 +306,14 @@ when it arrives. Tracked by `testGiftFinishesDrawingItsGuide`.
 High-load paths that must stay off the main thread and bounded in memory:
 
 - [ ] Progress persistence must not serialize the whole JSON document on every
-      grade; coalesce writes and flush on background/termination.
-- [ ] Content cache: keep one/two parsed scripts, not all four dictionaries.
-- [ ] Guide shard cache: bounded LRU (32 shards ≈ 29 MB total).
-- [ ] XP/aggregation scans off the main thread.
-- [ ] Quest/backdrop/ink animation allocation audit.
-- [ ] Measure cold launch, script switch, 3180 grid, compare, quest on iPhone
-      and iPad.
+      grade; coalesce writes and flush on background/termination (session agent).
+- [x] Content cache: 2-entry LRU; RMS 416→345 MB after all four scripts on
+      iPhone, 405→326 MB on iPad.
+- [x] Guide shard cache: 6-shard LRU instead of all 32.
+- [ ] XP/aggregation scans off the main thread (session agent).
+- [x] Quest/backdrop/rune/live-ink allocation audit; drawWithCache, one live
+      canvas layer, hidden animations stop.
+- [x] Android allCards/cardFor allocation cleanup and Home status off-thread.
 
 ## QA status after the interrupted runs
 
