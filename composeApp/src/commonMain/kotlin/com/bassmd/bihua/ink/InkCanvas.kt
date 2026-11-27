@@ -1,6 +1,8 @@
 package com.bassmd.bihua.ink
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,142 +75,153 @@ fun InkCanvas(
     // trimmed replay cannot delete strokes with a stale progress value.
     val strokeStart by androidx.compose.runtime.rememberUpdatedState(onStrokeStart)
 
-    Canvas(
-        modifier = modifier
-            .semantics {
-                if (contentDescription != null) {
-                    this.contentDescription = contentDescription +
-                        if (enabled) "" else ". Submitted. Use Draw again to practice."
-                }
+    Box(
+        modifier = modifier.semantics {
+            if (contentDescription != null) {
+                this.contentDescription = contentDescription +
+                    if (enabled) "" else ". Submitted. Use Draw again to practice."
             }
-            .pointerInput(state, allowFinger, enabled) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Main)
-                        if (!enabled) continue
-                        // A pressed stylus wins over a finger or palm. Hover
-                        // events are ignored here too, so holding a pen near
-                        // the screen does not cancel a finger stroke.
-                        val stylus = event.changes.firstOrNull {
-                            (it.type == PointerType.Stylus || it.type == PointerType.Eraser) &&
-                                (it.pressed || it.changedToUp() || it.id == activePointerId)
-                        }
-                        if (stylus != null && stylus.pressed && live != null && liveIsTouch) {
-                            live = null
-                            liveIsTouch = false
-                            activePointerId = null
-                        }
-                        val change = stylus
-                            ?: event.changes.firstOrNull { it.isPen(allowFinger) }
-                            ?: continue
-                        if (activePointerId != null && change.id != activePointerId) continue
+        },
+    ) {
+        // Completed ink and the grid. This layer only invalidates when a stroke
+        // is committed, undone, erased, or revealed; a live point does not
+        // redraw it.
+        Canvas(Modifier.fillMaxSize()) {
+            if (drawGrid) drawWritingGrid(gridStyle, palette.writingGrid)
+            val cacheKey = InkCacheKey(
+                width = size.width,
+                height = size.height,
+                density = density,
+                brush = brush,
+                widthScale = widthScale,
+                tool = drawingTool,
+                inkColor = palette.inkBlack,
+                pencilColor = palette.graphite,
+            )
+            renderCache.prepare(cacheKey)
+            fun cached(stroke: InkStroke): RenderedInk? =
+                renderCache.get(stroke) ?: renderInk(
+                    points = stroke.points,
+                    width = size.width,
+                    height = size.height,
+                    density = density,
+                    brush = brush,
+                    widthScale = widthScale,
+                    tool = drawingTool,
+                    inkColor = palette.inkBlack,
+                    pencilColor = palette.graphite,
+                )?.also { renderCache.put(stroke, it) }
 
-                        val x = (change.position.x / size.width).coerceIn(0f, 1f)
-                        val y = (change.position.y / size.height).coerceIn(0f, 1f)
-
-                        when {
-                            change.changedToDown() -> {
-                                activePointerId = change.id
-                                liveIsTouch = change.type == PointerType.Touch
-                                liveIsEraser = change.isEraser()
-                                if (liveIsEraser) {
-                                    state.eraseAt(x, y, ERASER_RADIUS)
-                                } else {
-                                    strokeStart?.invoke()
-                                    live = InkStroke().also {
-                                        it.points.add(InkPoint(x, y, change.pressure, change.uptimeMillis))
-                                    }
-                                }
-                                change.consume()
-                            }
-
-                            change.pressed -> {
-                                if (liveIsEraser) {
-                                    state.eraseAt(x, y, ERASER_RADIUS)
-                                } else {
-                                    live?.points?.add(InkPoint(x, y, change.pressure, change.uptimeMillis))
-                                }
-                                change.consume()
-                            }
-
-                            change.changedToUp() -> {
-                                if (!liveIsEraser) {
-                                    // A single tap is a dot stroke, not a lost
-                                    // point. Dots are real strokes in these scripts.
-                                    live?.let { if (it.points.isNotEmpty()) state.add(it) }
-                                }
-                                live = null
-                                liveIsEraser = false
-                                liveIsTouch = false
-                                activePointerId = null
-                                change.consume()
-                            }
-                        }
+            if (revealProgress == null) {
+                state.strokes.forEach { stroke -> cached(stroke)?.let { drawRenderedInk(it) } }
+            } else {
+                val progress = revealProgress.coerceIn(0f, state.strokes.size.toFloat())
+                val complete = floor(progress).toInt()
+                val fraction = progress - complete
+                state.strokes.forEachIndexed { index, stroke ->
+                    when {
+                        index < complete -> cached(stroke)?.let { drawRenderedInk(it) }
+                        index == complete && fraction > 0f -> renderInk(
+                            points = stroke.points,
+                            width = size.width,
+                            height = size.height,
+                            density = density,
+                            brush = brush,
+                            widthScale = widthScale,
+                            tool = drawingTool,
+                            fraction = fraction,
+                            inkColor = palette.inkBlack,
+                            pencilColor = palette.graphite,
+                        )?.let { drawRenderedInk(it) }
                     }
                 }
             }
-    ) {
-        if (drawGrid) drawWritingGrid(gridStyle, palette.writingGrid)
-        val cacheKey = InkCacheKey(
-            width = size.width,
-            height = size.height,
-            density = density,
-            brush = brush,
-            widthScale = widthScale,
-            tool = drawingTool,
-            inkColor = palette.inkBlack,
-            pencilColor = palette.graphite,
-        )
-        renderCache.prepare(cacheKey)
-        fun cached(stroke: InkStroke): RenderedInk? =
-            renderCache.get(stroke) ?: renderInk(
-                points = stroke.points,
-                width = size.width,
-                height = size.height,
-                density = density,
-                brush = brush,
-                widthScale = widthScale,
-                tool = drawingTool,
-                inkColor = palette.inkBlack,
-                pencilColor = palette.graphite,
-            )?.also { renderCache.put(stroke, it) }
-
-        if (revealProgress == null) {
-            state.strokes.forEach { stroke -> cached(stroke)?.let { drawRenderedInk(it) } }
-        } else {
-            val progress = revealProgress.coerceIn(0f, state.strokes.size.toFloat())
-            val complete = floor(progress).toInt()
-            val fraction = progress - complete
-            state.strokes.forEachIndexed { index, stroke ->
-                when {
-                    index < complete -> cached(stroke)?.let { drawRenderedInk(it) }
-                    index == complete && fraction > 0f -> renderInk(
-                        points = stroke.points,
-                        width = size.width,
-                        height = size.height,
-                        density = density,
-                        brush = brush,
-                        widthScale = widthScale,
-                        tool = drawingTool,
-                        fraction = fraction,
-                        inkColor = palette.inkBlack,
-                        pencilColor = palette.graphite,
-                    )?.let { drawRenderedInk(it) }
-                }
-            }
         }
-        live?.let { stroke ->
-            renderInk(
-                points = stroke.points,
-                width = size.width,
-                height = size.height,
-                density = density,
-                brush = brush,
-                widthScale = widthScale,
-                tool = drawingTool,
-                inkColor = palette.inkBlack,
-                pencilColor = palette.graphite,
-            )?.let { drawRenderedInk(it) }
+        // The live stroke gets its own layer. Adding a point invalidates only
+        // this draw, so the completed strokes above are not redrawn per sample.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(state, allowFinger, enabled) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            if (!enabled) continue
+                            // A pressed stylus wins over a finger or palm. Hover
+                            // events are ignored here too, so holding a pen near
+                            // the screen does not cancel a finger stroke.
+                            val stylus = event.changes.firstOrNull {
+                                (it.type == PointerType.Stylus || it.type == PointerType.Eraser) &&
+                                    (it.pressed || it.changedToUp() || it.id == activePointerId)
+                            }
+                            if (stylus != null && stylus.pressed && live != null && liveIsTouch) {
+                                live = null
+                                liveIsTouch = false
+                                activePointerId = null
+                            }
+                            val change = stylus
+                                ?: event.changes.firstOrNull { it.isPen(allowFinger) }
+                                ?: continue
+                            if (activePointerId != null && change.id != activePointerId) continue
+
+                            val x = (change.position.x / size.width).coerceIn(0f, 1f)
+                            val y = (change.position.y / size.height).coerceIn(0f, 1f)
+
+                            when {
+                                change.changedToDown() -> {
+                                    activePointerId = change.id
+                                    liveIsTouch = change.type == PointerType.Touch
+                                    liveIsEraser = change.isEraser()
+                                    if (liveIsEraser) {
+                                        state.eraseAt(x, y, ERASER_RADIUS)
+                                    } else {
+                                        strokeStart?.invoke()
+                                        live = InkStroke().also {
+                                            it.points.add(InkPoint(x, y, change.pressure, change.uptimeMillis))
+                                        }
+                                    }
+                                    change.consume()
+                                }
+
+                                change.pressed -> {
+                                    if (liveIsEraser) {
+                                        state.eraseAt(x, y, ERASER_RADIUS)
+                                    } else {
+                                        live?.points?.add(InkPoint(x, y, change.pressure, change.uptimeMillis))
+                                    }
+                                    change.consume()
+                                }
+
+                                change.changedToUp() -> {
+                                    if (!liveIsEraser) {
+                                        // A single tap is a dot stroke, not a lost
+                                        // point. Dots are real strokes in these scripts.
+                                        live?.let { if (it.points.isNotEmpty()) state.add(it) }
+                                    }
+                                    live = null
+                                    liveIsEraser = false
+                                    liveIsTouch = false
+                                    activePointerId = null
+                                    change.consume()
+                                }
+                            }
+                        }
+                    }
+                },
+        ) {
+            live?.let { stroke ->
+                renderInk(
+                    points = stroke.points,
+                    width = size.width,
+                    height = size.height,
+                    density = density,
+                    brush = brush,
+                    widthScale = widthScale,
+                    tool = drawingTool,
+                    inkColor = palette.inkBlack,
+                    pencilColor = palette.graphite,
+                )?.let { drawRenderedInk(it) }
+            }
         }
     }
 }

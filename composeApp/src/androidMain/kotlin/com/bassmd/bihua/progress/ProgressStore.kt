@@ -803,9 +803,12 @@ class ProgressStore(private val context: Context) :
     /** Every card in the database, keyed by its storage id. */
     suspend fun allCards(): Map<String, CardSnapshot> = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery("SELECT * FROM card", null).use { cursor ->
+            // Column indexes are stable for the cursor; resolving them once
+            // instead of ~15 times per row keeps the full-table read cheap.
+            val columns = CardColumns(cursor)
             buildMap {
                 while (cursor.moveToNext()) {
-                    put(cursor.getString(cursor.getColumnIndexOrThrow("id")), cursor.toSnapshot())
+                    put(cursor.getString(columns.id), cursor.toSnapshot(columns))
                 }
             }
         }
@@ -1365,13 +1368,25 @@ class ProgressStore(private val context: Context) :
          * but the glyph has never been reviewed since sharing was enabled, fall
          * back to the character's own card so switching the setting on does not
          * look like every character became new again.
+         *
+         * This runs for every character on Home, so it checks the three keys in
+         * order without building a list or a set.
          */
         fun cardFor(
             character: CharacterEntry,
             settings: AppSettings,
             cards: Map<String, CardSnapshot>,
-        ): CardSnapshot? = CardKey.fallbacks(character, settings)
-            .firstNotNullOfOrNull { cards[it] }
+        ): CardSnapshot? {
+            val preferred = CardKey.preferred(character, settings)
+            cards[preferred]?.let { return it }
+            val characterKey = "char:${character.id}"
+            if (characterKey != preferred) cards[characterKey]?.let { return it }
+            val glyphKey = "glyph:${character.glyphGroupId}"
+            if (glyphKey != preferred && glyphKey != characterKey) {
+                cards[glyphKey]?.let { return it }
+            }
+            return null
+        }
 
         /** Buckets a card's stability into the manual level shown in the UI. */
         fun levelFor(card: CardSnapshot?): MemoryLevel? {
@@ -2228,34 +2243,51 @@ private fun rangeBounds(
     return RangeBounds(DayBoundaryJava.startMs(first, dayStartHour, zone), endMs)
 }
 
-private fun Cursor.toSnapshot(): CardSnapshot = CardSnapshot(
-    id = getString(getColumnIndexOrThrow("id")),
-    characterId = getString(getColumnIndexOrThrow("character_id")),
-    glyphGroupId = getString(getColumnIndexOrThrow("glyph_group_id")),
-    mode = getString(getColumnIndexOrThrow("mode")),
+private class CardColumns(cursor: Cursor) {
+    val id = cursor.getColumnIndexOrThrow("id")
+    val characterId = cursor.getColumnIndexOrThrow("character_id")
+    val glyphGroupId = cursor.getColumnIndexOrThrow("glyph_group_id")
+    val mode = cursor.getColumnIndexOrThrow("mode")
+    val sLong = cursor.getColumnIndexOrThrow("s_long")
+    val sShort = cursor.getColumnIndexOrThrow("s_short")
+    val difficulty = cursor.getColumnIndexOrThrow("difficulty")
+    val dueAt = cursor.getColumnIndexOrThrow("due_at")
+    val lastReviewAt = cursor.getColumnIndexOrThrow("last_review_at")
+    val reps = cursor.getColumnIndexOrThrow("reps")
+    val lapses = cursor.getColumnIndexOrThrow("lapses")
+    val introducedAt = cursor.getColumnIndexOrThrow("introduced_at")
+    val knownDots = cursor.getColumnIndexOrThrow("known_dots")
+    val lastGrade = cursor.getColumnIndexOrThrow("last_grade")
+    val sbdLogS = cursor.getColumnIndex("sbd_log_s")
+    val sbdGrade = cursor.getColumnIndex("sbd_grade")
+    val sbdN = cursor.getColumnIndex("sbd_n")
+}
+
+private fun Cursor.toSnapshot(columns: CardColumns = CardColumns(this)): CardSnapshot = CardSnapshot(
+    id = getString(columns.id),
+    characterId = getString(columns.characterId),
+    glyphGroupId = getString(columns.glyphGroupId),
+    mode = getString(columns.mode),
     memory = FsrsMemory(
-        sLong = getFloat(getColumnIndexOrThrow("s_long")),
-        sShort = getFloat(getColumnIndexOrThrow("s_short")),
-        difficulty = getFloat(getColumnIndexOrThrow("difficulty")),
+        sLong = getFloat(columns.sLong),
+        sShort = getFloat(columns.sShort),
+        difficulty = getFloat(columns.difficulty),
     ),
-    dueAtMs = getLong(getColumnIndexOrThrow("due_at")),
-    lastReviewAtMs = getLong(getColumnIndexOrThrow("last_review_at")),
-    reps = getInt(getColumnIndexOrThrow("reps")),
-    lapses = getInt(getColumnIndexOrThrow("lapses")),
-    introducedAtMs = getLong(getColumnIndexOrThrow("introduced_at")),
-    knownDots = getInt(getColumnIndexOrThrow("known_dots")),
-    lastGrade = getInt(getColumnIndexOrThrow("last_grade")),
+    dueAtMs = getLong(columns.dueAt),
+    lastReviewAtMs = getLong(columns.lastReviewAt),
+    reps = getInt(columns.reps),
+    lapses = getInt(columns.lapses),
+    introducedAtMs = getLong(columns.introducedAt),
+    knownDots = getInt(columns.knownDots),
+    lastGrade = getInt(columns.lastGrade),
     sbd = run {
-        val logS = getColumnIndex("sbd_log_s")
-        val grade = getColumnIndex("sbd_grade")
-        val n = getColumnIndex("sbd_n")
-        if (logS < 0 || getString(logS) == null) {
+        if (columns.sbdLogS < 0 || getString(columns.sbdLogS) == null) {
             null
         } else {
             SbdMemory(
-                logS = getFloat(logS),
-                gradeIndex = getFloat(grade),
-                n = getFloat(n),
+                logS = getFloat(columns.sbdLogS),
+                gradeIndex = getFloat(columns.sbdGrade),
+                n = getFloat(columns.sbdN),
             )
         }
     },

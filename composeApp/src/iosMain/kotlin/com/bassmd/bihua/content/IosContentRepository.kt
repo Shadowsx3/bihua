@@ -2,7 +2,10 @@
 
 package com.bassmd.bihua.content
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,12 +16,16 @@ import platform.Foundation.stringWithContentsOfFile
 
 /**
  * Read-only content for iOS, exported from the Android content database by
- * `scripts/export-ios-content.py`. One mode is parsed at a time and cached, so
- * switching scripts does not keep four full dictionaries in memory.
+ * `scripts/export-ios-content.py`. At most the current and the previous mode
+ * stay parsed: switching scripts back and forth does not re-parse, while a
+ * long session cannot keep four full dictionaries resident.
  */
 class IosContentRepository {
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = mutableMapOf<StudyMode, LoadedContent>()
+    // Access-ordered so the mode used most recently is the one kept when a
+    // third script is opened.
+    private val cache = IosLruCache<StudyMode, LoadedContent>(2)
+    private val cacheLock = Mutex()
 
     suspend fun variants(mode: StudyMode, character: String): Set<String> =
         withContext(Dispatchers.Default) {
@@ -36,7 +43,15 @@ class IosContentRepository {
         }
 
     suspend fun characters(mode: StudyMode): List<CharacterEntry> =
-        withContext(Dispatchers.Default) { runCatching { load(mode).characters }.getOrDefault(emptyList()) }
+        withContext(Dispatchers.Default) {
+            try {
+                load(mode).characters
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
 
     /**
      * Characters that share the current character's sound, meaning, or radical
@@ -66,8 +81,14 @@ class IosContentRepository {
     ): List<WordResult> = withContext(Dispatchers.Default) {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return@withContext emptyList()
-        runCatching { load(mode).words }.getOrDefault(emptyList())
-            .asSequence()
+        val words = try {
+            load(mode).words
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return@withContext emptyList()
+        }
+        words.asSequence()
             .filter { includeMature || !it.mature }
             .filter {
                 it.word.contains(needle, ignoreCase = true) ||
@@ -107,7 +128,14 @@ class IosContentRepository {
         characterId: String,
         includeMature: Boolean = false,
     ): List<WordContext> = withContext(Dispatchers.Default) {
-        runCatching { load(mode).wordsByCharacter[characterId] }.getOrNull()
+        val byCharacter = try {
+            load(mode).wordsByCharacter[characterId]
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+        byCharacter
             ?.asSequence()
             ?.filter { includeMature || !it.mature }
             ?.sortedWith(
@@ -134,7 +162,15 @@ class IosContentRepository {
         mode: StudyMode,
         epochDay: Int,
         includeMature: Boolean = false,
-    ): WordContext? = withContext(Dispatchers.Default) {        val words = runCatching { load(mode).words }.getOrDefault(emptyList())
+    ): WordContext? = withContext(Dispatchers.Default) {
+        val allWords = try {
+            load(mode).words
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return@withContext null
+        }
+        val words = allWords
             .filter { !it.mature || includeMature }
             .filter { it.level != null && it.level <= 2 }
         if (words.isEmpty()) return@withContext null
@@ -149,7 +185,9 @@ class IosContentRepository {
         )
     }
 
-    private fun load(mode: StudyMode): LoadedContent = cache.getOrPut(mode) { read(mode) }
+    private suspend fun load(mode: StudyMode): LoadedContent = cacheLock.withLock {
+        cache.getOrPut(mode) { read(mode) }
+    }
 
     private fun read(mode: StudyMode): LoadedContent {
         val name = "content_${mode.name.lowercase()}"

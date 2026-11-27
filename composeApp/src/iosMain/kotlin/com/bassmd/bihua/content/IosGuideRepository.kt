@@ -3,7 +3,10 @@
 package com.bassmd.bihua.content
 
 import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -16,15 +19,27 @@ import platform.Foundation.stringWithContentsOfFile
 /** Stroke guides from the Android content database, sharded and loaded on demand. */
 class IosGuideRepository {
     private val json = Json { ignoreUnknownKeys = true }
-    private val shards = mutableMapOf<Int, Map<String, GuideDto>>()
+    // 32 shards are roughly 29 MB in total. A learner can meet many glyphs in
+    // one session, so keep only the few shards around the current character;
+    // the least recently used shard is dropped instead of growing forever.
+    private val shards = IosLruCache<Int, Map<String, GuideDto>>(SHARD_CACHE_SIZE)
+    private val shardLock = Mutex()
 
     suspend fun guide(glyphGroupId: String): CharacterGuide? = withContext(Dispatchers.Default) {
-        runCatching { loadGuide(glyphGroupId) }.getOrNull()
+        try {
+            loadGuide(glyphGroupId)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    private fun loadGuide(glyphGroupId: String): CharacterGuide? {
-        val shard = glyphGroupId.sumOf { it.code } % 32
-        val entries = shards.getOrPut(shard) { load(shard) }
+    private suspend fun loadGuide(glyphGroupId: String): CharacterGuide? {
+        val shard = glyphGroupId.sumOf { it.code } % SHARD_COUNT
+        val entries = shardLock.withLock {
+            shards.getOrPut(shard) { load(shard) }
+        }
         val dto = entries[glyphGroupId] ?: return null
         return CharacterGuide(
             strokes = dto.strokes.map { stroke ->
@@ -53,6 +68,9 @@ class IosGuideRepository {
         )
     }
 }
+
+private const val SHARD_COUNT = 32
+private const val SHARD_CACHE_SIZE = 6
 
 @Serializable
 private data class GuideDto(

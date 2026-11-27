@@ -71,6 +71,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -395,7 +397,7 @@ private fun SpellQuestContent(
                 place = "The quiet road",
                 family = "moon",
                 style = EffectStyle.DRIFT,
-                animate = !reduceMotion,
+                animate = !reduceMotion && !grimoireOpen,
             )
             Column(
                 modifier = Modifier
@@ -810,7 +812,14 @@ private fun SpellQuestContent(
         // full width instead of a phone column with borders on both sides.
         val wideScreen = book ||
             (maxWidth >= 700.dp && (landscape || maxHeight >= 700.dp))
-        SceneBackdrop(place = scene.place, family = family, style = style, animate = !reduceMotion)
+        SceneBackdrop(
+            place = scene.place,
+            family = family,
+            style = style,
+            // The cast overlay paints its own scene on top; the layer below is
+            // hidden, so stop its drift instead of spending frames on it.
+            animate = !reduceMotion && phase != QuestPhase.CAST && !showBook,
+        )
 
         // The circle stage: the outer ring with its runes, the drawn circle, the lead-in and
         // flourish effects, and the name scroll above. It sizes itself to the room it is given.
@@ -906,21 +915,29 @@ private fun SpellQuestContent(
                             reveal = drawReveal,
                         )
                     }
-                } else if (phase != QuestPhase.CAST && canDraw) {
+                } else if (phase != QuestPhase.CAST) {
                     // An idle circle keeps the stage from feeling like empty
-                    // space, and is itself the door into the drawing.
+                    // space, and is itself the door into the drawing. The ring
+                    // stays visible even before the ink reader is ready, so the
+                    // scene keeps its magic while the problem is read.
                     val ring = Color.White.copy(alpha = 0.70f)
                     BoxWithConstraints(contentAlignment = Alignment.Center) {
                         val idle = minOf(if (wideScreen) 460.dp else 300.dp, maxHeight * 0.86f)
-                        Box(
-                            modifier = Modifier
-                                .size(idle)
-                                .clip(CircleShape)
+                        val door = if (canDraw) {
+                            Modifier
                                 .clickable(role = Role.Button) {
                                     sound(QuestSound.TICK)
                                     phase = QuestPhase.CAST
                                 }
-                                .semantics { contentDescription = "Draw a spell" },
+                                .semantics { contentDescription = "Draw a spell" }
+                        } else {
+                            Modifier.semantics { contentDescription = "Spell circle" }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(idle)
+                                .clip(CircleShape)
+                                .then(door),
                             contentAlignment = Alignment.Center,
                         ) {
                             RuneRing(
@@ -928,26 +945,28 @@ private fun SpellQuestContent(
                                 animate = !reduceMotion,
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Gilt,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Text(
-                                    "Draw a spell",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White.copy(alpha = 0.92f),
-                                )
-                                Text(
-                                    "Tap the circle",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White.copy(alpha = 0.66f),
-                                )
+                            if (canDraw) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = Gilt,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Text(
+                                        "Draw a spell",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White.copy(alpha = 0.92f),
+                                    )
+                                    Text(
+                                        "Tap the circle",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.66f),
+                                    )
+                                }
                             }
                         }
                     }
@@ -2036,49 +2055,100 @@ private fun SceneBackdrop(place: String, family: String, style: EffectStyle, ani
             }
         }
     }
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(Brush.verticalGradient(listOf(top, bottom)))
-        // Every chapter gets a quiet colour in the haze behind its hills.
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(accent.copy(alpha = 0.16f), Color.Transparent),
-                center = Offset(size.width * 0.72f, size.height * 0.30f),
-                radius = size.minDimension * 0.55f,
-            ),
-            radius = size.minDimension * 0.55f,
-            center = Offset(size.width * 0.72f, size.height * 0.30f),
-        )
-        // Distant hills, three layers, seeded by the place name.
-        repeat(3) { layer ->
-            val path = Path()
-            val baseY = size.height * (0.62f + layer * 0.1f)
-            path.moveTo(0f, baseY)
-            var x = 0f
-            var i = 0
-            while (x <= size.width) {
-                val wave = sin((x / size.width) * 6.2f + layer * 1.7f + (seed % 17) * 0.1f)
-                val y = baseY - wave * size.height * (0.05f + layer * 0.015f)
-                path.lineTo(x, y)
-                x += size.width / 14f
-                i++
-            }
-            path.lineTo(size.width, size.height)
-            path.lineTo(0f, size.height)
-            path.close()
-            drawPath(path, color = bottom.copy(alpha = 0.30f - layer * 0.07f))
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithCache {
+                // These do not change between frames: build the gradients and
+                // hill silhouettes once per size, then only the motes move.
+                val sky = Brush.verticalGradient(listOf(top, bottom))
+                val accentCenter = Offset(size.width * 0.72f, size.height * 0.30f)
+                val accentRadius = size.minDimension * 0.55f
+                val haze = Brush.radialGradient(
+                    listOf(accent.copy(alpha = 0.16f), Color.Transparent),
+                    center = accentCenter,
+                    radius = accentRadius,
+                )
+                val hills = (0..2).map { layer ->
+                    val path = Path()
+                    val baseY = size.height * (0.62f + layer * 0.1f)
+                    path.moveTo(0f, baseY)
+                    var x = 0f
+                    while (x <= size.width) {
+                        val wave = sin((x / size.width) * 6.2f + layer * 1.7f + (seed % 17) * 0.1f)
+                        val y = baseY - wave * size.height * (0.05f + layer * 0.015f)
+                        path.lineTo(x, y)
+                        x += size.width / 14f
+                    }
+                    path.lineTo(size.width, size.height)
+                    path.lineTo(0f, size.height)
+                    path.close()
+                    path to (0.30f - layer * 0.07f)
+                }
+                val motes = List(26) { i ->
+                    Mote(
+                        x = ((i * 97 + seed) % 1000) / 1000f,
+                        speed = (0.4f + (i % 5) * 0.12f) * speed,
+                        radius = (1 + i % 3).dp.toPx(),
+                        alpha = 0.18f + (i % 3) * 0.07f,
+                        seed = (i * 53) / 1000f,
+                    )
+                }
+                onDrawBehind {
+                    drawRect(sky)
+                    // Every chapter gets a quiet colour in the haze behind its hills.
+                    drawCircle(brush = haze, radius = accentRadius, center = accentCenter)
+                    hills.forEach { (path, alpha) ->
+                        drawPath(path, color = bottom, alpha = alpha)
+                    }
+                    // Drifting motes, so the scene is never completely still.
+                    motes.forEach { mote ->
+                        val py = (mote.seed + drift * mote.speed) % 1f
+                        drawCircle(
+                            color = accent,
+                            radius = mote.radius,
+                            center = Offset(mote.x * size.width, size.height * (1f - py) * 0.85f),
+                            alpha = mote.alpha,
+                        )
+                    }
+                }
+            },
+    ) {
+        // The cached layer above owns the scene.
+    }
+}
+
+private data class Mote(
+    val x: Float,
+    val speed: Float,
+    val radius: Float,
+    val alpha: Float,
+    val seed: Float,
+)
+
+/** Draw in the air: a glowing circle, the character faint inside it. */
+@Composable
+private fun rememberBookPhase(reduceMotion: Boolean): androidx.compose.runtime.State<Float> {
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            phase.floatValue = 0.2f
+            return@LaunchedEffect
         }
-        // Drifting motes, so the scene is never completely still.
-        repeat(26) { i ->
-            val px = ((i * 97 + seed) % 1000) / 1000f
-            val moteSpeed = (0.4f + (i % 5) * 0.12f) * speed
-            val py = ((i * 53) / 1000f + drift * moteSpeed) % 1f
-            drawCircle(
-                color = accent.copy(alpha = 0.18f + (i % 3) * 0.07f),
-                radius = (1 + i % 3).dp.toPx(),
-                center = Offset(px * size.width, size.height * (1f - py) * 0.85f),
-            )
+        var start = 0L
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                if (start == 0L) start = now
+                // 30fps is enough for a slow drift and leaves frames for the pen.
+                if (now - last >= 33_000_000L) {
+                    last = now
+                    phase.floatValue = ((now - start) % 30_000_000_000L) / 30_000_000_000f
+                }
+            }
         }
     }
+    return phase
 }
 
 /** Draw in the air: a glowing circle, the character faint inside it. */
@@ -2115,7 +2185,6 @@ private fun CastOverlay(
     // The target is never shown unless the learner asks for it.
     var showGuide by remember(scene.place) { mutableStateOf(false) }
     var showMeaning by remember(scene.place) { mutableStateOf(false) }
-    var bookPhase by remember { mutableFloatStateOf(0f) }
     var bookShown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (!reduceMotion) {
@@ -2135,24 +2204,6 @@ private fun CastOverlay(
         ),
         label = "draw-book-open",
     )
-    LaunchedEffect(reduceMotion) {
-        if (reduceMotion) {
-            bookPhase = 0.2f
-            return@LaunchedEffect
-        }
-        var start = 0L
-        var last = 0L
-        while (true) {
-            androidx.compose.runtime.withFrameNanos { now ->
-                if (start == 0L) start = now
-                // 30fps is enough for a slow drift and leaves frames for the pen.
-                if (now - last >= 33_000_000L) {
-                    last = now
-                    bookPhase = ((now - start) % 30_000_000_000L) / 30_000_000_000f
-                }
-            }
-        }
-    }
     // Asking for the shape plays its strokes in the drawing circle, the same as Practice.
     // The shape is only handed to the circle once its playback has started, so the
     // complete character never flashes before the first stroke.
@@ -2410,6 +2461,7 @@ private fun CastOverlay(
         } else if (wide) {
             // A fold or tablet gets an open book: the story on the left page,
             // the circle on the right page, with a stitched spine between them.
+            val bookPhase = rememberBookPhase(reduceMotion)
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -2437,8 +2489,7 @@ private fun CastOverlay(
                         .background(QuestPaper)
                         .bookParticles(
                             accent = chapterColor(SpellFamilies.chapter(scene.spell.family)),
-                            phase = bookPhase,
-                        )
+                        ) { bookPhase.value }
                         .bookVine(Color(0xFF6F8A4E).copy(alpha = 0.44f), onLeft = true)
                         .padding(26.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
@@ -2483,8 +2534,7 @@ private fun CastOverlay(
                         // hide them, so the drawing area itself stays clean.
                         .bookParticles(
                             accent = chapterColor(SpellFamilies.chapter(scene.spell.family)),
-                            phase = bookPhase,
-                        )
+                        ) { bookPhase.value }
                         .bookVine(Color(0xFF6F8A4E).copy(alpha = 0.44f), onLeft = false)
                         .padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -3294,6 +3344,17 @@ private val RuneStrokes: List<List<List<Offset>>> = listOf(
     listOf(listOf(Offset(0.3f, 0f), Offset(0.3f, 1f)), listOf(Offset(0.7f, 0f), Offset(0.7f, 1f)), listOf(Offset(0.3f, 0.25f), Offset(0.7f, 0.75f))),
 )
 
+/** Unit-box rune outlines, built once instead of once per rune per frame. */
+private val RunePaths: List<List<Path>> = RuneStrokes.map { rune ->
+    rune.map { polyline ->
+        Path().apply {
+            polyline.forEachIndexed { index, point ->
+                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+            }
+        }
+    }
+}
+
 /** Two slow rings of runes behind the circle. Still when the learner asks for less motion. */
 @Composable
 private fun RuneRing(
@@ -3323,33 +3384,30 @@ private fun RuneRing(
         val center = Offset(size.width / 2f, size.height / 2f)
         val glyph = size.minDimension * (if (radius > 0.45f) 0.065f else 0.075f)
         val stroke = 1.6.dp.toPx()
-        val rings = listOf(Triple(radius, 10, 1f))
-        rings.forEachIndexed { ringIndex, ring ->
-            val (radius, count, direction) = ring
-            repeat(count) { i ->
-                val angle = (i.toFloat() / count) * 6.2832f + turn * 6.2832f * direction
-                // Both axes use the smaller side, so the ring stays round in any container.
-                val cx = center.x + cos(angle) * size.minDimension * radius
-                val cy = center.y + sin(angle) * size.minDimension * radius
-                val rune = RuneStrokes[(ringIndex * 5 + i * 3) % RuneStrokes.size]
-                val runeColor = if (categoryColors) {
-                    palette[(ringIndex * 3 + i) % palette.size]
-                } else {
-                    color
-                }
-                rune.forEach { polyline ->
-                    val path = Path().apply {
-                        polyline.forEachIndexed { k, p ->
-                            val x = cx - glyph / 2f + p.x * glyph
-                            val y = cy - glyph / 2f + p.y * glyph
-                            if (k == 0) moveTo(x, y) else lineTo(x, y)
-                        }
-                    }
-                    drawPath(
-                        path,
-                        color = runeColor.copy(alpha = 0.78f),
-                        style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                    )
+        val count = 10
+        val direction = 1f
+        // Paths are reused; the draw transform places each unit rune. The
+        // stroke is divided by the scale so it keeps its real screen width.
+        val runeStroke = Stroke(
+            width = stroke / glyph,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        repeat(count) { i ->
+            val angle = (i.toFloat() / count) * 6.2832f + turn * 6.2832f * direction
+            // Both axes use the smaller side, so the ring stays round in any container.
+            val cx = center.x + cos(angle) * size.minDimension * radius
+            val cy = center.y + sin(angle) * size.minDimension * radius
+            val runeColor = if (categoryColors) {
+                palette[i % palette.size]
+            } else {
+                color
+            }
+            withTransform({
+                translate(cx - glyph / 2f, cy - glyph / 2f)
+                scale(glyph, glyph, pivot = Offset.Zero)
+            }) {
+                RunePaths[i * 3 % RunePaths.size].forEach { path ->
+                    drawPath(path, color = runeColor, alpha = 0.78f, style = runeStroke)
                 }
             }
         }
@@ -4056,32 +4114,37 @@ private fun Modifier.bookVine(color: Color, onLeft: Boolean): Modifier =
     this.pageVine(color, onLeft, margin = 10.dp)
 
 /** Soft coloured motes in the quiet left page, like the scene's night air. */
-private fun Modifier.bookParticles(accent: Color, phase: Float): Modifier = drawBehind {
+private fun Modifier.bookParticles(accent: Color, phase: () -> Float): Modifier {
+    // Built when the modifier is created (composition), not on every frame.
     val palette = listOf(
         accent, Gilt, Sky, Lilac, Mint, Peach, Color(0xFFB7A6E8), Color(0xFF8FBF9F),
     )
-    val taper = 1f - 0.15f * sin((phase * 6.2832f))
-    repeat(42) { i ->
-        val fx = ((i * 37 + 13) % 100) / 100f
-        val fy = ((i * 61 + 7) % 100) / 100f
-        val x = size.width * fx + sin(phase * 6.2832f + i * 1.7f) * 5.dp.toPx()
-        val y = size.height * ((fy + phase * 0.10f * (0.3f + (i % 5) * 0.15f)) % 1f)
-        val color = palette[i % palette.size].copy(alpha = (0.18f + (i % 4) * 0.06f) * taper)
-        drawCircle(
-            color = color,
-            radius = (1.2f + (i % 3) * 1.05f).dp.toPx(),
-            center = Offset(x, y),
-        )
-    }
-    // A handful of larger, softer bokeh, very low on the paper.
-    repeat(6) { i ->
-        val x = size.width * (0.12f + (i * 0.17f) % 0.8f)
-        val y = size.height * (0.08f + (i * 0.29f) % 0.84f)
-        drawCircle(
-            color = palette[(i + 2) % palette.size].copy(alpha = 0.075f),
-            radius = (7f + (i % 3) * 3f).dp.toPx(),
-            center = Offset(x + sin(phase * 6.2832f + i) * 3.dp.toPx(), y),
-        )
+    return drawBehind {
+        val current = phase()
+        val taper = 1f - 0.15f * sin((current * 6.2832f))
+        repeat(42) { i ->
+            val fx = ((i * 37 + 13) % 100) / 100f
+            val fy = ((i * 61 + 7) % 100) / 100f
+            val x = size.width * fx + sin(current * 6.2832f + i * 1.7f) * 5.dp.toPx()
+            val y = size.height * ((fy + current * 0.10f * (0.3f + (i % 5) * 0.15f)) % 1f)
+            drawCircle(
+                color = palette[i % palette.size],
+                radius = (1.2f + (i % 3) * 1.05f).dp.toPx(),
+                center = Offset(x, y),
+                alpha = (0.18f + (i % 4) * 0.06f) * taper,
+            )
+        }
+        // A handful of larger, softer bokeh, very low on the paper.
+        repeat(6) { i ->
+            val x = size.width * (0.12f + (i * 0.17f) % 0.8f)
+            val y = size.height * (0.08f + (i * 0.29f) % 0.84f)
+            drawCircle(
+                color = palette[(i + 2) % palette.size],
+                radius = (7f + (i % 3) * 3f).dp.toPx(),
+                center = Offset(x + sin(current * 6.2832f + i) * 3.dp.toPx(), y),
+                alpha = 0.075f,
+            )
+        }
     }
 }
 
