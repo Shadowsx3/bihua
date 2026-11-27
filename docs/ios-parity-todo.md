@@ -44,3 +44,37 @@ are out of scope.
 - Keep the native iOS tab bar, navigation stack, sheets, and share/file pickers.
 - Re-run `make check`, `make lint`, `make compliance`, the UI suite, and the
   content audit after each batch.
+
+## Current handoff
+
+Last green state: `4c7517d` (`polish(ios): collapsible character levels, draw search, and practice-first tabs`).
+
+Verified:
+
+- `make check`, `make lint`, `make compliance`: green.
+- iOS 18 simulator build: green with only the Compose/AppIntents warnings.
+- Key UI journeys: lesson, practice, sheet, word practice, quest open/leave,
+  character search, character actions, draw search, grimoire.
+- ML Kit on a physical iPad: model download and `Reads as` result.
+- Android debug APK and Android compile: green.
+- No release archive or IPA is retained; do not upload yet.
+
+After the next batch:
+
+```bash
+make check
+make lint
+make compliance
+python3 scripts/ios-content-check.py
+scripts/ios-ui-tests.sh "iPhone 17 Pro"
+scripts/ios-ui-tests.sh "iPad Pro 13-inch (M5)"
+. scripts/env.sh && ./gradlew :composeApp:bundleRelease
+```
+
+The Android release artifact is stale and must be rebuilt before it is used.
+The App Store Connect App Privacy answer must be saved as **Yes** before the
+first upload. Build/version remain `1.0` / `1`.
+
+Known polish items still open are the unchecked rows above. Keep Android as the
+source of truth; port the screen or flow to `commonMain` first, then wire only
+the platform seams.
