@@ -1115,3 +1115,20 @@ When the iOS app reaches feature and polish parity, do this in the same change:
    archive before claiming parity.
 5. **Do not declare done while an Android source-of-truth screen or flow is
    still missing on iOS.** Track it in `docs/ios-parity-todo.md`.
+
+## Testing pace (current phase)
+
+- Do **not** run the full iOS UI suite after every change. It is slow and the
+  iOS 26 runner is fragile.
+- During iteration: compile the touched target, run only the affected
+  unit/UI tests, and manually verify the screen on the simulator or a real
+  device. Capture a screenshot for visual changes.
+- At a feature/batch boundary: run `make check`, `make lint`, and
+  `make compliance`, plus the affected iPhone journeys.
+- Before release/nightly: run the full iPhone + iPad UI suite, Android full
+  unit suite, `make play-audit`, content checks, screenshots, and archive.
+- Shared-code changes still need Android compile + targeted Android tests;
+  “Android is the referee” remains in force.
+- A red targeted test stops further batching.
+- An unverified test-harness optimization is not production tooling. Keep the
+  current suite working until a faster runner is measured and proven.
