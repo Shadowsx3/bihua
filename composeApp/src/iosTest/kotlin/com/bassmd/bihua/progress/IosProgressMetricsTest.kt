@@ -36,9 +36,10 @@ class IosProgressMetricsTest {
     fun gradedReviewsFeedEveryProgressCard() {
         val settings = AppSettings()
         val entry = entry()
-        store.grade(entry, grade = 3, settings = settings, task = "WRITE", elapsedMs = 1_000, strokes = 5)
-        store.grade(entry, grade = 1, settings = settings, task = "WRITE", elapsedMs = 1_500, strokes = 4)
-        store.grade(entry, grade = 3, settings = settings, task = "MEANING", elapsedMs = 500, strokes = 0)
+        val base = Clock.System.now().toEpochMilliseconds()
+        store.grade(entry, grade = 3, settings = settings, task = "WRITE", elapsedMs = 1_000, strokes = 5, nowMs = base)
+        store.grade(entry, grade = 3, settings = settings, task = "MEANING", elapsedMs = 500, strokes = 0, nowMs = base + 1)
+        store.grade(entry, grade = 1, settings = settings, task = "WRITE", elapsedMs = 1_500, strokes = 4, nowMs = base + 2)
 
         val now = Clock.System.now().toEpochMilliseconds()
         val from = now - 60_000

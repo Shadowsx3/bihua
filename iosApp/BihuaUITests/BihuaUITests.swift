@@ -33,6 +33,40 @@ final class BihuaUITests: XCTestCase {
         return app.buttons[label].firstMatch
     }
 
+    /// The shared settings desk opens with search and section rows. A section is
+    /// one tap from the desk; no Android-style back gesture is involved.
+    @discardableResult
+    private func openSettingsSection(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        tabButton(app, "Settings").tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+
+        let search = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText(name)
+
+        let query = app.scrollViews.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", name)
+        )
+        let row = query.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        usleep(300_000)
+        row.tap()
+        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5))
+        XCTAssertFalse(
+            query.firstMatch.waitForExistence(timeout: 2),
+            "\(name) should open its section instead of staying on the settings desk"
+        )
+        return row
+    }
+
+    private func backToSettings(_ app: XCUIApplication) {
+        let back = app.buttons["Back to settings"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+    }
+
 
     /// The lesson's two writing steps both use the shared ink canvas.
     private func drawOnLessonCanvas(_ app: XCUIApplication) {
@@ -101,7 +135,8 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
         settings.tap()
 
-        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+        openSettingsSection(app, "Course")
         let japanese = element(app, "Japanese")
         XCTAssertTrue(japanese.waitForExistence(timeout: 5))
         japanese.tap()
@@ -111,6 +146,7 @@ final class BihuaUITests: XCTestCase {
         app.launchArguments = []
         app.launch()
         tabButton(app, "Settings").tap()
+        openSettingsSection(app, "Course")
         XCTAssertTrue(element(app, "Japanese").waitForExistence(timeout: 10))
     }
 
@@ -153,8 +189,7 @@ final class BihuaUITests: XCTestCase {
 
     func testPetChoicePersistsAcrossLaunch() {
         let app = launch()
-        tabButton(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
+        openSettingsSection(app, "Profile")
 
         let reader = containing(app, "Reader")
         for _ in 0..<8 where !reader.isHittable {
@@ -171,8 +206,7 @@ final class BihuaUITests: XCTestCase {
         app.terminate()
         app.launchArguments = []
         app.launch()
-        tabButton(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
+        openSettingsSection(app, "Profile")
         for _ in 0..<6 where !preview.exists {
             app.swipeUp()
         }
@@ -180,7 +214,7 @@ final class BihuaUITests: XCTestCase {
     }
 
     func testLandscapeKeepsTheHomeActionVisible() {
-        let app = launch()
+        let app = launch(["-dismiss-tour"])
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let start = element(app, "Learn 5 new")
@@ -349,15 +383,15 @@ final class BihuaUITests: XCTestCase {
         app.launch()
 
         tabButton(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
-        let startOver = app.buttons["Start over"]
+        openSettingsSection(app, "Data")
+        let startOver = app.buttons["Reset all progress"]
         for _ in 0..<8 where !startOver.isHittable {
             app.swipeUp()
         }
         XCTAssertTrue(startOver.isHittable)
         usleep(500_000)
         startOver.tap()
-        let confirm = app.buttons["Confirm start over"]
+        let confirm = app.buttons["Reset everything"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
 
@@ -425,9 +459,8 @@ final class BihuaUITests: XCTestCase {
 
     func testBackupExportOpensTheShareSheet() {
         let app = launch()
-        tabButton(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
-        let export = app.buttons["Export backup"]
+        openSettingsSection(app, "Data")
+        let export = app.buttons["Export"]
         for _ in 0..<8 where !export.isHittable {
             app.swipeUp()
         }
@@ -442,9 +475,8 @@ final class BihuaUITests: XCTestCase {
 
     func testBackupImportOpensTheFilePicker() {
         let app = launch()
-        tabButton(app, "Settings").tap()
-        XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
-        let importButton = app.buttons["Import backup"]
+        openSettingsSection(app, "Data")
+        let importButton = app.buttons["Import"]
         for _ in 0..<8 where !importButton.isHittable {
             app.swipeUp()
         }
@@ -457,22 +489,41 @@ final class BihuaUITests: XCTestCase {
 
     func testSettingsShowsThePracticeControls() {
         let app = launch()
-        tabButton(app, "Settings").tap()
+        openSettingsSection(app, "Practice")
+        XCTAssertTrue(app.staticTexts["Practice modes"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Writing").exists)
+        XCTAssertTrue(containing(app, "Pronunciation").exists)
+        XCTAssertTrue(containing(app, "Meaning").exists)
+        XCTAssertTrue(containing(app, "Writing: tap to reveal").exists)
+
+        backToSettings(app)
+        openSettingsSection(app, "Study")
+        XCTAssertTrue(app.staticTexts["New characters per day"].waitForExistence(timeout: 10))
+        for _ in 0..<8 where !containing(app, "Mature words").exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(containing(app, "Mature words").exists)
+        XCTAssertTrue(containing(app, "Reduce motion").exists)
+
+        backToSettings(app)
+        openSettingsSection(app, "Display")
         XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
-        for _ in 0..<3 {
-            app.swipeUp()
-        }
-        XCTAssertTrue(app.staticTexts["Daily new lessons"].waitForExistence(timeout: 5))
-        
-        let mature = containing(app, "Mature examples")
-        let reduce = containing(app, "Reduce motion")
-        for _ in 0..<6 where !mature.exists {
-            app.swipeUp()
-        }
-        XCTAssertTrue(containing(app, "Read aloud").exists)
+        XCTAssertTrue(containing(app, "Read characters aloud").exists)
         XCTAssertTrue(containing(app, "Sound effects").exists)
-        XCTAssertTrue(mature.exists)
-        XCTAssertTrue(reduce.exists)
+    }
+
+    func testSettingsSearchFindsTheBackupControls() {
+        let app = launch()
+        tabButton(app, "Settings").tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+
+        let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("backup")
+        XCTAssertTrue(app.staticTexts["Data"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Course"].exists)
+        XCTAssertFalse(app.staticTexts["Profile"].exists)
     }
 
     func testPracticeTabOpensTheWritingPad() {
@@ -488,7 +539,7 @@ final class BihuaUITests: XCTestCase {
         let app = launch(["-theme-dark"])
         let settings = tabButton(app, "Settings")
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
-        settings.tap()
+        openSettingsSection(app, "Display")
 
         XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
         // The navigation title and the tab item are drawn by UIKit; a screenshot

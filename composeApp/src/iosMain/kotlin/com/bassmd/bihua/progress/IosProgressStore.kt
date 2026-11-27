@@ -13,6 +13,7 @@ import com.bassmd.bihua.content.WordContext
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.FsrsGrade
 import com.bassmd.bihua.fsrs.FsrsMemory
+import com.bassmd.bihua.fsrs.FsrsTrainingRow
 import com.bassmd.bihua.learn.LearnSessionState
 import com.bassmd.bihua.platform.AppFiles
 import com.bassmd.bihua.platform.Services
@@ -56,13 +57,27 @@ data class IosCardState(
     val sLong: Float = 0f,
     val sShort: Float = 0f,
     val difficulty: Float = 0f,
+    /** SBD state is kept beside FSRS, so switching models never resets progress. */
+    val sbdActive: Boolean = false,
+    val sbdLogS: Float = 0f,
+    val sbdGradeIndex: Float = 0f,
+    val sbdN: Float = 0f,
     val dueAtMs: Long = 0L,
     val lastAtMs: Long = 0L,
     val firstAtMs: Long = 0L,
     val knownProgress: Int = 0,
     val note: String = "",
     val history: List<IosReviewEvent> = emptyList(),
-)
+) {
+    fun fsrsMemory(): FsrsMemory = FsrsMemory(sLong, sShort, difficulty)
+
+    fun sbdMemory(): com.bassmd.bihua.fsrs.SbdMemory? =
+        if (sbdActive) {
+            com.bassmd.bihua.fsrs.SbdMemory(sbdLogS, sbdGradeIndex, sbdN)
+        } else {
+            null
+        }
+}
 
 @Serializable
 private data class IosProgressFile(
@@ -73,6 +88,8 @@ private data class IosProgressFile(
     val mnemonics: Map<String, MnemonicEntry> = emptyMap(),
     val palace: Map<String, List<PalacePeg>> = emptyMap(),
     val reasons: Map<String, String> = emptyMap(),
+    /** Notes survive a progress reset even though the card row does not. */
+    val notes: Map<String, String> = emptyMap(),
     val session: LearnSessionState? = null,
     /** Free word practice is not a card, so it lives beside the schedule. */
     val wordPractice: Map<String, IosWordPractice> = emptyMap(),
@@ -92,10 +109,9 @@ private data class IosWordPractice(
 
 /**
  * Progress for iOS, stored as one JSON document in Application Support. The
- * scheduler is the shared FSRS-7 implementation, so a grade here has the same
- * meaning as on Android even though the storage format is different. A later
- * P2 step replaces this file with the shared schema; the card fields are chosen
- * to make that migration direct.
+ * scheduler is the shared FSRS-7 and SBD implementation, and every card keeps
+ * both states, so a grade here has the same meaning as on Android even though
+ * the storage format is different.
  */
 class IosProgressStore(
     private val files: AppFiles = Services.current.files,
@@ -127,7 +143,7 @@ class IosProgressStore(
             entry.copy(
                 status = state.status,
                 knownProgress = state.knownProgress,
-                note = state.note,
+                note = state.note.ifBlank { file.notes[entry.id].orEmpty() },
             )
         }
     }
@@ -138,27 +154,103 @@ class IosProgressStore(
         limit: Int = 60,
     ): List<CharacterEntry> {
         val now = nowMs()
+        val pool = characters.filter { scriptIncluded(it, settings) }
         val learnedToday = learnedOn(currentLocalDate().toEpochDays().toInt())
         val newAllowance = (settings.dailyNewGoal - learnedToday).coerceAtLeast(0)
-        val due = characters.filter { entry ->
+        val due = pool.filter { entry ->
             val state = file.cards[entry.id]
             when {
                 state == null -> false
                 state.status == StudyStatus.KNOWN || state.status == StudyStatus.LEECH -> false
                 else -> state.dueAtMs <= now
             }
-        }
-        val new = characters
+        }.let { orderDue(it, settings.reviewOrder) }
+        val fresh = pool
             .asSequence()
             .filter { file.cards[it.id] == null }
-            .take(newAllowance)
             .toList()
-        return (due + new).take(limit)
+            .let { entries ->
+                when (settings.characterOrder) {
+                    com.bassmd.bihua.content.CharacterOrder.FREQUENCY ->
+                        entries.sortedBy { it.frequency ?: Int.MAX_VALUE }
+                    com.bassmd.bihua.content.CharacterOrder.CURRICULUM -> entries
+                }
+            }
+            .take(newAllowance)
+        val ordered = when (settings.sessionOrder) {
+            com.bassmd.bihua.settings.SessionOrder.REVIEWS_FIRST -> due + fresh
+            com.bassmd.bihua.settings.SessionOrder.LESSONS_FIRST -> fresh + due
+            com.bassmd.bihua.settings.SessionOrder.MIXED ->
+                mix(due, fresh, settings.mixInterval)
+        }
+        val sessionLimit = if (
+            com.bassmd.bihua.settings.EaseBack.isActive(
+                settings.easeBackUntilMs,
+                now,
+            )
+        ) {
+            com.bassmd.bihua.settings.EaseBack.sessionLimit(ordered.size)
+        } else {
+            ordered.size
+        }
+        return ordered.take(minOf(limit, sessionLimit))
     }
 
-    fun dueCount(characters: List<CharacterEntry>): Int {
+    private fun orderDue(
+        due: List<CharacterEntry>,
+        order: com.bassmd.bihua.settings.ReviewOrder,
+    ): List<CharacterEntry> = when (order) {
+        com.bassmd.bihua.settings.ReviewOrder.RANDOM -> due.shuffled()
+        com.bassmd.bihua.settings.ReviewOrder.WEAKEST_FIRST ->
+            due.sortedBy { file.cards[it.id]?.sLong ?: 0f }
+        com.bassmd.bihua.settings.ReviewOrder.STRONGEST_FIRST ->
+            due.sortedByDescending { file.cards[it.id]?.sLong ?: 0f }
+        com.bassmd.bihua.settings.ReviewOrder.OLDEST_FIRST ->
+            due.sortedBy { file.cards[it.id]?.lastAtMs ?: 0L }
+        com.bassmd.bihua.settings.ReviewOrder.NEWEST_FIRST ->
+            due.sortedByDescending { file.cards[it.id]?.lastAtMs ?: 0L }
+    }
+
+    private fun <T> mix(reviews: List<T>, lessons: List<T>, every: Int): List<T> {
+        if (reviews.isEmpty()) return lessons
+        if (lessons.isEmpty()) return reviews
+        val block = every.coerceIn(1, 20)
+        val out = ArrayList<T>(reviews.size + lessons.size)
+        var reviewIndex = 0
+        var lessonIndex = 0
+        while (reviewIndex < reviews.size || lessonIndex < lessons.size) {
+            repeat(block) {
+                if (reviewIndex < reviews.size) out += reviews[reviewIndex++]
+            }
+            if (lessonIndex < lessons.size) out += lessons[lessonIndex++]
+        }
+        return out
+    }
+
+    /** Mirrors Android's script filters; kanji and Hanja always stay in the queue. */
+    private fun scriptIncluded(entry: CharacterEntry, settings: AppSettings): Boolean {
+        val code = entry.character.firstOrNull()?.code ?: return true
+        return when (entry.mode) {
+            StudyMode.JAPANESE -> when {
+                code in 0x3040..0x309F -> settings.includeHiragana
+                code in 0x30A0..0x30FF || code in 0xFF66..0xFF9D ->
+                    settings.includeKatakana
+                else -> true
+            }
+            StudyMode.KOREAN -> when {
+                code in 0xAC00..0xD7AF ||
+                    code in 0x1100..0x11FF ||
+                    code in 0x3130..0x318F -> settings.includeHangul
+                else -> true
+            }
+            else -> true
+        }
+    }
+
+    fun dueCount(characters: List<CharacterEntry>, settings: AppSettings): Int {
         val now = nowMs()
         return characters.count { entry ->
+            if (!scriptIncluded(entry, settings)) return@count false
             val state = file.cards[entry.id]
             state != null &&
                 state.status != StudyStatus.KNOWN &&
@@ -177,36 +269,75 @@ class IosProgressStore(
         task: String = "WRITE",
         elapsedMs: Long = 0L,
         strokes: Int = 0,
+        nowMs: Long = Clock.System.now().toEpochMilliseconds(),
     ) {
-        val now = Clock.System.now().toEpochMilliseconds()
+        val now = nowMs
         val current = file.cards[entry.id]
+        val firstReview = current == null || current.reps == 0
         val fsrsGrade = when (grade) {
             1 -> FsrsGrade.AGAIN
             2 -> FsrsGrade.HARD
             3 -> FsrsGrade.GOOD
             else -> FsrsGrade.EASY
         }
-        val memory = if (current == null || current.reps == 0) {
-            val first = Fsrs7.firstReview(
+        val retention = settings.desiredRetention.coerceIn(0.70f, 0.97f)
+        val weights = settings.parametersFor(entry.mode, entry.glyphGroupId) ?: Fsrs7.DEFAULT_W
+        val sbdWeights = settings.sbdParameters()
+        val elapsedDays = if (current == null) {
+            0f
+        } else {
+            ((now - current.lastAtMs).coerceAtLeast(0L) / 86_400_000f)
+        }
+        val fsrs = if (firstReview) {
+            Fsrs7.firstReview(
                 grade = fsrsGrade,
                 nowMs = now,
-                desiredRetention = 0.90f,
+                desiredRetention = retention,
                 maxIntervalDays = 365,
+                w = weights,
             )
-            first.memory to first.intervalDays
         } else {
-            val elapsedDays = ((now - current.lastAtMs).coerceAtLeast(0L) / 86_400_000f)
-            val review = Fsrs7.review(
-                current = FsrsMemory(current.sLong, current.sShort, current.difficulty),
+            Fsrs7.review(
+                current = current!!.fsrsMemory(),
                 grade = fsrsGrade,
                 elapsedDays = elapsedDays,
                 nowMs = now,
-                desiredRetention = 0.90f,
+                desiredRetention = retention,
                 maxIntervalDays = 365,
+                w = weights,
             )
-            review.memory to review.intervalDays
         }
-        val (nextMemory, intervalDays) = memory
+        // SBD keeps its own state. A card created before SBD existed starts from
+        // its FSRS memory, so the first SBD review does not throw the history away.
+        val sbdBefore = when {
+            firstReview -> null
+            current.sbdMemory() != null -> current.sbdMemory()
+            else -> com.bassmd.bihua.fsrs.Sbd7.fromFsrs(current.fsrsMemory())
+        }
+        val sbd = if (firstReview) {
+            com.bassmd.bihua.fsrs.Sbd7.firstReview(
+                grade = grade.coerceIn(1, 4),
+                nowMs = now,
+                desiredRetention = retention,
+                maxIntervalDays = 365,
+                w = sbdWeights,
+            )
+        } else {
+            com.bassmd.bihua.fsrs.Sbd7.review(
+                current = sbdBefore!!,
+                grade = grade.coerceIn(1, 4),
+                elapsedDays = elapsedDays,
+                nowMs = now,
+                desiredRetention = retention,
+                maxIntervalDays = 365,
+                w = sbdWeights,
+            )
+        }
+        val intervalDays = if (settings.memoryModel == com.bassmd.bihua.settings.MemoryModel.SBD) {
+            sbd.intervalDays
+        } else {
+            fsrs.intervalDays
+        }
         val knownProgress = when {
             grade == 1 -> 0
             grade >= 3 -> ((current?.knownProgress ?: 0) + 1).coerceAtMost(2)
@@ -233,10 +364,18 @@ class IosProgressStore(
             status = status,
             reps = (current?.reps ?: 0) + 1,
             lapses = (current?.lapses ?: 0) + if (grade == 1) 1 else 0,
-            sLong = nextMemory.sLong,
-            sShort = nextMemory.sShort,
-            difficulty = nextMemory.difficulty,
-            dueAtMs = now + (intervalDays * 86_400_000f).toLong(),
+            sLong = fsrs.memory.sLong,
+            sShort = fsrs.memory.sShort,
+            difficulty = fsrs.memory.difficulty,
+            sbdActive = true,
+            sbdLogS = sbd.memory.logS,
+            sbdGradeIndex = sbd.memory.gradeIndex,
+            sbdN = sbd.memory.n,
+            dueAtMs = if (grade == 1) {
+                maxOf(now + (intervalDays * 86_400_000f).toLong(), now + 60_000L)
+            } else {
+                now + (intervalDays * 86_400_000f).toLong()
+            },
             lastAtMs = now,
             firstAtMs = current?.firstAtMs?.takeIf { it > 0 } ?: now,
             knownProgress = knownProgress,
@@ -294,6 +433,98 @@ class IosProgressStore(
         revision += 1
     }
 
+    /**
+     * Clears every card and review while keeping what the Android reset keeps:
+     * notes, study lists, spells, and settings. Word practice is progress, so it
+     * is cleared with the schedule.
+     */
+    fun resetLearning() {
+        val notes = file.notes + file.cards.mapValues { it.value.note }
+            .filterValues { it.isNotBlank() }
+        file = IosProgressFile(
+            mnemonics = file.mnemonics,
+            palace = file.palace,
+            notes = notes,
+            questMet = file.questMet,
+            questChapter = file.questChapter,
+        )
+        revision += 1
+        save()
+    }
+
+    /** Review rows for a local FSRS or SBD fit, oldest first. */
+    fun trainingRows(shareAll: Boolean = false): List<FsrsTrainingRow> = buildList {
+        file.cards.forEach { (id, card) ->
+            val profile = if (shareAll || id.startsWith("glyph:")) {
+                AppSettings.SHARED_WEIGHTS
+            } else {
+                id.substringBefore(':')
+            }
+            card.history.forEach { event ->
+                add(
+                    FsrsTrainingRow(
+                        cardId = id,
+                        atMs = event.atMs,
+                        grade = event.grade.coerceIn(1, 4),
+                        profile = profile,
+                    ),
+                )
+            }
+        }
+    }.sortedBy { it.atMs }
+
+    /** Count for one weight profile without allocating the training rows. */
+    fun reviewCount(profile: String, shareAll: Boolean = false): Int =
+        file.cards.entries.sumOf { (id, card) ->
+            val rowProfile = if (shareAll || id.startsWith("glyph:")) {
+                AppSettings.SHARED_WEIGHTS
+            } else {
+                id.substringBefore(':')
+            }
+            if (rowProfile == profile) card.history.size else 0
+        }
+
+    fun totalReviewCount(): Int = file.cards.values.sumOf { it.history.size }
+
+    /** Every graded review as CSV, for a spreadsheet or a personal archive. */
+    fun reviewCsv(names: Map<String, String> = emptyMap()): String {
+        val out = StringBuilder(
+            "reviewed_at,character,character_id,grade,interval_days,elapsed_ms,task\n",
+        )
+        file.cards.forEach { (id, card) ->
+            val character = names[id].orEmpty().replace(",", " ")
+            card.history.sortedBy { it.atMs }.forEach { event ->
+                out.append(Instant.fromEpochMilliseconds(event.atMs)).append(',')
+                    .append(character).append(',')
+                    .append(id.replace(",", " ")).append(',')
+                    .append(event.grade).append(',')
+                    .append(event.intervalDays).append(',')
+                    .append(event.elapsedMs).append(',')
+                    .append(event.task).append('\n')
+            }
+        }
+        return out.toString()
+    }
+
+    /**
+     * Moves every due date and last-review time forward by the vacation length.
+     * The history timestamps stay as they happened, so the memory model does not
+     * mistake the pause for a long interval.
+     */
+    fun shiftDueDates(byMs: Long) {
+        if (byMs <= 0L) return
+        file = file.copy(
+            cards = file.cards.mapValues { (_, card) ->
+                card.copy(
+                    dueAtMs = if (card.dueAtMs > 0L) card.dueAtMs + byMs else 0L,
+                    lastAtMs = if (card.lastAtMs > 0L) card.lastAtMs + byMs else 0L,
+                )
+            },
+        )
+        revision += 1
+        save()
+    }
+
     fun exportJson(): String = json.encodeToString(IosProgressFile.serializer(), file)
 
     fun importJson(text: String): Boolean = runCatching {
@@ -304,7 +535,8 @@ class IosProgressStore(
         true
     }.getOrDefault(false)
 
-    fun note(id: String): String = file.cards[id]?.note.orEmpty()
+    fun note(id: String): String =
+        file.cards[id]?.note?.takeIf { it.isNotBlank() } ?: file.notes[id].orEmpty()
 
     fun setStatus(id: String, status: StudyStatus) {
         val current = file.cards[id] ?: IosCardState(id = id)
@@ -314,8 +546,12 @@ class IosProgressStore(
     }
 
     fun saveNote(id: String, note: String) {
+        val clean = note.take(2_000)
         val current = file.cards[id] ?: IosCardState(id = id)
-        file = file.copy(cards = file.cards + (id to current.copy(note = note.take(2_000))))
+        file = file.copy(
+            cards = file.cards + (id to current.copy(note = clean)),
+            notes = if (clean.isBlank()) file.notes - id else file.notes + (id to clean),
+        )
         revision += 1
         save()
     }

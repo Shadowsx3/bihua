@@ -36,6 +36,16 @@ import com.bassmd.bihua.content.IosContentRepository
 import com.bassmd.bihua.content.IosGuideRepository
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.WordContext
+import com.bassmd.bihua.fsrs.Fsrs7
+import com.bassmd.bihua.fsrs.FsrsTrainingRow
+import com.bassmd.bihua.fsrs.FsrsWeights
+import com.bassmd.bihua.fsrs.Sbd7
+import com.bassmd.bihua.learn.Grade
+import com.bassmd.bihua.learn.available
+import com.bassmd.bihua.progress.IosCardState
+import com.bassmd.bihua.settings.AppSettings
+import com.bassmd.bihua.settings.FsrsProfile
+import com.bassmd.bihua.settings.MemoryModel
 import com.bassmd.bihua.platform.IosInkCheck
 import com.bassmd.bihua.platform.IosReminders
 import com.bassmd.bihua.platform.IosSfx
@@ -65,6 +75,10 @@ import com.bassmd.bihua.settings.IosSettingsStore
 import com.bassmd.bihua.settings.IosStudyListStore
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.settings.currentLocalDate
+import com.bassmd.bihua.ui.SettingsActions
+import com.bassmd.bihua.ui.SettingsBackupScope
+import com.bassmd.bihua.ui.SettingsScreen
+import com.bassmd.bihua.ui.SettingsWeightHost
 import com.bassmd.bihua.ui.CharacterDetailOverviewScreen
 import com.bassmd.bihua.ui.CharacterHistoryEntry
 import com.bassmd.bihua.ui.CompareOverviewScreen
@@ -81,7 +95,6 @@ import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressScreen
 import com.bassmd.bihua.learn.LearnScreen
 import com.bassmd.bihua.learn.NoRecommender
-import com.bassmd.bihua.ui.SettingsOverviewScreen
 import com.bassmd.bihua.ui.StudyListDetailScreen
 import com.bassmd.bihua.ui.StrokeOrderScreen
 import com.bassmd.bihua.ui.StudyListsOverviewScreen
@@ -150,6 +163,8 @@ internal object IosDesk {
     }
     var pendingWord: WordContext? = null
     var pendingReviewIds: List<String>? = null
+    /** Settings can request the Home tour; Home consumes the request. */
+    var tourRequest by mutableStateOf(0)
 }
 
 @Composable
@@ -182,12 +197,17 @@ fun IosRouteScreen(
         onOnboardingChanged(!settings.onboarded)
     }
 
-    LaunchedEffect(settings.soundEffects) {
-        IosDesk.sfx.enabled = settings.soundEffects
+    LaunchedEffect(settings.soundEffects, settings.muteAppSounds) {
+        IosDesk.sfx.enabled = settings.soundEffects && !settings.muteAppSounds
     }
 
-    LaunchedEffect(settings.remindersEnabled) {
-        if (settings.remindersEnabled) IosReminders.apply(settings)
+    LaunchedEffect(
+        settings.remindersEnabled,
+        settings.reminderHour,
+        settings.reminderMinute,
+        settings.reminderDays,
+    ) {
+        if (settings.remindersEnabled) IosReminders.apply(settings) else IosReminders.cancelAll()
     }
 
     LaunchedEffect(settings.themeMode, systemDark) {
@@ -498,7 +518,7 @@ fun IosRouteScreen(
                 Loading()
             } else {
                 val pending = IosDesk.pendingReviewIds
-                val items = remember(loaded, pending) {
+                val items = remember(loaded, pending, settings) {
                     loaded
                         .let { all ->
                             pending?.let { ids -> all.filter { it.id in ids } }
@@ -545,7 +565,23 @@ fun IosRouteScreen(
                     showHangulRomanization = settings.showHangulRomanization,
                     includeMatureContent = settings.includeMatureContent,
                     showGradeIntervals = settings.showGradeIntervals,
-                    gradeIntervals = { emptyMap() },
+                    gradeIntervals = { item ->
+                        if (!settings.showGradeIntervals) {
+                            emptyMap()
+                        } else {
+                            val entry = loaded.firstOrNull { it.id == item.id }
+                            val card = IosDesk.progress.stateFor(item.id)
+                            val weights = entry?.let {
+                                settings.parametersFor(it.mode, it.glyphGroupId)
+                            } ?: Fsrs7.DEFAULT_W
+                            iosGradeIntervals(
+                                card = card,
+                                weights = weights,
+                                settings = settings,
+                                nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                            )
+                        }
+                    },
                     mnemonicMode = settings.mnemonicMode,
                     sessionOrder = settings.sessionOrder,
                     sessionProgress = settings.sessionProgress,
@@ -684,6 +720,13 @@ fun IosRouteScreen(
         }
         var showTour by rememberSaveable { mutableStateOf(false) }
         var tourStep by rememberSaveable { mutableIntStateOf(0) }
+        LaunchedEffect(IosDesk.tourRequest) {
+            if (IosDesk.tourRequest > 0) {
+                IosDesk.tourRequest = 0
+                tourStep = 0
+                showTour = true
+            }
+        }
         val dismissTourInvite: () -> Unit = {
             IosDesk.store.updateSettings { it.copy(tourInviteDismissed = true) }
         }
@@ -700,7 +743,7 @@ fun IosRouteScreen(
                     newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount())
                         .coerceAtLeast(0)
                         .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
-                    dueNow = IosDesk.progress.dueCount(raw),
+                    dueNow = IosDesk.progress.dueCount(raw, settings),
                     activity = activity,
                     today = today,
                     onOpenSettings = { onSelectTab(IosRoute.SETTINGS.id) },
@@ -984,69 +1027,302 @@ fun IosRouteScreen(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
-            IosRoute.SETTINGS -> SettingsOverviewScreen(
-                settings = settings,
-                profile = profile,
-                versionLabel = run {
-                    val info = Services.current.info
-                    "${info.versionName} (${info.versionCode})"
-                },
-                onThemeChange = { value: ThemeMode ->
-                    IosDesk.store.updateSettings { it.copy(themeMode = value) }
-                },
-                onCourseChange = { value: StudyMode ->
-                    IosDesk.store.updateSettings { it.copy(studyMode = value) }
-                },
-                onPetChange = { id: String ->
-                    IosDesk.store.updateProfile { it.copy(petId = id) }
-                },
-                onOpenPrivacy = {
-                    Services.current.links.open("https://shadowsx3.github.io/bihua/privacy.html")
-                },
-                onSettingsChange = { next ->
-                    IosDesk.store.updateSettings { next }
-                    IosReminders.apply(next)
-                },
-                onStartOver = { IosDesk.progress.clear() },
-                onOpenStudyLists = { onPush("lists") },
-                onExportBackup = { report ->
-                    val stamp = today.toString()
-                    val name = "bihua-backup-$stamp.json"
-                    val text = IosDesk.store.exportBackup(
-                        progressJson = IosDesk.progress.exportJson(),
-                        exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
-                    )
-                    if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                        onShareFile("${Services.current.files.filesDir}/$name")
-                        report("Backup ready. Choose where to save it in the share sheet.")
-                    } else {
-                        report("Could not write the backup file.")
-                    }
-                },
-                onImportBackup = { report ->
-                    report("Choose a Bihua backup file.")
-                    com.bassmd.bihua.platform.IosFileImport.pending = { path ->
-                        if (path == null) {
-                            report("No backup chosen.")
-                        } else {
-                            val text = platform.Foundation.NSString.stringWithContentsOfFile(
-                                path = path,
-                                encoding = NSUTF8StringEncoding,
-                                error = null,
+            IosRoute.SETTINGS -> {
+                val weightsHost = remember(onShareFile) {
+                    IosSettingsWeightHost(IosDesk.store, IosDesk.progress, onShareFile)
+                }
+                SettingsScreen(
+                    settings = settings,
+                    profile = profile,
+                    versionLabel = run {
+                        val info = Services.current.info
+                        "${info.versionName} (${info.versionCode})"
+                    },
+                    onSettingsChange = { next ->
+                        IosDesk.store.updateSettings { next }
+                    },
+                    onProfileChange = { next ->
+                        IosDesk.store.updateProfile { next }
+                    },
+                    onOpenStudyLists = { onPush("lists") },
+                    onOpenPrivacy = {
+                        Services.current.links.open("https://shadowsx3.github.io/bihua/privacy.html")
+                    },
+                    onOpenSupport = {
+                        Services.current.links.open("https://shadowsx3.github.io/bihua/support.html")
+                    },
+                    onStartOver = { IosDesk.progress.resetLearning() },
+                    onExportBackup = { scope, report ->
+                        val stamp = today.toString()
+                        val name = when (scope) {
+                            SettingsBackupScope.EVERYTHING -> "bihua-backup-$stamp.json"
+                            SettingsBackupScope.SETTINGS -> "bihua-settings-$stamp.json"
+                            SettingsBackupScope.PROGRESS -> "bihua-progress-$stamp.json"
+                        }
+                        val text = when (scope) {
+                            SettingsBackupScope.EVERYTHING -> IosDesk.store.exportBackup(
+                                progressJson = IosDesk.progress.exportJson(),
+                                exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
                             )
-                            val progressJson = text?.let { IosDesk.store.importBackup(it) }
-                            if (progressJson != null && IosDesk.progress.importJson(progressJson)) {
-                                report("Backup restored.")
+                            SettingsBackupScope.SETTINGS -> IosDesk.store.exportBackup(
+                                progressJson = "",
+                                exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                            )
+                            SettingsBackupScope.PROGRESS -> IosDesk.progress.exportJson()
+                        }
+                        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                            onShareFile("${Services.current.files.filesDir}/$name")
+                            report("Backup ready. Choose where to save it in the share sheet.")
+                        } else {
+                            report("Could not write the backup file.")
+                        }
+                    },
+                    onImportBackup = { report ->
+                        report("Choose a Bihua backup file.")
+                        com.bassmd.bihua.platform.IosFileImport.pending = { path ->
+                            if (path == null) {
+                                report("No backup chosen.")
                             } else {
-                                report("That file is not a Bihua backup.")
+                                val text = platform.Foundation.NSString.stringWithContentsOfFile(
+                                    path = path,
+                                    encoding = NSUTF8StringEncoding,
+                                    error = null,
+                                )
+                                if (text == null) {
+                                    report("Could not read that file.")
+                                } else {
+                                    val restored = IosDesk.store.importBackupResult(text)
+                                    if (restored != null) {
+                                        val progressJson = restored.progressJson
+                                        if (progressJson == null) {
+                                            report("Settings and profile restored.")
+                                        } else if (IosDesk.progress.importJson(progressJson)) {
+                                            report("Backup restored.")
+                                        } else {
+                                            report("Settings were restored, but the progress document was not.")
+                                        }
+                                    } else if (IosDesk.progress.importJson(text)) {
+                                        report("Progress and review history restored.")
+                                    } else {
+                                        report("That file is not a Bihua backup.")
+                                    }
+                                }
                             }
                         }
-                    }
-                    onRequestFilePicker()
-                },
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+                        onRequestFilePicker()
+                    },
+                    actions = SettingsActions(
+                        onTestSound = { IosDesk.sfx.play(IosSfx.Effect.CHECK) },
+                        supportsPressure = false,
+                        supportsSharedGlyphs = false,
+                        onStartTour = {
+                            IosDesk.tourRequest += 1
+                            onSelectTab(IosRoute.HOME.id)
+                        },
+                        onOpenWorksheet = loaded?.let { entries ->
+                            {
+                                val data = WorksheetPdfData(
+                                    title = "Bihua practice sheet",
+                                    subtitle = "${mode.label} · write each character, then write it from memory.",
+                                    characters = entries.take(12).map { entry ->
+                                        WorksheetPdfCharacter(
+                                            character = entry.character,
+                                            reading = entry.reading,
+                                            meaning = entry.meaning,
+                                        )
+                                    },
+                                )
+                                val text = kotlinx.serialization.json.Json { encodeDefaults = true }
+                                    .encodeToString(WorksheetPdfData.serializer(), data)
+                                val name = "bihua-worksheet-settings.json"
+                                if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                                    onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
+                                }
+                            }
+                        },
+                        onVacationEnded = { elapsed ->
+                            IosDesk.progress.shiftDueDates(elapsed)
+                        },
+                        onExportReviewCsv = { report ->
+                            val names = loaded.orEmpty().associate {
+                                it.id to it.character
+                            }
+                            val text = IosDesk.progress.reviewCsv(names)
+                            val name = "bihua-reviews-${today}.csv"
+                            if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                                onShareFile("${Services.current.files.filesDir}/$name")
+                                report("Review history ready. Choose where to save it in the share sheet.")
+                            } else {
+                                report("Could not write the review history.")
+                            }
+                        },
+                        weights = weightsHost,
+                    ),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             IosRoute.HOME -> Unit
+        }
+    }
+}
+
+private fun iosGradeIntervals(
+    card: IosCardState?,
+    weights: FloatArray,
+    settings: AppSettings,
+    nowMs: Long,
+): Map<Grade, String> {
+    val elapsed = if (card == null) {
+        0f
+    } else {
+        (nowMs - card.lastAtMs).coerceAtLeast(0L) / 86_400_000f
+    }
+    val retention = settings.desiredRetention.coerceIn(0.70f, 0.97f)
+    val sbdWeights = settings.sbdParameters()
+    return Grade.entries
+        .filter { it.available(settings.onlyAgainAndGood) }
+        .associateWith { grade ->
+            val days = if (settings.memoryModel == MemoryModel.SBD) {
+                if (card == null) {
+                    Sbd7.firstReview(
+                        grade = grade.ordinal + 1,
+                        nowMs = nowMs,
+                        desiredRetention = retention,
+                        w = sbdWeights,
+                    ).intervalDays
+                } else {
+                    Sbd7.review(
+                        current = card.sbdMemory() ?: Sbd7.fromFsrs(card.fsrsMemory()),
+                        grade = grade.ordinal + 1,
+                        elapsedDays = elapsed,
+                        nowMs = nowMs,
+                        desiredRetention = retention,
+                        w = sbdWeights,
+                    ).intervalDays
+                }
+            } else {
+                if (card == null) {
+                    Fsrs7.firstReview(
+                        grade = grade.toFsrs(),
+                        nowMs = nowMs,
+                        desiredRetention = retention,
+                        w = weights,
+                    ).intervalDays
+                } else {
+                    Fsrs7.review(
+                        current = card.fsrsMemory(),
+                        grade = grade.toFsrs(),
+                        elapsedDays = elapsed,
+                        nowMs = nowMs,
+                        desiredRetention = retention,
+                        w = weights,
+                    ).intervalDays
+                }
+            }
+            formatIosGradeInterval(
+                if (grade == Grade.AGAIN) days.coerceAtLeast(1f / 1_440f) else days,
+            )
+        }
+}
+
+private fun formatIosGradeInterval(days: Float): String {
+    val minutes = (days.coerceAtLeast(0f) * 1_440f).coerceAtLeast(1f)
+    return when {
+        minutes < 60f -> "${minutes.toInt()}m"
+        days < 1f -> "${(minutes / 60f).toInt()}h"
+        days < 30f -> "${days.toInt()}d"
+        days < 365f -> "${(days / 30f).toInt()}mo"
+        else -> {
+            val years = days / 365f
+            if (years < 10f) {
+                val tenths = (years * 10f).toInt()
+                "${tenths / 10}.${tenths % 10}y"
+            } else {
+                "${years.toInt()}y"
+            }
+        }
+    }
+}
+
+private class IosSettingsWeightHost(
+    private val store: IosSettingsStore,
+    private val progress: IosProgressStore,
+    private val share: (String) -> Unit,
+) : SettingsWeightHost {
+    override fun reviewCount(profile: String): Int =
+        progress.reviewCount(profile, store.settings.shareIdenticalGlyphs)
+
+    override fun totalReviewCount(): Int = progress.totalReviewCount()
+
+    override fun trainingRows(shareAll: Boolean): List<FsrsTrainingRow> =
+        progress.trainingRows(shareAll)
+
+    override fun saveWeights(profile: String, weights: FloatArray, source: String) {
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        store.updateSettings { current ->
+            if (profile == AppSettings.SHARED_WEIGHTS) {
+                current.copy(
+                    fsrsWeights = weights.toList(),
+                    fsrsWeightsSource = source,
+                    fsrsWeightsUpdatedAtMs = now,
+                )
+            } else {
+                current.copy(
+                    fsrsProfiles = current.fsrsProfiles + (
+                        profile to FsrsProfile(
+                            weights = weights.toList(),
+                            source = source,
+                            updatedAtMs = now,
+                        )
+                        ),
+                )
+            }
+        }
+    }
+
+    override fun saveSbdWeights(weights: FloatArray, source: String) {
+        store.updateSettings {
+            it.copy(
+                sbdWeights = weights.toList(),
+                sbdWeightsSource = source,
+                sbdWeightsUpdatedAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+            )
+        }
+    }
+
+    override fun clearWeights(profile: String) {
+        store.updateSettings { current ->
+            if (profile == AppSettings.SHARED_WEIGHTS) {
+                current.copy(
+                    fsrsWeights = emptyList(),
+                    fsrsWeightsSource = "",
+                    fsrsWeightsUpdatedAtMs = 0L,
+                )
+            } else {
+                current.copy(fsrsProfiles = current.fsrsProfiles - profile)
+            }
+        }
+    }
+
+    override fun exportWeights(profile: String, report: (String) -> Unit) {
+        val current = store.settings
+        val custom = current.fsrsParameters(profile)
+        val weights = custom ?: Fsrs7.DEFAULT_W
+        val source = when (profile) {
+            AppSettings.SHARED_WEIGHTS -> current.fsrsWeightsSource
+            else -> current.fsrsProfiles[profile]?.source.orEmpty()
+        }.ifBlank { if (custom != null) "Custom" else "Bihua defaults" }
+        val text = FsrsWeights.format(
+            weights = weights,
+            source = source,
+            reviews = reviewCount(profile),
+        )
+        val name = "bihua-fsrs-${profile.lowercase()}.json"
+        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+            share("${Services.current.files.filesDir}/$name")
+            report("FSRS weights ready. Choose where to save them in the share sheet.")
+        } else {
+            report("Could not write the weights file.")
         }
     }
 }

@@ -8,6 +8,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IosBackupTest {
@@ -51,5 +52,21 @@ class IosBackupTest {
         store.updateSettings { it.copy(dailyNewGoal = 4) }
         assertEquals(null, store.importBackup("not json"))
         assertEquals(4, store.settings.dailyNewGoal)
+    }
+
+    @Test
+    fun aSettingsOnlyBackupAppliesSettingsWithoutProgress() {
+        val store = IosSettingsStore()
+        store.updateSettings {
+            it.copy(dailyNewGoal = 9, includeMatureContent = true)
+        }
+        val text = store.exportBackup(progressJson = "", exportedAtEpochMs = 456L)
+        store.updateSettings { AppSettings() }
+
+        val result = store.importBackupResult(text)
+        assertNotNull(result)
+        assertNull(result.progressJson)
+        assertEquals(9, store.settings.dailyNewGoal)
+        assertTrue(store.settings.includeMatureContent)
     }
 }

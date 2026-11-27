@@ -33,7 +33,7 @@ class IosSettingsStore {
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        val next = transform(settings).sanitized()
+        val next = iosSanitized(transform(settings))
         settings = next
         defaults.setObject(json.encodeToString(AppSettings.serializer(), next), forKey = SETTINGS_KEY)
     }
@@ -56,6 +56,7 @@ class IosSettingsStore {
             updateProfile { UserProfile() }
         }
         if (args.contains("-skip-onboarding")) updateSettings { it.copy(onboarded = true) }
+        if (args.contains("-dismiss-tour")) updateSettings { it.copy(tourInviteDismissed = true) }
         if (args.contains("-theme-dark")) updateSettings { it.copy(themeMode = ThemeMode.DARK) }
         if (args.contains("-theme-light")) updateSettings { it.copy(themeMode = ThemeMode.LIGHT) }
         if (args.contains("-course-japanese")) {
@@ -78,21 +79,42 @@ class IosSettingsStore {
             ),
         )
 
-    /** Applies the settings/profile and returns the progress document, or null. */
-    fun importBackup(text: String): String? = runCatching {
+    /**
+     * Applies the settings/profile and returns the progress document, or null
+     * when the file is malformed. A settings-only backup returns null because it
+     * carries no progress to import.
+     */
+    fun importBackup(text: String): String? = importBackupResult(text)?.progressJson
+
+    /** A successful import with the optional progress document. */
+    fun importBackupResult(text: String): IosBackupResult? = runCatching {
         val backup = json.decodeFromString(IosBackup.serializer(), text)
         updateSettings { backup.settings }
         updateProfile { backup.profile }
-        backup.progressJson
+        IosBackupResult(
+            progressJson = backup.progressJson.takeIf { it.isNotBlank() },
+            exportedAtEpochMs = backup.exportedAtEpochMs,
+        )
     }.getOrNull()
 
     private fun loadSettings(): AppSettings {
-        val text = defaults.stringForKey(SETTINGS_KEY) ?: return AppSettings().sanitized()
+        val text = defaults.stringForKey(SETTINGS_KEY) ?: return iosSanitized(AppSettings())
         val migrated = SettingsJsonMigration.migrateText(text)
         return runCatching {
-            json.decodeFromString(AppSettings.serializer(), migrated).sanitized()
-        }.getOrElse { AppSettings().sanitized() }
+            iosSanitized(json.decodeFromString(AppSettings.serializer(), migrated))
+        }.getOrElse { iosSanitized(AppSettings()) }
     }
+
+    /**
+     * iOS progress cards are keyed by character, not by shared glyph group.
+     * Normalizing the flag keeps a backup from another platform honest: the
+     * Schedule profile picker is not stranded on a sharing mode iOS cannot use.
+     */
+    private fun iosSanitized(settings: AppSettings): AppSettings =
+        settings.sanitized().copy(
+            shareIdenticalGlyphs = false,
+            sharingOverrides = emptyMap(),
+        )
 
     private fun loadProfile(): UserProfile {
         val text = defaults.stringForKey(PROFILE_KEY) ?: return UserProfile().sanitized()
@@ -115,4 +137,10 @@ private data class IosBackup(
     val settings: AppSettings,
     val profile: UserProfile,
     val progressJson: String,
+)
+
+/** What a successful backup import applied. */
+data class IosBackupResult(
+    val progressJson: String?,
+    val exportedAtEpochMs: Long,
 )
