@@ -118,9 +118,18 @@ struct RootTabsView: UIViewControllerRepresentable {
                 controller.present(alert, animated: true)
             }
         }
-        let renderWorksheetPdf: (String) -> Void = { path in
+        let renderWorksheetPdf: (String) -> Void = { [weak controller] path in
+            guard let controller else { return }
             if let pdf = WorksheetPdfRenderer.make(from: path) {
                 shareFile(pdf)
+            } else {
+                let alert = UIAlertController(
+                    title: "Could not create the worksheet",
+                    message: "The sheet data was not readable.",
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: "OK", style: .default))
+                controller.present(alert, animated: true)
             }
         }
         #if !targetEnvironment(simulator)
