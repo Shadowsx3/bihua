@@ -226,20 +226,22 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
 
 ## Full-screen chrome hiding (tablet + phone)
 
-- [ ] Onboarding, spell quest, review, and any other immersive/full-screen flow
-      should hide the tab bar/navigation chrome on iPhone and iPad. Restore it on
-      exit without losing the selected tab.
-- [ ] iPadOS 18+ floating/top tab bar needs the proper `UITabBarController`
-      hidden API, not only `tabBar.isHidden`.
-- [ ] Android should hide its bottom bar/rail for the same full-screen flows.
-- [ ] Verify rotation, split view/Stage Manager window resize, and back/close
-      paths do not leave the chrome hidden or flash it mid-transition.
-- [ ] Add focused iPhone/iPad UI checks.
+- [x] Onboarding, spell quest, review, and other immersive flows hide the tab
+      bar/navigation chrome on iPhone and iPad and restore the selected tab on
+      exit (`d9e119f`).
+- [x] iPadOS 18+ uses `BihuaTabBarController.setTabBarHidden(_:animated:)`.
+- [x] Android omits the bottom bar/rail while the quest owns the screen.
+- [x] Chrome is reconciled on `viewDidLayoutSubviews`; rotation and Stage
+      Manager resizing do not leave it hidden or flash it.
+- [x] Focused iPhone/iPad UI checks pass for onboarding, quest rotation, and
+      review swipe-back.
 
 ## Remaining parity gaps (release queue)
 
-- [ ] Word practice landscape canvas + real modal check result (in progress).
-- [ ] Full-screen chrome hiding for onboarding/quest/review on iPhone/iPad and Android.
+- [x] Word practice landscape canvas + real modal check result (`d9e119f`).
+- [x] Full-screen chrome hiding for onboarding/quest/review on iPhone/iPad and Android.
+- [ ] Android runtime check for landscape word practice, quest status icons, and
+      the check dialog (code compiled; no adb device was connected during the batch).
 - [ ] Full guided tour beyond the four Home stops; add real anchors or curate steps. No sync/Google Play copy.
 - [ ] Android backup-format import; keep iOS JSON export/import and manual onboarding guidance.
 - [ ] ML Kit model management/download UI and Apple Pencil pressure support.
