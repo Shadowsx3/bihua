@@ -6,15 +6,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -24,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,9 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.StudyMode
@@ -57,6 +65,7 @@ import com.bassmd.bihua.ui.theme.Sky
  * works, course, pet, and keeping a local backup. The choices are saved before
  * Home appears, and the learner can change all of them later in Settings.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun IosOnboardingScreen(
     settings: AppSettings,
@@ -69,6 +78,11 @@ fun IosOnboardingScreen(
     var mode by remember { mutableStateOf(settings.studyMode) }
     var petId by remember { mutableStateOf(profile.petId) }
     val pages = 5
+    // The page content follows Dynamic Type in full. The fixed wordmark and
+    // footer stay readable at accessibility sizes without eating the viewport.
+    val uiDensity = LocalDensity.current
+    val headerDensity = Density(uiDensity.density, uiDensity.fontScale.coerceAtMost(1.4f))
+    val actionDensity = Density(uiDensity.density, uiDensity.fontScale.coerceAtMost(1.8f))
     val backup = OnboardingBackup(
         studyMode = mode,
         dailyNewGoal = settings.dailyNewGoal,
@@ -81,107 +95,141 @@ fun IosOnboardingScreen(
         allowFingerDrawing = settings.allowFingerDrawing,
     )
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                "Bihua 筆畫",
-                style = MaterialTheme.typography.titleMedium,
-                color = InkDark,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.weight(1f))
-            if (page < pages - 1) {
-                TextButton(onClick = { onDone(settings.copy(onboarded = true), profile, false) }) {
-                    Text("Skip")
+            CompositionLocalProvider(LocalDensity provides headerDensity) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Bihua 筆畫",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = InkDark,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (page < pages - 1) {
+                        TextButton(
+                            onClick = { onDone(settings.copy(onboarded = true), profile, false) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Skip")
+                        }
+                    }
                 }
             }
-        }
 
-        Spacer(Modifier.height(20.dp))
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            when (page) {
-                0 -> WelcomePage()
-                1 -> LoopPage()
-                2 -> CoursePage(selected = mode, onSelect = { mode = it })
-                3 -> PetPage(petId = petId, onSelect = { petId = it })
-                else -> OnboardingBackupPage()
+            Spacer(Modifier.height(20.dp))
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                val pageViewport = maxHeight
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = pageViewport)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when (page) {
+                            0 -> WelcomePage()
+                            1 -> LoopPage()
+                            2 -> CoursePage(selected = mode, onSelect = { mode = it })
+                            3 -> PetPage(petId = petId, onSelect = { petId = it })
+                            else -> OnboardingBackupPage()
+                        }
+                    }
+                }
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(pages) { index ->
-                Box(
-                    Modifier
-                        .size(if (index == page) 22.dp else 7.dp, 7.dp)
-                        .clip(CircleShape)
-                        .background(if (index == page) Mint else InkSoft.copy(alpha = 0.25f)),
-                )
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = {
-                if (page < pages - 1) {
-                    page += 1
-                } else if (onOpenDataSettings != null) {
-                    onOpenDataSettings(backup)
-                } else {
-                    onDone(
-                        settings.copy(onboarded = true, studyMode = mode),
-                        profile.copy(petId = petId),
-                        false,
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(pages) { index ->
+                    Box(
+                        Modifier
+                            .size(if (index == page) 22.dp else 7.dp, 7.dp)
+                            .clip(CircleShape)
+                            .background(if (index == page) Mint else InkSoft.copy(alpha = 0.25f)),
                     )
                 }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(containerColor = InkDark),
-        ) {
-            Text(if (page < pages - 1) "Continue" else "Open Data settings")
-        }
-        if (page == pages - 1) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
+            }
+            Spacer(Modifier.height(18.dp))
+            CompositionLocalProvider(LocalDensity provides actionDensity) {
+                Button(
                     onClick = {
-                        onDone(
-                            settings.copy(onboarded = true, studyMode = mode),
-                            profile.copy(petId = petId),
-                            false,
-                        )
+                        if (page < pages - 1) {
+                            page += 1
+                        } else if (onOpenDataSettings != null) {
+                            onOpenDataSettings(backup)
+                        } else {
+                            onDone(
+                                settings.copy(onboarded = true, studyMode = mode),
+                                profile.copy(petId = petId),
+                                false,
+                            )
+                        }
                     },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = InkDark),
                 ) {
-                    Text("Later")
+                    Text(
+                        if (page < pages - 1) "Continue" else "Open Data settings",
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                TextButton(
-                    onClick = {
-                        onDone(
-                            settings.copy(onboarded = true, studyMode = mode),
-                            profile.copy(petId = petId),
-                            true,
-                        )
-                    },
-                ) {
-                    Text("Take the tour")
+                if (page == pages - 1) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        TextButton(
+                            onClick = {
+                                onDone(
+                                    settings.copy(onboarded = true, studyMode = mode),
+                                    profile.copy(petId = petId),
+                                    false,
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Later")
+                        }
+                        TextButton(
+                            onClick = {
+                                onDone(
+                                    settings.copy(onboarded = true, studyMode = mode),
+                                    profile.copy(petId = petId),
+                                    true,
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text("Take the tour")
+                        }
+                    }
                 }
             }
         }

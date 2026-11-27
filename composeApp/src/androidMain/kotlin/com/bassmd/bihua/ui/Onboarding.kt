@@ -221,10 +221,15 @@ fun OnboardingScreen(
                             onCue = { cue = it },
                             onPronunciation = { pronunciation = it },
                         )
-                        else -> OnboardingBackupPage(
-                            saveStep = "Save or copy it to Google Drive " +
-                                "(if available) or another Files provider.",
-                        )
+                        else -> Column(
+                            Modifier.verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            OnboardingBackupPage(
+                                saveTarget = "Google Drive",
+                                saveDetail = "or another Files app",
+                            )
+                        }
                     }
                 }
             }

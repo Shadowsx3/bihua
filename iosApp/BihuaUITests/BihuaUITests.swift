@@ -119,15 +119,21 @@ final class BihuaUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Keep it safe"].waitForExistence(timeout: 5))
         XCTAssertTrue(
-            containing(app, "no account and no cloud sync").waitForExistence(timeout: 5)
+            containing(app, "until you export a backup").waitForExistence(timeout: 5)
         )
-        XCTAssertTrue(containing(app, "Data → Export backup").exists)
+        XCTAssertTrue(containing(app, "Data → Export").exists)
         XCTAssertTrue(containing(app, "iCloud Drive").exists)
-        XCTAssertTrue(containing(app, "Data → Import backup").exists)
-        XCTAssertTrue(containing(app, "Bihua never uploads it").exists)
+        XCTAssertTrue(containing(app, "Data → Import").exists)
+        XCTAssertTrue(containing(app, "Bihua does not upload your backup").exists)
         XCTAssertTrue(app.buttons["Open Data settings"].exists)
         XCTAssertTrue(app.buttons["Later"].exists)
+        XCTAssertTrue(app.buttons["Restore help"].exists)
         XCTAssertFalse(app.buttons["Back up now"].exists)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "onboarding-backup"
+        shot.lifetime = .keepAlways
+        add(shot)
 
         app.buttons["Open Data settings"].tap()
         XCTAssertTrue(app.staticTexts["Data"].waitForExistence(timeout: 10))

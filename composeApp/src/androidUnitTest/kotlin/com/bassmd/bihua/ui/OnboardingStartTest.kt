@@ -1,9 +1,14 @@
 package com.bassmd.bihua.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.ui.theme.BihuaTheme
@@ -67,28 +72,76 @@ class OnboardingStartTest {
 
         compose.onNodeWithText("Keep it safe", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText(
-            "Your progress lives on this device. There is no account and no cloud sync.",
+            "No account. Progress stays on this device until you export a backup.",
             useUnmergedTree = true,
         ).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Step 1").assertIsDisplayed()
+        compose.onNodeWithText("Export", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText(
-            "1. Open Settings → Data → Export backup.",
+            "Settings → Data → Export",
             useUnmergedTree = true,
         ).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Step 2")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Save", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithText(
-            "2. Save or copy it to Google Drive (if available) or another Files provider.",
+            "Save to Google Drive or another Files app.",
             useUnmergedTree = true,
-        ).assertIsDisplayed()
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Step 3")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Import", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Settings → Data → Import", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithText(
-            "4. Open Settings → Data → Import backup and choose that file.",
+            "Bihua does not upload your backup; where you save it is " +
+                "controlled by you and your file provider.",
             useUnmergedTree = true,
-        ).assertIsDisplayed()
-        compose.onNodeWithText(
-            "The file belongs to you. Bihua never uploads it.",
-            useUnmergedTree = true,
-        ).assertIsDisplayed()
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Restore help", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithText("Open Data settings", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Later", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Save it to iCloud Drive", useUnmergedTree = true)
+            .assertDoesNotExist()
         compose.onNodeWithText("Back up now", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Automatic backup", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theBackupPageScrollsAtLargeTextInsteadOfClipping() {
+        compose.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(
+                        density = LocalDensity.current.density,
+                        fontScale = 2f,
+                    ),
+                ) {
+                    OnboardingScreen(onFinish = { _, _ -> })
+                }
+            }
+        }
+
+        reachBackupPage()
+
+        compose.onNodeWithText(
+            "Bihua does not upload your backup; where you save it is " +
+                "controlled by you and your file provider.",
+            useUnmergedTree = true,
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Restore help", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText("Open Data settings", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
