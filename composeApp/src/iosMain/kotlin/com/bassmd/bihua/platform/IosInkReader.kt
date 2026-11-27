@@ -19,13 +19,18 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class IosInkReader(
     private val onRequest: (String) -> Unit,
+    onRequestModel: ((String) -> Unit)? = null,
 ) : InkReader {
     private val mutex = Mutex()
     private var sequence = 0
 
-    override suspend fun canReadNow(mode: StudyMode): Boolean = IosInkCheck.available
+    init {
+        if (onRequestModel != null) IosInkModels.requestModel = onRequestModel
+    }
 
-    override suspend fun prepare(mode: StudyMode): Boolean = IosInkCheck.available
+    override suspend fun canReadNow(mode: StudyMode): Boolean = IosInkModels.isReady(mode)
+
+    override suspend fun prepare(mode: StudyMode): Boolean = IosInkModels.prepare(mode)
 
     override suspend fun recognize(
         strokes: List<InkStroke>,

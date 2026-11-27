@@ -69,6 +69,7 @@ import com.bassmd.bihua.content.GuideSource
 import com.bassmd.bihua.content.LocalGuideSource
 import com.bassmd.bihua.content.LocalVariantSource
 import com.bassmd.bihua.content.VariantSource
+import com.bassmd.bihua.platform.IosInkModels
 import com.bassmd.bihua.platform.IosInkReader
 import com.bassmd.bihua.platform.readLicenceText
 import com.bassmd.bihua.practice.DrillScreen
@@ -294,6 +295,7 @@ fun IosRouteScreen(
     onRenderProgressPdf: (String) -> Unit = {},
     onRenderWorksheetPdf: (String) -> Unit = {},
     onRequestInkCheck: (String) -> Unit = {},
+    onRequestInkModel: (String) -> Unit = {},
     onShowTour: () -> Unit = {},
     onOrientationSetting: (String) -> Unit = {},
 ) {
@@ -301,6 +303,16 @@ fun IosRouteScreen(
     val settings = IosDesk.store.settings
     val profile = IosDesk.store.profile
     val mode = settings.studyMode
+    // Swift owns the ML Kit model download; Kotlin owns the readiness state.
+    // Prepare the active script once the shell is alive, exactly like Android.
+    androidx.compose.runtime.SideEffect {
+        IosInkModels.requestModel = onRequestInkModel
+    }
+    LaunchedEffect(settings.studyMode, IosInkModels.available) {
+        if (IosInkModels.available) {
+            IosInkModels.prepare(settings.studyMode)
+        }
+    }
     val today = currentLocalDate()
     val systemDark = isSystemInDarkTheme()
     var progressRangeName by rememberSaveable {
@@ -476,7 +488,7 @@ fun IosRouteScreen(
                 Loading()
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalPinyinNumbers provides false,
@@ -688,7 +700,7 @@ fun IosRouteScreen(
                 Loading()
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 PracticeScreen(
                     mode = mode,
@@ -755,7 +767,7 @@ fun IosRouteScreen(
                 Loading()
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 DrillScreen(
                     entries = entries,
@@ -784,7 +796,7 @@ fun IosRouteScreen(
                 Loading()
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 DrillScreen(
                     entries = listOf(entry),
@@ -813,7 +825,7 @@ fun IosRouteScreen(
                 var index by remember(queue) { mutableIntStateOf(IosDesk.pendingWordIndex) }
                 val word = queue.getOrNull(index) ?: queue.first()
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 val chars = remember(word, loaded) {
                     loaded
@@ -929,7 +941,7 @@ fun IosRouteScreen(
                     IosDesk.pendingReviewIds = null
                 }
                 val reader = remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 LearnScreen(
                     items = items,
@@ -1431,7 +1443,7 @@ fun IosRouteScreen(
         when (route) {
             IosRoute.CHARACTERS -> {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 CharactersOverviewScreen(
                     mode = mode,
@@ -1445,7 +1457,7 @@ fun IosRouteScreen(
             }
             IosRoute.PRACTICE -> {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck)
+                    IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 PracticeScreen(
                     mode = mode,

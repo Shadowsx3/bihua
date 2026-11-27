@@ -27,6 +27,7 @@ fun MainViewController(
     onRenderProgressPdf: (String) -> Unit,
     onRenderWorksheetPdf: (String) -> Unit,
     onRequestInkCheck: (String) -> Unit,
+    onRequestInkModel: (String) -> Unit,
     onShowTour: () -> Unit,
     onOrientationSetting: (String) -> Unit,
 ): UIViewController {
@@ -50,6 +51,7 @@ fun MainViewController(
                     onRenderProgressPdf = onRenderProgressPdf,
                     onRenderWorksheetPdf = onRenderWorksheetPdf,
                     onRequestInkCheck = onRequestInkCheck,
+                    onRequestInkModel = onRequestInkModel,
                     onShowTour = onShowTour,
                     onOrientationSetting = onOrientationSetting,
                 )

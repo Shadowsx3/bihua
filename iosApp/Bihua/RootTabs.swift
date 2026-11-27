@@ -131,6 +131,11 @@ struct RootTabsView: UIViewControllerRepresentable {
             InkRecognitionService.shared.handle(path: path)
             #endif
         }
+        let inkModel: (String) -> Void = { tag in
+            #if !targetEnvironment(simulator)
+            InkRecognitionService.shared.prepareModel(tag: tag)
+            #endif
+        }
         let onboardingChanged: (KotlinBoolean) -> Void = { [weak controller] visible in
             controller?.setOnboardingHidden(visible.boolValue)
         }
@@ -202,6 +207,7 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onRenderProgressPdf: renderProgressPdf,
                 onRenderWorksheetPdf: renderWorksheetPdf,
                 onRequestInkCheck: inkCheck,
+                onRequestInkModel: inkModel,
                 onShowTour: presentTour,
                 onOrientationSetting: orientationSetting
             )
@@ -232,11 +238,11 @@ struct RootTabsView: UIViewControllerRepresentable {
             controller.applyOrientation()
         }
         controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
 
         ]
 
@@ -290,6 +296,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         onRenderProgressPdf: @escaping (String) -> Void,
         onRenderWorksheetPdf: @escaping (String) -> Void,
         onRequestInkCheck: @escaping (String) -> Void,
+        onRequestInkModel: @escaping (String) -> Void,
         onShowTour: @escaping () -> Void,
         onOrientationSetting: @escaping (String) -> Void
     ) -> UINavigationController {
@@ -310,6 +317,7 @@ struct RootTabsView: UIViewControllerRepresentable {
             onRenderProgressPdf: onRenderProgressPdf,
             onRenderWorksheetPdf: onRenderWorksheetPdf,
             onRequestInkCheck: onRequestInkCheck,
+            onRequestInkModel: onRequestInkModel,
             onShowTour: onShowTour,
             onOrientationSetting: onOrientationSetting
         )

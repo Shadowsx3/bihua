@@ -37,6 +37,71 @@ final class InkRecognitionService {
     /// handwriting check only when this is true.
     func activate() {
         IosInkCheckKt.setInkRecognitionAvailable(available: true)
+        IosInkModelsKt.setInkModelAvailable(available: true)
+        reportKnownModels()
+    }
+
+    private static let modelTags = ["zh-Hans", "zh-Hant", "ja", "ko"]
+
+    private func isDownloaded(tag: String) -> Bool {
+        guard let identifier = try? DigitalInkRecognitionModelIdentifier.from(languageTag: tag) else {
+            return false
+        }
+        return ModelManager.modelManager().isModelDownloaded(
+            DigitalInkRecognitionModel(modelIdentifier: identifier)
+        )
+    }
+
+    private func reportKnownModels() {
+        for tag in Self.modelTags {
+            report(tag, ready: isDownloaded(tag: tag), downloading: false, error: nil)
+        }
+    }
+
+    private func report(_ tag: String, ready: Bool, downloading: Bool, error: String?) {
+        DispatchQueue.main.async {
+            IosInkModelsKt.deliverInkModelState(
+                tag: tag,
+                ready: ready,
+                downloading: downloading,
+                error: error
+            )
+        }
+    }
+
+    /// Called by the shared shell when a script needs its ink model. Real
+    /// download with progress/failure reporting, no silent 60 s wait.
+    func prepareModel(tag: String) {
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let self else { return }
+            guard
+                let identifier = try? DigitalInkRecognitionModelIdentifier.from(languageTag: tag)
+            else {
+                self.report(tag, ready: false, downloading: false, error: "unsupported")
+                return
+            }
+            let model = DigitalInkRecognitionModel(modelIdentifier: identifier)
+            let manager = ModelManager.modelManager()
+            if manager.isModelDownloaded(model) {
+                self.report(tag, ready: true, downloading: false, error: nil)
+                return
+            }
+            self.report(tag, ready: false, downloading: true, error: nil)
+            _ = manager.download(
+                model,
+                conditions: ModelDownloadConditions(
+                    allowsCellularAccess: true,
+                    allowsBackgroundDownloading: false
+                )
+            )
+            let ok = await self.waitForModel(model, manager: manager)
+            self.report(
+                tag,
+                ready: ok,
+                downloading: false,
+                error: ok ? nil : "download"
+            )
+        }
     }
 
     func handle(path: String) {
