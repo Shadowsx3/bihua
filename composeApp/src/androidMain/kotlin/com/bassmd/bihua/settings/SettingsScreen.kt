@@ -147,6 +147,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.bassmd.bihua.BuildConfig
@@ -187,6 +188,10 @@ import com.bassmd.bihua.ui.tourAnchor
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Paper
 import com.bassmd.bihua.ui.theme.Lilac
+import com.bassmd.bihua.ui.AcknowledgementsScreen
+import com.bassmd.bihua.ui.LicenceDocument
+import com.bassmd.bihua.ui.acknowledgementGroups
+import com.bassmd.bihua.ui.licenceDocuments
 import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Peach
@@ -3266,6 +3271,11 @@ fun SettingsScreen(
                                 Text("Bihua ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
                                 Text("Made by Shadowsx3", style = MaterialTheme.typography.bodySmall, color = InkSoft)
                                 Text(
+                                    "© 2026 Jose Manuel Buslon. App code MIT; bundled data keeps its own licences.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkSoft,
+                                )
+                                Text(
                                     "Made with ❤️ in 🇺🇾 Uruguay",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = InkSoft,
@@ -3366,7 +3376,31 @@ fun SettingsScreen(
     }
 
     if (showLicences) {
-        LicencesDialog(onDismiss = { showLicences = false })
+        val legalDocuments = remember { androidLicenceDocuments(context) }
+        Dialog(
+            onDismissRequest = { showLicences = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                AcknowledgementsScreen(
+                    title = "Licences and sources",
+                    versionLabel = BuildConfig.VERSION_NAME,
+                    groups = acknowledgementGroups(),
+                    documents = legalDocuments,
+                    loadDocument = { file ->
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                context.assets.open(file).bufferedReader().use { it.readText() }
+                            }.getOrNull()
+                        }
+                    },
+                    onClose = { showLicences = false },
+                )
+            }
+        }
     }
 
     if (showStrokeRules) {
@@ -4410,197 +4444,24 @@ private fun OrientationLock.label(): String = when (this) {
 }
 
 
-private data class LicenceEntry(
-    val title: String,
-    val licence: String,
-    val attribution: String,
-    val url: String,
-)
-
-@Composable
-private fun LicencesDialog(onDismiss: () -> Unit) {
-    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-    var showFull by remember { mutableStateOf(false) }
-    if (showFull) {
-        FullNoticesDialog(onDismiss = { showFull = false })
-        return
+private fun androidLicenceDocuments(context: Context): List<LicenceDocument> {
+    val bundled = licenceDocuments().map { document ->
+        document.copy(file = "licenses/${document.file}")
     }
-    val entries = listOf(
-        LicenceEntry(
-            "Bihua application code",
-            "MIT License",
-            "Copyright © 2026 Shadowsx3. The content database has separate licences.",
-            "https://github.com/Shadowsx3/bihua",
-        ),
-        LicenceEntry(
-            "HSK 3.0 character and word lists",
-            "CC BY-SA 4.0",
-            "Gushi, derived from the official HSK 3.0 syllabus",
-            "https://gushichinese.com/hsk-3.0/downloads",
-        ),
-        LicenceEntry(
-            "HSK 3.0 cross-check and writing set",
-            "MIT",
-            "ivankra/hsk30, derived from elkmovie/hsk30",
-            "https://github.com/ivankra/hsk30",
-        ),
-        LicenceEntry(
-            "Make Me a Hanzi",
-            "Graphics: Arphic Public License; dictionary: LGPL-3.0-or-later",
-            "Shaunak Kishore; graphics derived from Arphic KaitiM GB and UKai",
-            "https://github.com/skishore/makemeahanzi",
-        ),
-        LicenceEntry(
-            "KanjiVG",
-            "CC BY-SA 3.0",
-            "Ulrich Apel",
-            "https://kanjivg.tagaini.net",
-        ),
-        LicenceEntry(
-            "KANJIDIC2",
-            "CC BY-SA 4.0",
-            "Electronic Dictionary Research and Development Group",
-            "https://www.edrdg.org/kanjidic/kanjidic2.xml.gz",
-        ),
-        LicenceEntry(
-            "JMdict",
-            "CC BY-SA 4.0",
-            "Electronic Dictionary Research and Development Group",
-            "https://www.edrdg.org/pub/Nihongo/JMdict_e.gz",
-        ),
-        LicenceEntry(
-            "CC-CEDICT",
-            "CC BY-SA 4.0",
-            "MDBG and CC-CEDICT contributors",
-            "https://www.mdbg.net/chinese/dictionary?page=cedict",
-        ),
-        LicenceEntry(
-            "Korean Wiktionary extract",
-            "CC BY-SA 3.0 / GFDL",
-            "Wiktionary contributors; extraction by kaikki.org",
-            "https://kaikki.org/dictionary/Korean/",
-        ),
-        LicenceEntry(
-            "FrequencyWords Korean",
-            "CC BY-SA 4.0",
-            "Hermit Dave and contributors",
-            "https://github.com/hermitdave/FrequencyWords",
-        ),
-        LicenceEntry(
-            "Unihan",
-            "Unicode License V3",
-            "Unicode Consortium",
-            "https://www.unicode.org/charts/unihan.html",
-        ),
-        LicenceEntry(
-            "Bihua content database",
-            "Compilation; CC BY-SA 4.0 for CC BY-SA portions",
-            "Derived from the sources above. Arphic and LGPL terms remain for their data.",
-            "https://github.com/Shadowsx3/bihua",
-        ),
-        LicenceEntry(
-            "FSRS-7",
-            "MIT; algorithm by Jarrett Ye",
-            "open-spaced-repetition contributors",
-            "https://github.com/open-spaced-repetition",
-        ),
-        LicenceEntry(
-            "SBD memory model",
-            "Published research; implementation original",
-            "A. Schill, Interpretable Memory Models for Spaced Repetition (2026)",
-            "https://doi.org/10.5281/zenodo.22727105",
-        ),
-        LicenceEntry(
-            "ML Kit Digital Ink Recognition",
-            "Google ML Kit terms",
-            "Google",
-            "https://developers.google.com/ml-kit/terms",
-        ),
-    )
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Licences and sources") },
-        text = {
-            androidx.compose.foundation.lazy.LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(420.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(entries.size) { index ->
-                    val entry = entries[index]
-                    Column {
-                        Text(entry.title, style = MaterialTheme.typography.titleSmall, color = InkDark)
-                        Text(entry.licence, style = MaterialTheme.typography.labelSmall, color = InkSoft)
-                        Text(entry.attribution, style = MaterialTheme.typography.bodySmall, color = InkSoft)
-                        Text(
-                            entry.url,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SkyInk,
-                            modifier = Modifier.clickable { uriHandler.openUri(entry.url) },
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Row {
-                TextButton(onClick = { showFull = true }) { Text("Full texts") }
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-        },
-    )
-}
-
-@Composable
-private fun FullNoticesDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val files = listOf(
-        "Third-party notices" to "licenses/THIRD_PARTY_NOTICES.md",
-        "CC BY-SA 4.0" to "licenses/CC-BY-SA-4.0.txt",
-        "CC BY-SA 3.0" to "licenses/CC-BY-SA-3.0.txt",
-        "Arphic Public License" to "licenses/Arphic-Public-License.txt",
-        "LGPL-3.0" to "licenses/LGPL-3.0.txt",
-        "MIT (ivankra/hsk30)" to "licenses/MIT-ivankra-hsk30.txt",
-        "Unicode License V3" to "licenses/Unicode-License.txt",
-        "Apache License 2.0" to "licenses/Apache-2.0.txt",
-        "MIT (Bihua)" to "licenses/MIT-Bihua.txt",
-    )
-    val texts by produceState<Map<String, String>>(emptyMap()) {
-        value = withContext(Dispatchers.IO) {
-            files.associate { (_, path) ->
-                path to runCatching {
-                    context.assets.open(path).bufferedReader().readText()
-                }.getOrElse { "Could not load $path" }
-            }
+    val names: Array<String> = runCatching {
+        context.assets.list("licenses/google") ?: emptyArray<String>()
+    }.getOrDefault(emptyArray<String>())
+    val google = names.sorted()
+        .filter { it.endsWith(".txt") || it.endsWith(".json") }
+        .map { file ->
+            LicenceDocument(
+                title = "Google SDK notices: " + file
+                    .substringBeforeLast("-third_party_licenses")
+                    .replace('-', ' '),
+                file = "licenses/google/$file",
+            )
         }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Full licence texts") },
-        text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(430.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items(files) { (title, path) ->
-                    Column {
-                        Text(title, style = MaterialTheme.typography.titleSmall, color = InkDark)
-                        Text(
-                            texts[path].orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkSoft,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        },
-    )
+    return bundled + google
 }
 
 @Composable

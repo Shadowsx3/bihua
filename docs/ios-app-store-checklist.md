@@ -16,7 +16,7 @@ Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 | Primary category | Education | `LSApplicationCategoryType` |
 | Secondary category | None | — |
 | Price | Free, no in-app purchase, no subscription, no donation link | Plan D9 |
-| Copyright | © 2026 Shadowsx3 | `NSHumanReadableCopyright` |
+| Copyright | © 2026 Jose Manuel Buslon | `NSHumanReadableCopyright` |
 | Bundle id | `com.bassmd.bihua` | Xcode target |
 | Version / build | 1.0 / 1 | Xcode project |
 | Devices | iPhone and iPad, universal, all orientations | `TARGETED_DEVICE_FAMILY=1,2`, Info.plist |

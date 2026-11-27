@@ -68,6 +68,7 @@ import com.bassmd.bihua.content.LocalGuideSource
 import com.bassmd.bihua.content.LocalVariantSource
 import com.bassmd.bihua.content.VariantSource
 import com.bassmd.bihua.platform.IosInkReader
+import com.bassmd.bihua.platform.readLicenceText
 import com.bassmd.bihua.practice.DrillScreen
 import com.bassmd.bihua.practice.PaperDrillScreen
 import com.bassmd.bihua.practice.SpellQuestScreen
@@ -85,9 +86,13 @@ import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.components.StudyToolsSheet
 import com.bassmd.bihua.platform.IosFileImport
 import kotlinx.coroutines.launch
+import com.bassmd.bihua.ui.AcknowledgementsScreen
+import com.bassmd.bihua.ui.LicenceDocument
 import com.bassmd.bihua.ui.SettingsActions
 import com.bassmd.bihua.ui.SettingsBackupScope
 import com.bassmd.bihua.ui.SettingsScreen
+import com.bassmd.bihua.ui.acknowledgementGroups
+import com.bassmd.bihua.ui.licenceDocuments
 import com.bassmd.bihua.ui.SettingsWeightHost
 import com.bassmd.bihua.ui.CharacterDetailOverviewScreen
 import com.bassmd.bihua.ui.CharacterHistoryEntry
@@ -208,6 +213,7 @@ fun IosRouteScreen(
     }
     var progressStartIso by rememberSaveable { mutableStateOf<String?>(null) }
     var progressEndIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAcknowledgements by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(settings.onboarded) {
         onOnboardingChanged(!settings.onboarded)
@@ -1451,6 +1457,7 @@ fun IosRouteScreen(
                     onOpenSupport = {
                         Services.current.links.open("https://shadowsx3.github.io/bihua/support.html")
                     },
+                    onOpenAcknowledgements = { showAcknowledgements = true },
                     onStartOver = { IosDesk.progress.resetLearning() },
                     onExportBackup = { scope, report ->
                         val stamp = today.toString()
@@ -1562,6 +1569,22 @@ fun IosRouteScreen(
                     onInitialSectionOpened = { IosDesk.requestedSettingsSection = null },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
+                if (showAcknowledgements) {
+                    val info = Services.current.info
+                    BihuaBackground(decorated = true) {
+                        AcknowledgementsScreen(
+                            title = "Third-party licences and sources",
+                            versionLabel = "${info.versionName} (${info.versionCode})",
+                            groups = acknowledgementGroups(),
+                            documents = licenceDocuments() + LicenceDocument(
+                                "CocoaPods acknowledgements (iOS)",
+                                "Pods-acknowledgements.markdown",
+                            ),
+                            loadDocument = { file -> readLicenceText(file) },
+                            onClose = { showAcknowledgements = false },
+                        )
+                    }
+                }
             }
             IosRoute.HOME -> Unit
         }

@@ -80,6 +80,13 @@ android {
         noCompress += "db"
     }
 
+    sourceSets.getByName("main").assets.srcDir(
+        layout.buildDirectory.dir("generated/legalAssets"),
+    )
+    sourceSets.getByName("main").assets.srcDir(
+        layout.buildDirectory.dir("generated/googleNoticeAssets"),
+    )
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -169,6 +176,65 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
         }
     }
+}
+
+// Licence texts are generated into the APK/AAB instead of being a second,
+// hand-copied set under src/androidMain/assets. The repository notices are the
+// single source of truth, and the Google SDK AARs carry their own per-library
+// third_party_licenses files that the merge step would otherwise drop.
+val legalAssetsDir = layout.buildDirectory.dir("generated/legalAssets")
+val googleNoticeAssetsDir = layout.buildDirectory.dir("generated/googleNoticeAssets")
+
+val syncLegalAssets = tasks.register("syncLegalAssets") {
+    val notices = rootProject.file("THIRD_PARTY_NOTICES.md")
+    val texts = rootProject.file("licenses")
+    inputs.file(notices)
+    inputs.dir(texts)
+    outputs.dir(legalAssetsDir)
+    doLast {
+        val out = legalAssetsDir.get().dir("licenses").asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        notices.copyTo(File(out, notices.name), overwrite = true)
+        texts.listFiles()
+            .orEmpty()
+            .filter { it.isFile }
+            .forEach { it.copyTo(File(out, it.name), overwrite = true) }
+    }
+}
+
+val extractGoogleNoticeAssets = tasks.register("extractGoogleNoticeAssets") {
+    val runtime = configurations.named("releaseRuntimeClasspath")
+    val aarFiles = runtime.map { configuration ->
+        configuration.resolvedConfiguration.resolvedArtifacts
+            .filter { it.file.extension == "aar" }
+            .filter { it.moduleVersion.id.group.startsWith("com.google.") }
+            .map { it.file }
+            .sortedBy { it.name }
+    }
+    inputs.files(aarFiles)
+    outputs.dir(googleNoticeAssetsDir)
+    doLast {
+        val out = googleNoticeAssetsDir.get().dir("licenses/google").asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        aarFiles.get().forEach { aar ->
+            val module = aar.nameWithoutExtension
+            project.zipTree(aar)
+                .matching { include("third_party_licenses.txt", "third_party_licenses.json") }
+                .files
+                .sortedBy { it.name }
+                .forEach { source ->
+                    if (source.length() > 0L) {
+                        source.copyTo(File(out, "$module-${source.name}"), overwrite = true)
+                    }
+                }
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(syncLegalAssets, extractGoogleNoticeAssets)
 }
 
 // Android-only debug dependencies stay on the AGP configuration; the KMP

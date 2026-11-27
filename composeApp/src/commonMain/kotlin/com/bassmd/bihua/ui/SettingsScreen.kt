@@ -285,6 +285,7 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenAcknowledgements: (() -> Unit)? = null,
     onStartOver: () -> Unit,
     onExportBackup: (SettingsBackupScope, (String) -> Unit) -> Unit,
     onImportBackup: ((String) -> Unit) -> Unit,
@@ -501,6 +502,7 @@ fun SettingsScreen(
                     onOpenPrivacy = onOpenPrivacy,
                     onOpenTerms = onOpenTerms,
                     onOpenSupport = onOpenSupport,
+                    onOpenAcknowledgements = onOpenAcknowledgements,
                     onBackupScope = {
                         backupScopeName = it.name
                         message = null
@@ -808,6 +810,7 @@ private fun SectionContent(
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenAcknowledgements: (() -> Unit)?,
     onBackupScope: (SettingsBackupScope) -> Unit,
     backupScope: SettingsBackupScope,
     onExportBackup: () -> Unit,
@@ -891,6 +894,7 @@ private fun SectionContent(
                 onOpenPrivacy = onOpenPrivacy,
                 onOpenTerms = onOpenTerms,
                 onOpenSupport = onOpenSupport,
+                onOpenAcknowledgements = onOpenAcknowledgements,
             )
         }
     }
@@ -2263,6 +2267,7 @@ private fun AboutSection(
     onOpenPrivacy: () -> Unit,
     onOpenTerms: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenAcknowledgements: (() -> Unit)?,
 ) {
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
@@ -2280,7 +2285,7 @@ private fun AboutSection(
                     Text("Bihua $versionLabel", style = MaterialTheme.typography.titleMedium, color = InkDark)
                     Text("Made by Shadowsx3", style = MaterialTheme.typography.bodySmall, color = InkSoft)
                     Text(
-                        "Made with care for learners.",
+                        "© 2026 Jose Manuel Buslon. App code MIT; bundled data keeps its own licences.",
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
                     )
@@ -2304,6 +2309,11 @@ private fun AboutSection(
             )
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onOpenAcknowledgements != null) {
+                    TextButton(onClick = onOpenAcknowledgements) {
+                        Text("Acknowledgements and licences")
+                    }
+                }
                 TextButton(onClick = onOpenPrivacy) { Text("Privacy policy") }
                 TextButton(onClick = onOpenTerms) { Text("Terms of service") }
                 TextButton(onClick = onOpenSupport) { Text("Send feedback") }
