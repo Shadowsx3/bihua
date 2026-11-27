@@ -112,7 +112,6 @@ import com.bassmd.bihua.settings.Vacation
 import com.bassmd.bihua.settings.WritingSize
 import com.bassmd.bihua.ui.components.PetPicker
 import com.bassmd.bihua.ui.components.Pill
-import com.bassmd.bihua.ui.components.ProfileAvatar
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.Butter
@@ -904,19 +903,13 @@ private fun ProfileSection(
 ) {
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ProfileAvatar(profile = profile, size = 64.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Your pet", style = MaterialTheme.typography.titleMedium, color = InkDark)
-                    Text(
-                        "Mò keeps you company. Pick a look; it shows on Home.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSoft,
-                    )
-                }
-            }
-            Spacer(Modifier.height(14.dp))
+            Text("Your pet", style = MaterialTheme.typography.titleMedium, color = InkDark)
+            Text(
+                "Mò keeps you company. Pick a look; it shows on Home.",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSoft,
+            )
+            Spacer(Modifier.height(10.dp))
             PetPicker(
                 selectedId = profile.petId,
                 onSelect = { id -> onProfileChange(profile.copy(petId = id)) },
