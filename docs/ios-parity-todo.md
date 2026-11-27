@@ -94,3 +94,33 @@ Sync is intentionally excluded, so onboarding must teach device migration:
 - Do not force file access or sign-in. Both Android and iOS should show the same
   page and use their real backup/import seams.
 - Keep the copy short; link to the support page for step-by-step restore.
+
+## Testers Community follow-up
+
+- [ ] Settings → Rate Bihua: Android Play listing/in-app review, iOS App Store
+      review/listing once the record exists. Neutral timing, dismissible.
+- [ ] Android root Back confirmation: “Leave Bihua?” Stay/Leave, optional
+      setting, never on inner navigation screens.
+- [ ] Settings → Send feedback: use the support page/email. No analytics,
+      accounts, forums, or community features.
+- [ ] Complete the guided tour beyond the four Home stops, using only real
+      anchors; show the tour invite during onboarding as well as Home.
+- [ ] ASO keyword refresh: learn Chinese characters, hanzi, kanji, hangul,
+      stroke order, handwriting practice, dictionary, spaced repetition.
+      Natural language, no stuffing.
+
+## AppDadz accessibility/colour audit
+
+- [ ] Dark theme contrast failures from report pages 12–13: “Today” pill,
+      “No reviews due”, “10 new characters ready”, calendar selected day,
+      “3163 total”, “Draw first”, “Save”. Target 4.5:1 for normal text and
+      3:1 for large text/UI.
+- [ ] Replace pastel-on-pastel text with dark ink on light accents, or white
+      on sufficiently deep accents. Audit light and dark palettes.
+- [ ] Raise flagged touch targets to 48dp Android / 44pt iOS
+      (calendar day 36dp, undo 40dp, compact chips).
+- [ ] Remove duplicate accessibility descriptions: give every calendar arrow,
+      day, and icon a unique action label (e.g. “Previous month”,
+      “24 November, 3 reviews”).
+- [ ] Re-run Accessibility Scanner on Home, Characters, Practice, Progress,
+      Settings, and the quest; attach before/after evidence.
