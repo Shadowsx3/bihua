@@ -1083,10 +1083,8 @@ fun IosRouteScreen(
                         onPush("character/${entry.id}")
                     }
                 },
-                onPracticeCharacter = { character ->
-                    loaded.firstOrNull { it.character == character }?.let { entry ->
-                        onPush("practice/${entry.id}")
-                    }
+                onPracticeCharacter = { _ ->
+                    onSelectTab(IosRoute.PRACTICE.id)
                 },
                 onReviewCharacters = { wanted ->
                     val ids = loaded.filter { it.character in wanted }.map { it.id }
@@ -1138,7 +1136,7 @@ fun IosRouteScreen(
                         includeMature = settings.includeMatureContent,
                         onStrokeOrder = { onPush("stroke/${entry.id}") },
                         onCompare = { onPush("compare/${entry.id}") },
-                        onPractice = { onPush("practice/${entry.id}") },
+                        onPractice = { onSelectTab(IosRoute.PRACTICE.id) },
                         onPaper = { onPush("paper/${entry.id}") },
                         onDrill = { onPush("drill/${entry.id}") },
                         onReview = {

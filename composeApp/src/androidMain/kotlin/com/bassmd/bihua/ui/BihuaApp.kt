@@ -783,22 +783,31 @@ fun BihuaApp(
             }
         }
     }
-    val visibleCharacters = remember(characters, cards, settings, now, inSession) {
+    val visibleCharacters by produceState<List<CharacterEntry>?>(
+        initialValue = null,
+        characters,
+        cards,
+        settings,
+        now,
+        inSession,
+    ) {
         // Recomputing status copies for every character on every grade is pure
         // waste while the learner is inside a session; the session queue is
         // already built. Refresh on the way out.
-        if (inSession) {
+        value = if (inSession) {
             null
         } else {
-            characters?.map { entry ->
-                val card = ProgressStore.cardFor(entry, settings, cards)
-                if (card == null) {
-                    entry
-                } else {
-                    entry.copy(
-                        status = card.status(now),
-                        knownProgress = card.knownDots,
-                    )
+            withContext(Dispatchers.Default) {
+                characters?.map { entry ->
+                    val card = ProgressStore.cardFor(entry, settings, cards)
+                    if (card == null) {
+                        entry
+                    } else {
+                        entry.copy(
+                            status = card.status(now),
+                            knownProgress = card.knownDots,
+                        )
+                    }
                 }
             }
         }

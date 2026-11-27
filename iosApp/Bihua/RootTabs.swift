@@ -356,6 +356,9 @@ struct RootTabsView: UIViewControllerRepresentable {
         if route.hasPrefix("list/") { return "Study list" }
         if route.hasPrefix("stroke/") { return "Stroke order" }
         if route.hasPrefix("compare/") { return "Compare" }
+        if route.hasPrefix("practice/") { return "Practice" }
+        if route.hasPrefix("paper/") { return "Practice sheet" }
+        if route.hasPrefix("drill/") { return "Character drill" }
         if route.hasPrefix("character/") {
             // One generic title for every detail page: the large glyph in the
             // card is the character, so a mini duplicate in the bar is noise.
