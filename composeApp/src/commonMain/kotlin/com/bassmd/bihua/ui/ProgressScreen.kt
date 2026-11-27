@@ -170,25 +170,36 @@ fun ProgressScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Progress", style = MaterialTheme.typography.headlineLarge, color = InkDark)
-                        Text(
-                            if (largeText) {
-                                "$known known · ${review + learning} active" +
-                                    if (leeches.isNotEmpty()) " · ${leeches.size} tricky" else ""
-                            } else {
-                                "$known known · ${review + learning} in review" +
-                                    if (leeches.isNotEmpty()) " · ${leeches.size} tricky" else ""
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = InkSoft,
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Progress", style = MaterialTheme.typography.headlineLarge, color = InkDark)
+                            Text(
+                                if (largeText) {
+                                    "$known known · ${review + learning} active" +
+                                        if (leeches.isNotEmpty()) " · ${leeches.size} tricky" else ""
+                                } else {
+                                    "$known known · ${review + learning} in review" +
+                                        if (leeches.isNotEmpty()) " · ${leeches.size} tricky" else ""
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkSoft,
+                            )
+                        }
+                        if (!largeText) {
+                            Pill("${characters.size} total", Mint.copy(alpha = 0.55f))
+                        }
+                    }
+                    if (largeText) {
+                        Pill(
+                            "${characters.size} total",
+                            Mint.copy(alpha = 0.55f),
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
-                    Pill("${characters.size} total", Mint.copy(alpha = 0.55f))
                 }
             }
             item {
@@ -906,9 +917,15 @@ private fun RangeSummaryCard(
     val practiced = days.count { it.reviewed + it.learned > 0 }
     val best = days.maxByOrNull { it.reviewed }
     val passed = (mix.passRate * 100).toInt()
+    val largeText = LocalDensity.current.fontScale > 1.25f
 
     SoftCard(Modifier.fillMaxWidth(), color = Sky.copy(alpha = 0.10f)) {
         Column {
+            val pillText = when {
+                mix.total > 0 -> "$passed% passed"
+                learned > 0 -> "No grades yet"
+                else -> "New window"
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Momentum", style = MaterialTheme.typography.titleMedium, color = InkDark)
@@ -918,14 +935,18 @@ private fun RangeSummaryCard(
                         color = InkSoft,
                     )
                 }
-                val pillText = when {
-                    mix.total > 0 -> "$passed% passed"
-                    learned > 0 -> "No grades yet"
-                    else -> "New window"
+                if (!largeText) {
+                    Pill(
+                        pillText,
+                        if (mix.total == 0) Lilac.copy(alpha = 0.45f) else Mint.copy(alpha = 0.45f),
+                    )
                 }
+            }
+            if (largeText) {
                 Pill(
                     pillText,
                     if (mix.total == 0) Lilac.copy(alpha = 0.45f) else Mint.copy(alpha = 0.45f),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
             Spacer(Modifier.height(10.dp))

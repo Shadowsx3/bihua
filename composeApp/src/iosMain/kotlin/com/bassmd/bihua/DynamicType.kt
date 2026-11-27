@@ -57,7 +57,21 @@ fun IosDynamicType(content: @Composable () -> Unit) {
 }
 
 internal fun preferredFontScale(): Float =
-    fontScaleForCategory(UIApplication.sharedApplication.preferredContentSizeCategory)
+    debugFontScaleOverride()
+        ?: fontScaleForCategory(UIApplication.sharedApplication.preferredContentSizeCategory)
+
+/**
+ * Real-device visual QA cannot change the system text size from the host, so
+ * `-font-scale 1.94` mirrors a Dynamic Type category for a screenshot run.
+ * Normal launches never pass the flag and keep following the system setting.
+ */
+private fun debugFontScaleOverride(): Float? {
+    val args = platform.Foundation.NSProcessInfo.processInfo.arguments
+    val index = args.indexOf("-font-scale")
+    if (index < 0 || index + 1 >= args.size) return null
+    val value = (args[index + 1] as? String)?.toFloatOrNull() ?: return null
+    return value.takeIf { it in 0.5f..3.5f }
+}
 
 /** The Apple body-text multipliers for each content-size category. */
 internal fun fontScaleForCategory(category: String?): Float = when (category) {
