@@ -29,7 +29,10 @@ are out of scope.
       levels, shared-glyph setting, priority/skip/suspend, synonyms, family.
 - [ ] Dictionary parity: draw search and the full word detail.
 - [ ] Progress parity: range selector, charts, and the complete PDF controls.
-- [ ] Settings parity: search, all sections, and Android-equivalent options.
+- [x] Settings parity: search, all shared sections, Android-equivalent options,
+      real reminder scheduling, local weight fits, and backup scopes. Sync,
+      widgets, orientation lock, shared-glyph cards, known-list import, and
+      handwriting-model management stay off iOS until their platform seams exist.
 - [ ] Study lists: Android import/export, word lists, and add-from-anywhere.
 - [ ] Mnemonic Studio and memory-palace screens.
 - [ ] Known-list import.
@@ -78,3 +81,16 @@ first upload. Build/version remain `1.0` / `1`.
 Known polish items still open are the unchecked rows above. Keep Android as the
 source of truth; port the screen or flow to `commonMain` first, then wire only
 the platform seams.
+
+## Onboarding backup education
+
+Sync is intentionally excluded, so onboarding must teach device migration:
+
+- Add a final “Keep it safe” page after the course/pet choice.
+- Explain: progress is local; use Settings → Export backup to a file; on a new
+  device use Settings → Import backup; the file is the user's, not an account.
+- Provide a real “Back up now” action that opens the existing export flow, plus
+  “Later” to continue.
+- Do not force file access or sign-in. Both Android and iOS should show the same
+  page and use their real backup/import seams.
+- Keep the copy short; link to the support page for step-by-step restore.
