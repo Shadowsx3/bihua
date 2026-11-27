@@ -61,6 +61,14 @@ fun MainViewController(
 }
 
 /**
+ * Flush queued progress writes before iOS suspends or terminates the app. The
+ * native shell calls this on resign-active and will-terminate notifications.
+ */
+fun flushProgress() {
+    IosDesk.progress.flushBlocking()
+}
+
+/**
  * The guided tour is a transparent Compose scene presented over the native tab
  * shell. It reads the real window-space anchors and survives tab changes, so
  * one overlay can walk Home, Characters, Practice, and Settings without the

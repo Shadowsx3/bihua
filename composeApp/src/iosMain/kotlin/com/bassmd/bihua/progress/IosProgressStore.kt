@@ -23,8 +23,18 @@ import com.bassmd.bihua.spellbook.QuestProgressStore
 import com.bassmd.bihua.progress.MnemonicEntry
 import com.bassmd.bihua.progress.PalacePeg
 import com.bassmd.bihua.settings.currentLocalDate
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -81,6 +91,11 @@ data class IosCardState(
 
 private const val CURRENT_PROGRESS_VERSION = 2
 
+private sealed interface SaveWork {
+    data class Write(val file: IosProgressFile) : SaveWork
+    data object Delete : SaveWork
+}
+
 @Serializable
 internal data class IosProgressFile(
     val version: Int = CURRENT_PROGRESS_VERSION,
@@ -109,6 +124,19 @@ internal data class IosWordPractice(
     val mature: Boolean = false,
 )
 
+/** The exact card row to put back when a grade is undone. */
+data class IosGradeUndo(
+    val cardId: String,
+    val previousCard: IosCardState?,
+    val xpAwarded: Int,
+)
+
+/** What a stored grade changed, so the caller can show XP and offer Undo. */
+data class IosGradeOutcome(
+    val xpAwarded: Int,
+    val undo: IosGradeUndo,
+)
+
 /**
  * Progress for iOS, stored as one JSON document in Application Support. The
  * scheduler is the shared FSRS-7 and SBD implementation, and every card keeps
@@ -120,6 +148,21 @@ class IosProgressStore(
 ) : QuestProgressStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var file by mutableStateOf(load())
+
+    /** Bumped when a background write fails, so the session can report it. */
+    var saveFailures by mutableStateOf(0)
+        private set
+
+    /**
+     * Progress is written off the main thread. Bursts of grades and notes are
+     * coalesced to the newest document: an older queued write notices that a
+     * newer revision exists and skips serialization entirely. A flush joins
+     * every queued write for app background/termination and for tests.
+     */
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val saveMutex = Mutex()
+    private val saveJobs = mutableListOf<Job>()
+    @Volatile private var saveGeneration = 0L
 
     init {
         if (platform.Foundation.NSProcessInfo.processInfo.arguments.contains("-reset-progress")) {
@@ -133,6 +176,49 @@ class IosProgressStore(
         private set
 
     val totalReviews: Int get() = file.cards.values.sumOf { it.history.size }
+
+    /**
+     * The ledger total for the current history, computed on a background
+     * dispatcher. Home and Review call this from `produceState` or a
+     * `LaunchedEffect`; they never scan histories during composition.
+     */
+    suspend fun xpTotal(dayStartHour: Int = DayBoundary.DEFAULT_HOUR): Int {
+        val snapshot = file.cards
+        return withContext(Dispatchers.Default) {
+            XpLedger.totalXp(
+                cards = snapshot.values.map { card ->
+                    val firstEvent = card.history.firstOrNull()
+                    // A known-list import or a manual memory level creates the
+                    // card without a review, so its first stored review is not
+                    // the card's first review.
+                    val existedBefore = firstEvent != null &&
+                        card.firstAtMs > 0L &&
+                        card.firstAtMs < firstEvent.atMs
+                    XpCard(
+                        reviews = card.history.map { XpReview(it.atMs, it.grade) },
+                        existedBeforeHistory = existedBefore,
+                        knownDotsBefore = if (existedBefore) card.knownProgress else 0,
+                    )
+                },
+                dayStartHour = dayStartHour,
+            )
+        }
+    }
+
+    /** Waits for every queued document to reach disk. */
+    suspend fun flush() {
+        while (true) {
+            saveJobs.removeAll { it.isCompleted }
+            val jobs = saveJobs.toList()
+            if (jobs.isEmpty()) return
+            jobs.forEach { it.join() }
+        }
+    }
+
+    /** Flush path for app background/termination and for native tests. */
+    fun flushBlocking() {
+        runBlocking { flush() }
+    }
 
     fun stateFor(id: String): IosCardState? = file.cards[id]
 
@@ -280,10 +366,22 @@ class IosProgressStore(
         elapsedMs: Long = 0L,
         strokes: Int = 0,
         nowMs: Long = Clock.System.now().toEpochMilliseconds(),
-    ) {
+    ): IosGradeOutcome {
         val now = nowMs
         val current = file.cards[entry.id]
         val firstReview = current == null || current.reps == 0
+        val today = DayBoundary.date(now, settings.dayStartHour)
+        // Android's xp_log keeps one row per card and study day. A second grade
+        // after the first today is practice and earns no XP.
+        val rewardedToday = current?.history?.any { event ->
+            DayBoundary.date(event.atMs, settings.dayStartHour) == today
+        } == true
+        val xpAwarded = XpLedger.nextAward(
+            grade = grade,
+            firstReview = current == null,
+            knownDotsBefore = current?.knownProgress ?: 0,
+            alreadyRewardedToday = rewardedToday,
+        )
         val fsrsGrade = when (grade) {
             1 -> FsrsGrade.AGAIN
             2 -> FsrsGrade.HARD
@@ -389,11 +487,35 @@ class IosProgressStore(
             lastAtMs = now,
             firstAtMs = current?.firstAtMs?.takeIf { it > 0 } ?: now,
             knownProgress = knownProgress,
-            history = (current?.history.orEmpty() + event).takeLast(200),
+            history = current?.history.orEmpty() + event,
         )
         file = file.copy(cards = file.cards + (entry.id to next))
         revision += 1
         save()
+        return IosGradeOutcome(
+            xpAwarded = xpAwarded,
+            undo = IosGradeUndo(
+                cardId = entry.id,
+                previousCard = current,
+                xpAwarded = xpAwarded,
+            ),
+        )
+    }
+
+    /**
+     * Reverses one grade exactly like Android's undoReview: the previous card
+     * row comes back, a first review removes the card, and the day's XP award
+     * disappears with the review event.
+     */
+    fun undoGrade(undo: IosGradeUndo): Boolean {
+        if (file.cards[undo.cardId] == null) return false
+        val cards = file.cards - undo.cardId
+        file = file.copy(
+            cards = undo.previousCard?.let { cards + (undo.cardId to it) } ?: cards,
+        )
+        revision += 1
+        save()
+        return true
     }
 
     /** Records a completed free word practice. Never creates a card or XP. */
@@ -438,9 +560,9 @@ class IosProgressStore(
 
     /** Deletes the local progress document. Settings stay untouched. */
     fun clear() {
-        files.delete(FILE_NAME)
         file = IosProgressFile()
         revision += 1
+        enqueue(SaveWork.Delete)
     }
 
     /**
@@ -1079,12 +1201,41 @@ class IosProgressStore(
         }
 
     private fun save() {
-        runCatching {
-            files.writeBytes(
-                FILE_NAME,
-                json.encodeToString(IosProgressFile.serializer(), file).encodeToByteArray(),
-            )
+        enqueue(SaveWork.Write(file))
+    }
+
+    /**
+     * Queue one background write/delete. The generation check lets a newer
+     * request skip an older snapshot before it serializes, so a burst of
+     * grades never writes every intermediate document.
+     */
+    private fun enqueue(work: SaveWork) {
+        val generation = ++saveGeneration
+        saveJobs.removeAll { it.isCompleted }
+        saveJobs += saveScope.launch {
+            saveMutex.withLock {
+                if (generation < saveGeneration) return@withLock
+                when (work) {
+                    is SaveWork.Write -> persist(work.file)
+                    SaveWork.Delete -> {
+                        if (!runCatching { files.delete(FILE_NAME) }.getOrDefault(false)) {
+                            // A missing file is already the requested state.
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private fun persist(snapshot: IosProgressFile) {
+        val bytes = runCatching {
+            json.encodeToString(IosProgressFile.serializer(), snapshot).encodeToByteArray()
+        }.getOrElse {
+            saveFailures += 1
+            return
+        }
+        val written = runCatching { files.writeBytes(FILE_NAME, bytes) }.getOrDefault(false)
+        if (!written) saveFailures += 1
     }
 
     @OptIn(ExperimentalTime::class)

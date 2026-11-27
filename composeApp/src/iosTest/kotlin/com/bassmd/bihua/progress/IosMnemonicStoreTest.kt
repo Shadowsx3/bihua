@@ -33,12 +33,14 @@ class IosMnemonicStoreTest {
         assertEquals(listOf("妈", "麻").toSet(), store.mnemonics("SIMPLIFIED").map { it.character }.toSet())
         assertEquals(1, store.mnemonics("JAPANESE").size)
 
+        store.flushBlocking()
         val reloaded = IosProgressStore(files)
         assertEquals("Mum glides", reloaded.mnemonic("SIMPLIFIED", "妈")?.story)
         assertNull(reloaded.mnemonic("SIMPLIFIED", "水"))
 
         reloaded.deleteMnemonic("SIMPLIFIED", "妈")
         assertNull(reloaded.mnemonic("SIMPLIFIED", "妈"))
+        reloaded.flushBlocking()
         assertEquals(1, IosProgressStore(files).mnemonics("SIMPLIFIED").size)
     }
 
@@ -56,6 +58,7 @@ class IosMnemonicStoreTest {
         assertEquals(listOf("m", "n"), store.palacePegs("SIMPLIFIED").filter { it.kind == "INITIAL" }.map { it.label })
 
         store.deletePalacePeg("SIMPLIFIED", "INITIAL", "n")
+        store.flushBlocking()
         val reloaded = IosProgressStore(files)
         assertEquals(listOf("m"), reloaded.palacePegs("SIMPLIFIED").filter { it.kind == "INITIAL" }.map { it.label })
         assertEquals(listOf("a"), reloaded.palacePegs("SIMPLIFIED").filter { it.kind == "FINAL" }.map { it.label })

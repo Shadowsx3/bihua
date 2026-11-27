@@ -1,19 +1,37 @@
-@file:OptIn(kotlin.time.ExperimentalTime::class, kotlinx.cinterop.ExperimentalForeignApi::class)
+@file:OptIn(
+    kotlin.time.ExperimentalTime::class,
+    kotlinx.cinterop.ExperimentalForeignApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
 
 package com.bassmd.bihua
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +73,7 @@ import com.bassmd.bihua.platform.IosSfx
 import com.bassmd.bihua.platform.IosSpeech
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.progress.IosProgressStore
+import com.bassmd.bihua.progress.IosGradeUndo
 import com.bassmd.bihua.progress.PdfCharacter
 import com.bassmd.bihua.progress.PdfStat
 import com.bassmd.bihua.progress.ProgressPdfData
@@ -127,6 +146,7 @@ import com.bassmd.bihua.learn.NoRecommender
 import com.bassmd.bihua.ui.StrokeOrderScreen
 import com.bassmd.bihua.ui.formatDuration
 import com.bassmd.bihua.ui.components.BihuaBackground
+import com.bassmd.bihua.ui.components.BihuaSnackbarHost
 import com.bassmd.bihua.ui.theme.BihuaTheme
 import com.bassmd.bihua.ui.theme.LightPalette
 import com.bassmd.bihua.ui.theme.LocalBihuaPalette
@@ -243,6 +263,23 @@ internal object IosDesk {
     var pendingCompareEntries: List<CharacterEntry> = emptyList()
     var pendingPaperEntries: List<CharacterEntry> = emptyList()
     var pendingReviewIds: List<String>? = null
+    /** Set only by Home's Continue card; a normal Study tap starts a new session. */
+    var resumeReviewSession = false
+        private set
+
+    fun requestResumeReview() {
+        resumeReviewSession = true
+    }
+
+    fun requestNewReview() {
+        resumeReviewSession = false
+    }
+
+    fun consumeResumeReview(): Boolean {
+        val resume = resumeReviewSession
+        resumeReviewSession = false
+        return resume
+    }
     /** A short notice for list import/export results. */
     var listNotice by mutableStateOf<String?>(null)
     /** A parsed list import waiting for the learner to confirm its name. */
@@ -920,121 +957,312 @@ fun IosRouteScreen(
             if (loaded == null) {
                 Loading()
             } else {
+                val wantsResume = remember { IosDesk.consumeResumeReview() }
                 val pending = IosDesk.pendingReviewIds
-                val items = remember(loaded, pending, settings) {
-                    loaded
-                        .let { all ->
-                            pending?.let { ids ->
-                                IosDesk.progress.sessionItems(
-                                    all,
-                                    settings,
-                                    limit = 20,
-                                    onlyIds = ids.toSet(),
-                                )
-                            } ?: IosDesk.progress.dueCards(all, settings, limit = 20)
-                        }
-                        .map { entry ->
-                            entry.toLearnItem(IosDesk.progress.stateFor(entry.id)?.reps ?: 0)
-                        }
+                // Capture the resume state once. Later saves from LearnScreen
+                // must not rebuild the item list (and reset the session).
+                val saved = remember { IosDesk.progress.session()?.takeIf { it.mode == mode } }
+                val resumeItems = remember(loaded, saved) {
+                    saved?.itemIds.orEmpty().mapNotNull { id ->
+                        loaded.firstOrNull { it.id == id }?.toLearnItem(
+                            IosDesk.progress.stateFor(id)?.reps ?: 0,
+                        )
+                    }
                 }
-                androidx.compose.runtime.LaunchedEffect(Unit) {
+                val resumeOk = wantsResume &&
+                    saved != null &&
+                    resumeItems.size == saved.itemIds.size &&
+                    saved.pending.all { it in resumeItems.indices }
+                var resumeLost by remember { mutableStateOf(wantsResume && !resumeOk) }
+                val items = remember(loaded, pending, settings, resumeOk, resumeItems) {
+                    if (resumeOk) {
+                        resumeItems
+                    } else {
+                        loaded
+                            .let { all ->
+                                pending?.let { ids ->
+                                    IosDesk.progress.sessionItems(
+                                        all,
+                                        settings,
+                                        limit = 20,
+                                        onlyIds = ids.toSet(),
+                                    )
+                                } ?: IosDesk.progress.dueCards(all, settings, limit = 20)
+                            }
+                            .map { entry ->
+                                entry.toLearnItem(IosDesk.progress.stateFor(entry.id)?.reps ?: 0)
+                            }
+                    }
+                }
+                // A normal Study tap replaces any old saved lesson. A resumed
+                // lesson keeps it. Effects run in composition order, so this
+                // clear happens before LearnScreen saves its own first state.
+                LaunchedEffect(Unit) {
                     IosDesk.pendingReviewIds = null
+                    if (!resumeOk) IosDesk.progress.clearSession()
+                }
+                var sessionXp by remember {
+                    mutableIntStateOf(if (resumeOk) saved?.xpEarned ?: 0 else 0)
+                }
+                var sessionLevelUp by remember {
+                    mutableStateOf(resumeOk && saved?.leveledUp == true)
+                }
+                var runXp by remember { mutableIntStateOf(0) }
+                var baseXp by remember { mutableStateOf<Int?>(null) }
+                var undoSignal by remember { mutableIntStateOf(0) }
+                var lastUndo by remember { mutableStateOf<IosGradeUndo?>(null) }
+                var showLeaveSession by remember { mutableStateOf(false) }
+                val snackbar = remember { SnackbarHostState() }
+                LaunchedEffect(settings.dayStartHour) {
+                    // Capture the run total before the background scan so a
+                    // grade that lands mid-scan is not subtracted twice.
+                    val runAtCall = runXp
+                    val total = IosDesk.progress.xpTotal(settings.dayStartHour)
+                    val base = total - runAtCall
+                    baseXp = base
+                    if (PlayerStats.forXp(base + runXp).level > PlayerStats.forXp(base).level) {
+                        sessionLevelUp = true
+                    }
+                }
+                val saveFailures = IosDesk.progress.saveFailures
+                LaunchedEffect(saveFailures) {
+                    if (saveFailures > 0) {
+                        snackbar.currentSnackbarData?.dismiss()
+                        snackbar.showSnackbar(
+                            message = "That grade did not save. Your progress file may be full.",
+                        )
+                    }
                 }
                 val reader = remember(onRequestInkCheck) {
                     IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
-                LearnScreen(
-                    items = items,
-                    mode = mode,
-                    recommender = NoRecommender,
-                    widthScale = settings.inkWidth.scale,
-                    gridStyle = settings.gridStyle,
-                    showStrokeNumbers = settings.showStrokeNumbers,
-                    writingSize = settings.writingSize,
-                    drawingTool = settings.drawingTool,
-                    brush = settings.brush,
-                    allowFinger = settings.allowFingerDrawing,
-                    showCounters = settings.showCounters,
-                    reduceMotion = settings.reduceMotion,
-                    pronunciationPractice = settings.pronunciationPractice,
-                    meaningPractice = settings.meaningPractice,
-                    writingPractice = settings.writingPractice,
-                    reviewReasonsEnabled = settings.reviewReasonsEnabled,
-                    memoryHooksEnabled = settings.memoryHooksEnabled,
-                    revealWriting = settings.revealWriting,
-                    revealPronunciation = settings.revealPronunciation,
-                    revealMeaning = settings.revealMeaning,
-                    meaningSynonyms = settings.meaningSynonyms,
-                    onlyAgainAndGood = settings.onlyAgainAndGood,
-                    recognitionService = reader,
-                    pinyinNumbers = settings.pinyinNumbers,
-                    guideMode = settings.guideMode,
-                    guideInRecall = settings.guideInRecall,
-                    recallCue = settings.recallCue,
-                    showHangulRomanization = settings.showHangulRomanization,
-                    includeMatureContent = settings.includeMatureContent,
-                    showGradeIntervals = settings.showGradeIntervals,
-                    gradeIntervals = { item ->
-                        if (!settings.showGradeIntervals) {
-                            emptyMap()
-                        } else {
+                Box(Modifier.fillMaxSize()) {
+                    LearnScreen(
+                        items = items,
+                        mode = mode,
+                        recommender = NoRecommender,
+                        widthScale = settings.inkWidth.scale,
+                        gridStyle = settings.gridStyle,
+                        showStrokeNumbers = settings.showStrokeNumbers,
+                        writingSize = settings.writingSize,
+                        drawingTool = settings.drawingTool,
+                        brush = settings.brush,
+                        allowFinger = settings.allowFingerDrawing,
+                        showCounters = settings.showCounters,
+                        reduceMotion = settings.reduceMotion,
+                        pronunciationPractice = settings.pronunciationPractice,
+                        meaningPractice = settings.meaningPractice,
+                        writingPractice = settings.writingPractice,
+                        reviewReasonsEnabled = settings.reviewReasonsEnabled,
+                        memoryHooksEnabled = settings.memoryHooksEnabled,
+                        revealWriting = settings.revealWriting,
+                        revealPronunciation = settings.revealPronunciation,
+                        revealMeaning = settings.revealMeaning,
+                        meaningSynonyms = settings.meaningSynonyms,
+                        onAddMeaningSynonym = { id, text ->
+                            IosDesk.store.updateSettings { current ->
+                                current.copy(
+                                    meaningSynonyms =
+                                        com.bassmd.bihua.settings.MeaningSanitizer.add(
+                                            current.meaningSynonyms,
+                                            id,
+                                            text,
+                                        ),
+                                )
+                            }
+                        },
+                        onRemoveMeaningSynonym = { id, text ->
+                            IosDesk.store.updateSettings { current ->
+                                current.copy(
+                                    meaningSynonyms =
+                                        com.bassmd.bihua.settings.MeaningSanitizer.remove(
+                                            current.meaningSynonyms,
+                                            id,
+                                            text,
+                                        ),
+                                )
+                            }
+                        },
+                        onlyAgainAndGood = settings.onlyAgainAndGood,
+                        recognitionService = reader,
+                        pinyinNumbers = settings.pinyinNumbers,
+                        guideMode = settings.guideMode,
+                        guideInRecall = settings.guideInRecall,
+                        recallCue = settings.recallCue,
+                        showHangulRomanization = settings.showHangulRomanization,
+                        includeMatureContent = settings.includeMatureContent,
+                        showGradeIntervals = settings.showGradeIntervals,
+                        gradeIntervals = { item ->
+                            if (!settings.showGradeIntervals) {
+                                emptyMap()
+                            } else {
+                                val entry = loaded.firstOrNull { it.id == item.id }
+                                val card = IosDesk.progress.stateFor(item.id)
+                                val weights = entry?.let {
+                                    settings.parametersFor(it.mode, it.glyphGroupId)
+                                } ?: Fsrs7.DEFAULT_W
+                                iosGradeIntervals(
+                                    card = card,
+                                    weights = weights,
+                                    settings = settings,
+                                    nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                                )
+                            }
+                        },
+                        mnemonicMode = settings.mnemonicMode,
+                        sessionOrder = settings.sessionOrder,
+                        sessionProgress = settings.sessionProgress,
+                        resume = if (resumeOk) saved else null,
+                        onSessionChanged = { state ->
+                            if (state.pending.isEmpty()) {
+                                IosDesk.progress.clearSession()
+                            } else {
+                                IosDesk.progress.saveSession(state)
+                            }
+                        },
+                        onClose = { complete ->
+                            if (complete) {
+                                IosDesk.progress.clearSession()
+                                onPop()
+                            } else {
+                                showLeaveSession = true
+                            }
+                        },
+                        xpEarned = sessionXp,
+                        leveledUp = sessionLevelUp,
+                        undoSignal = undoSignal,
+                        onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                        speechEnabled = settings.readAloud,
+                        onGrade = { item, grade, elapsedMs, task, strokes ->
                             val entry = loaded.firstOrNull { it.id == item.id }
-                            val card = IosDesk.progress.stateFor(item.id)
-                            val weights = entry?.let {
-                                settings.parametersFor(it.mode, it.glyphGroupId)
-                            } ?: Fsrs7.DEFAULT_W
-                            iosGradeIntervals(
-                                card = card,
-                                weights = weights,
-                                settings = settings,
-                                nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                            if (entry != null) {
+                                val outcome = IosDesk.progress.grade(
+                                    entry = entry,
+                                    grade = grade.ordinal + 1,
+                                    settings = settings,
+                                    task = task.name,
+                                    elapsedMs = elapsedMs,
+                                    strokes = strokes,
+                                )
+                                if (outcome.xpAwarded > 0) {
+                                    sessionXp += outcome.xpAwarded
+                                    runXp += outcome.xpAwarded
+                                    val base = baseXp
+                                    if (base != null &&
+                                        PlayerStats.forXp(base + runXp).level >
+                                        PlayerStats.forXp(base).level
+                                    ) {
+                                        sessionLevelUp = true
+                                    }
+                                }
+                                lastUndo = outcome.undo
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    val action = snackbar.showSnackbar(
+                                        message = "Grade saved",
+                                        actionLabel = "Undo",
+                                        withDismissAction = false,
+                                        duration = SnackbarDuration.Short,
+                                    )
+                                    if (action == SnackbarResult.ActionPerformed) {
+                                        val token = lastUndo
+                                        if (token != null && IosDesk.progress.undoGrade(token)) {
+                                            if (token.xpAwarded > 0) {
+                                                sessionXp =
+                                                    (sessionXp - token.xpAwarded).coerceAtLeast(0)
+                                                runXp =
+                                                    (runXp - token.xpAwarded).coerceAtLeast(0)
+                                            }
+                                            lastUndo = null
+                                            undoSignal++
+                                        }
+                                    }
+                                }
+                            }
+                            IosDesk.sfx.play(IosSfx.Effect.GRADE)
+                        },
+                        onAddReason = { item, reason ->
+                            IosDesk.progress.setLatestReason(item.id, reason)
+                        },
+                        onLoadMnemonic = { character ->
+                            IosDesk.progress.mnemonic(mode.name, character)
+                        },
+                        palacePegs = IosDesk.progress.palacePegs(mode.name),
+                        onSaveMnemonic = { entry -> IosDesk.progress.saveMnemonic(entry) },
+                        onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
+                        onLoadWords = { item, mature ->
+                            loaded.firstOrNull { it.id == item.id }?.words.orEmpty()
+                                .filter { mature || !it.mature }
+                        },
+                        onLoadVariants = { character ->
+                            IosDesk.content.variants(mode, character)
+                        },
+                    )
+                    BihuaSnackbarHost(
+                        hostState = snackbar,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 72.dp, start = 20.dp, end = 20.dp),
+                    )
+                }
+                if (showLeaveSession) {
+                    val leaveSheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ModalBottomSheet(
+                        onDismissRequest = { showLeaveSession = false },
+                        sheetState = leaveSheet,
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                "Leave this session?",
+                                style = MaterialTheme.typography.headlineSmall,
                             )
-                        }
-                    },
-                    mnemonicMode = settings.mnemonicMode,
-                    sessionOrder = settings.sessionOrder,
-                    sessionProgress = settings.sessionProgress,
-                    resume = IosDesk.progress.session()?.takeIf { state ->
-                        state.mode == mode && state.itemIds.all { id -> items.any { it.id == id } }
-                    },
-                    onSessionChanged = { state ->
-                        if (state.pending.isEmpty()) {
-                            IosDesk.progress.clearSession()
-                        } else {
-                            IosDesk.progress.saveSession(state)
-                        }
-                    },
-                    onClose = { onPop() },
-                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
-                    speechEnabled = settings.readAloud,
-                    onGrade = { item, grade, elapsedMs, task, strokes ->
-                        loaded.firstOrNull { it.id == item.id }?.let { entry ->
-                            IosDesk.progress.grade(
-                                entry = entry,
-                                grade = grade.ordinal + 1,
-                                settings = settings,
-                                task = task.name,
-                                elapsedMs = elapsedMs,
-                                strokes = strokes,
+                            Text(
+                                "Progress is saved. Graded cards keep their schedule, " +
+                                    "and the rest of the queue can wait.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Spacer(Modifier.height(4.dp))
+                            Button(
+                                onClick = {
+                                    showLeaveSession = false
+                                    onPop()
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("Resume later") }
+                            OutlinedButton(
+                                onClick = {
+                                    showLeaveSession = false
+                                    IosDesk.progress.clearSession()
+                                    onPop()
+                                },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("End session") }
+                            TextButton(
+                                onClick = { showLeaveSession = false },
+                                modifier = Modifier.align(Alignment.CenterHorizontally),
+                            ) { Text("Keep studying") }
+                            Spacer(Modifier.height(8.dp))
                         }
-                        IosDesk.sfx.play(IosSfx.Effect.GRADE)
-                    },
-                    onAddReason = { item, reason ->
-                        IosDesk.progress.setLatestReason(item.id, reason)
-                    },
-                    onLoadMnemonic = { character ->
-                        IosDesk.progress.mnemonic(mode.name, character)
-                    },
-                    palacePegs = IosDesk.progress.palacePegs(mode.name),
-                    onSaveMnemonic = { entry -> IosDesk.progress.saveMnemonic(entry) },
-                    onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
-                    onLoadWords = { item, mature ->
-                        loaded.firstOrNull { it.id == item.id }?.words.orEmpty()
-                            .filter { mature || !it.mature }
-                    },
-                    onLoadVariants = { emptySet() },
-                )
+                    }
+                }
+                if (resumeLost) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { resumeLost = false },
+                        title = { Text("Saved lesson") },
+                        text = { Text("That saved lesson is no longer available.") },
+                        confirmButton = {
+                            TextButton(onClick = { resumeLost = false }) { Text("OK") }
+                        },
+                    )
+                }
             }
         }
         return
@@ -1265,6 +1493,26 @@ fun IosRouteScreen(
         val dismissTourInvite: () -> Unit = {
             IosDesk.store.updateSettings { it.copy(tourInviteDismissed = true) }
         }
+        // XP is replayed from the stored reviews off the main thread. A home
+        // visit never walks thousands of history rows during composition.
+        val playerStats by produceState(PlayerStats.forXp(0), revision, settings.dayStartHour) {
+            value = PlayerStats.forXp(IosDesk.progress.xpTotal(settings.dayStartHour))
+        }
+        val resumeSession = IosDesk.progress.session()?.takeIf { it.mode == mode }
+        val endVacation: () -> Unit = {
+            val nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+            val elapsed = com.bassmd.bihua.settings.Vacation.elapsedMs(
+                settings.vacationStartedAtMs,
+                nowMs,
+            )
+            IosDesk.store.updateSettings {
+                it.copy(
+                    vacationStartedAtMs = 0L,
+                    easeBackUntilMs = com.bassmd.bihua.settings.EaseBack.until(nowMs),
+                )
+            }
+            if (elapsed > 0L) IosDesk.progress.shiftDueDates(elapsed)
+        }
         // The native tour overlay sits above the tab bar, so it can walk into
         // Characters, Practice, and Settings without losing its spotlight.
         Box(Modifier.fillMaxSize()) {
@@ -1273,20 +1521,34 @@ fun IosRouteScreen(
                     profile = profile,
                     mode = mode,
                     characters = loaded,
-                    playerStats = PlayerStats.forXp(IosDesk.progress.totalReviews * 10),
+                    playerStats = playerStats,
                     studyDays = activity.count { it.reviewed + it.learned > 0 },
                     newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount())
                         .coerceAtLeast(0)
                         .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
                     dueNow = IosDesk.progress.dueCount(raw, settings),
+                    resumeSession = resumeSession,
+                    onResumeSession = {
+                        IosDesk.pendingReviewIds = null
+                        IosDesk.requestResumeReview()
+                        onPush("review")
+                    },
+                    onDiscardSession = { IosDesk.progress.clearSession() },
+                    vacationStartedAtMs = settings.vacationStartedAtMs,
+                    easeBackUntilMs = settings.easeBackUntilMs,
+                    onEndVacation = endVacation,
                     activity = activity,
                     today = today,
                     onOpenSettings = { onSelectTab(IosRoute.SETTINGS.id) },
-                    onStudy = { onPush("review") },
+                    onStudy = {
+                        IosDesk.requestNewReview()
+                        onPush("review")
+                    },
                     onBrowse = { onSelectTab(IosRoute.CHARACTERS.id) },
                     studyList = studyEntries,
                     activeListName = IosDesk.studyLists.active?.name.orEmpty(),
                     onStudyList = {
+                        IosDesk.requestNewReview()
                         IosDesk.pendingReviewIds = studyEntries.map { it.id }
                         onPush("review")
                     },

@@ -12,8 +12,8 @@ design).
 |---|---|---|---|---|
 | Onboarding pages | Yes | shared | done | Welcome, loop, course, pet; Skip and Start persist the choice |
 | Guided tour | Yes | **not in 1.0** | — | Deferred; the Home invitation is hidden, so no dead control |
-| Home | Yes | shared | done | Today, resume, word of the day, stats, calendar, pet; sample state until the shared stores land |
-| Review session | Yes | shared | done | The same Android lesson screen: Meet, Trace, Write, FSRS grade bar, reasons, mnemonics, pronunciation/meaning tasks, study words; real guides and persisted history |
+| Home | Yes | shared | done | Today, resume of the saved session, vacation and ease-back, word of the day, stats, calendar, pet; XP and level come from the shared Android ledger rules |
+| Review session | Yes | shared | done | The same Android lesson screen: Meet, Trace, Write, FSRS grade bar, reasons, mnemonics, pronunciation/meaning tasks, study words, grade undo, the leave sheet, persisted variants and synonyms, and the same XP/level feedback as Android |
 | Pronunciation / meaning tasks | Yes | shared | P3 | Optional modes, no canvas |
 | Characters grid and detail | Yes | shared | in progress | Real catalog, search, status filters, detail, example words, structure meta, and a sequential stroke-order guide; notes, synonyms, and review history UI follow |
 | Stroke-order guide | Yes | shared + content export | done | Sequential playback from the Android glyph data; points animate, KanjiVG/Make Me a Hanzi outlines reveal in order; entry from Characters and Practice |

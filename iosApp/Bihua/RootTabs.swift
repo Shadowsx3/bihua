@@ -392,6 +392,33 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
 
     override var shouldAutorotate: Bool { true }
 
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // Grades are saved by a coalescing background writer. Flush the newest
+        // document before the system suspends or kills the app, so a just-graded
+        // card can never be lost.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(flushProgressWrites),
+            name: UIApplication.willResignActiveNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(flushProgressWrites),
+            name: UIApplication.willTerminateNotification,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func flushProgressWrites() {
+        MainViewControllerKt.flushProgress()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // Rotation, split view, and Stage Manager resizes can recompute the tab
