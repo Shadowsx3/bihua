@@ -80,6 +80,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1547,9 +1548,14 @@ fun BihuaApp(
         }
     }
 
-    LaunchedEffect(bootChecked, settings.orientation) {
+    // Large screens and foldables must stay freely resizable: Play's adaptive
+    // quality rules (and API 37) do not allow an orientation opt-out there.
+    // The writing-flow lock stays a phone affordance only.
+    val largeScreen = LocalConfiguration.current.screenWidthDp >= 600
+    LaunchedEffect(bootChecked, settings.orientation, largeScreen) {
         if (!bootChecked) return@LaunchedEffect
-        activity?.requestedOrientation = when (settings.orientation) {
+        val lock = if (largeScreen) OrientationLock.AUTO else settings.orientation
+        activity?.requestedOrientation = when (lock) {
             OrientationLock.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
