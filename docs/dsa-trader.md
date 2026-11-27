@@ -1,11 +1,14 @@
 # DSA trader status — decision record
 
 **Decision:** **Yes — trader status applies to Bihua.** Declare the developer
-account as a trader for Google Play. Do not select "non-trader".
+account as a trader for Google Play **and the App Store**. Do not select
+"non-trader".
 
 **Date:** 27 November 2026
-**Scope:** Google Play (Android), Bihua 1.1.2 and later.
-**Related:** `docs/compliance.md`, `store/PLAY-CONSOLE-POLICY.md`.
+**Scope:** Google Play (Android), Bihua 1.1.2 and later; the App Store (iOS),
+Bihua 1.0 and later.
+**Related:** `docs/compliance.md`, `docs/ios-app-store-checklist.md`,
+`store/PLAY-CONSOLE-POLICY.md`.
 
 ## Why yes
 
@@ -36,6 +39,21 @@ Play will display the trader contact information publicly in the EU. Use
 contact details the developer is willing to publish; do not use a private home
 address if an alternative business address is available.
 
+## What to enter in App Store Connect
+
+Apple asks the same DSA question. Use the same decision and the same public
+terms URL.
+
+| Field | Value |
+|---|---|
+| Trader status | **Yes — trader** |
+| Terms of service URL | `https://shadowsx3.github.io/bihua/terms.html` |
+| Privacy policy URL | `https://shadowsx3.github.io/bihua/privacy.html` |
+| Contact | The EU trader contact details the developer is willing to publish |
+
+This is a store declaration, so it is not proven by the binary. Mark it
+**verified in App Store Connect** only after the submitted answer is saved.
+
 ## Requirements for the ToS link
 
 The terms URL entered for the trader declaration must be:
@@ -55,7 +73,6 @@ requirements. The page also links to the privacy policy and support page.
 - The developer **remains a trader for the account**. If another app is
   published under the same account, it inherits the same status; changing one
   app to non-trader is not possible without changing the account declaration.
-- If the app is later distributed on the App Store, make the same trader
-  declaration in App Store Connect and reuse the same ToS URL. Update
-  `docs/compliance.md` and `docs/ios-app-store-checklist.md` when that decision
-  is recorded (not part of this change).
+- The App Store declaration is the same trader decision. Enter it in App Store
+  Connect and reuse `https://shadowsx3.github.io/bihua/terms.html`. The iOS
+  checklist and `docs/compliance.md` record this decision.

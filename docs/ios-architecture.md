@@ -6,10 +6,11 @@ allowed in each source set, and how to build, run, and test both clients.
 
 Status: iOS 1.0 feature-complete for the first scope. Real content, stroke
 guides, and FSRS-7 progress are persisted in Application Support; Home, Review,
-Characters, Dictionary, Practice, Word practice, stroke order, Progress,
-Settings, study lists, speech, reminders, and JSON backup export/import run on
-iPhone and iPad behind a native UIKit tab bar. Widgets and sync are absent; PDF,
-spell quest, compare, the ML Kit reader, and sounds are post-1.0.
+Characters, Dictionary, Practice, Word practice, stroke order, Compare, Progress
+with PDF reports and a worksheet PDF, the spell quest and grimoire, Settings,
+study lists, speech, sounds, reminders, the ML Kit Digital Ink reader, and JSON
+backup export/import run on iPhone and iPad behind a native UIKit tab bar.
+Widgets, sync, foldables, and crash attachment are absent by design.
 
 ## iOS data stores
 
@@ -172,7 +173,7 @@ make ios-ipad       # iPad Pro 13-inch
 make ios-build      # Xcode Debug build only
 make ios-test       # Android unit tests plus iosSimulatorArm64Test
 make ios-check      # native tests plus the Xcode Debug build
-make ios-pods       # CocoaPods, simulator-safe (no ML Kit)
+make ios-pods       # CocoaPods, simulator-safe (ML Kit pod omitted on simulator)
 make ios-mlkit-pods # ML Kit for a device build
 make ios-shot NAME=home
 make ios-device      # signed build, install, launch on the connected iPhone

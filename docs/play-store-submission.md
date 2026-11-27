@@ -99,7 +99,7 @@ Bihua server.
 
 ## Content rating and audience
 
-- Target audience: **16+**. The app is not designed for children under 16 and
+- Target audience: **13+**. The app is not designed for children under 13 and
   has no child-directed ads, purchases, or social features.
 - Content rating questionnaire: learning tool; no graphic violence or
   depictions, no user-generated public content, no gambling. Fantasy vocabulary
@@ -109,7 +109,7 @@ Bihua server.
   appropriate language category in the IARC questionnaire; do not select
   "Everyone" just because the toggle is off. The default experience is
   non-mature, and the opt-in is behind a confirmation dialog.
-- The app is **16+**. Do not opt into the Families program.
+- The app is **13+**. Do not opt into the Families program.
 - No ads, no in-app purchases, no subscriptions, no loot boxes.
 - No user-to-user chat, public profiles, or content sharing. Study lists and
   backups stay local or go to the learner's own file provider.
@@ -169,7 +169,7 @@ Bihua server.
 - [ ] Ads declaration says "No ads".
 - [ ] In-app purchases declaration says "No".
 - [ ] News, health, finance, government, and gambling declarations are "No".
-- [ ] Families policy is not selected (16+ audience).
+- [ ] Families policy is not selected (13+ audience).
 - [ ] The store description does not promise clinical or literacy outcomes.
 - [ ] Store screenshots and feature graphic are current and do not show a
       different build.

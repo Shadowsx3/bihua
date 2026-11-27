@@ -33,9 +33,10 @@ with this file rather than treating an old "done" as evidence.
   Identifiers, and Usage Data, not linked and not tracking, for App
   Functionality and Analytics. This is a declaration to confirm in App Store
   Connect, not something the binary proves by itself.
-- **Age claim:** the product documents say 16+ because mature dictionary
-  glosses exist. Mature glosses are off by default and gated. The 16+ claim is
-  not currently consistent with Apple's 2026 rating values; see **M-4**.
+- **Age claim:** **13+**. Mature dictionary glosses exist but are off by
+  default and gated; under Apple's 2026 rating values, infrequent/mild sexual
+  content or nudity maps to 13+, not 16+. Set 13+ in the App Store Connect
+  questionnaire and record it there; see **M-4**.
 - **Devices:** iPhone and iPad only. No widgets, no watchOS/tvOS/visionOS app,
   no Mac Catalyst, no foldable target, and no local sync in 1.0. Source:
   `TARGETED_DEVICE_FAMILY = "1,2"`, no `.appex`, no App Group, and
@@ -46,8 +47,9 @@ with this file rather than treating an old "done" as evidence.
   `iosApp/Bihua/RootTabs.swift`.
 - **Store readiness:** not shippable yet. Export/upload is blocked by missing
   signing profiles, no TestFlight device pass has been recorded, final App
-  Store screenshots are absent, the DSA trader answer is not entered, and the
-  local iOS listing contradicts the current binary.
+  Store screenshots are absent, and the DSA trader answer is confirmed but not
+  yet entered in App Store Connect. The local iOS listing now matches the
+  current binary.
 
 Android/Google Play is out of scope here. Play answers remain in
 `docs/compliance.md` and `docs/dsa-trader.md`.
@@ -81,10 +83,10 @@ signing, upload, and store metadata.
 | ID | Requirement and source | Bihua action / evidence | Status | Owner |
 |---|---|---|---|---|
 | P-1 | Submit a final, complete, tested build with no placeholders or half-finished flows ([ARC 2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness)). | The Settings refactor is in flight in the working tree (`SettingsScreen.kt` is new/untracked and `SettingsOverviewScreen.kt` is deleted). No current archive exists under `build/ios`. Re-run the build and UI tests after the Settings workstream lands. | **Gap** | iOS / Release |
-| P-2 | Metadata and review notes must accurately describe the binary ([ARC 2.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata), [ARC 2.3.1](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `store/ios-listing.md:95-100` says the first build has "no handwriting-model download" and that PDF reports are absent. The current tree includes the ML Kit reader/model download and PDF report/worksheet writers (`docs/ios-feature-parity.md`, `RootTabs.swift:46-64`). Fix the listing and App Review notes. | **Gap** | App owner / Release |
+| P-2 | Metadata and review notes must accurately describe the binary ([ARC 2.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata), [ARC 2.3.1](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `store/ios-listing.md` now states the optional ML Kit model download, PDF progress reports, the worksheet PDF, spell quest, compare, and the features that are absent (sync, widgets, foldables, crash attachment). The listing matches the binary; enter the same text in App Store Connect review notes. | **Pass** | App owner / Release |
 | P-3 | Use public APIs and do not download executable code that changes features ([ARC 2.5.1](https://developer.apple.com/app-store/review/guidelines/#software-requirements), [ARC 2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements)). | Compose/Skia, UIKit, AVFoundation, UniformTypeIdentifiers, UserNotifications, and ML Kit are public frameworks. The optional download is ML model data, not executable app code; the content database is bundled. | **Pass** | iOS |
 | P-4 | iPhone apps should run on iPad whenever possible ([ARC 2.4.1](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility)). | `TARGETED_DEVICE_FAMILY = "1,2"`; iPad has all four orientations; `UIRequiresFullScreen = false`. `make compliance` reports "iOS iPhone and iPad target" and "iOS iPad multitasking". | **Pass** | iOS |
-| P-5 | Support the declared minimum OS; ship on a current SDK ([ARC 2.5.1](https://developer.apple.com/app-store/review/guidelines/#software-requirements)). | `project.yml` and the Xcode project set `IPHONEOS_DEPLOYMENT_TARGET = 18.0`; README badges iOS 18+. The app-side answer is iOS 18, not 16. `docs/ios-app-store-checklist.md:23` still says 16.0; that is a documentation gap tracked in R-9. | **Pass** | iOS |
+| P-5 | Support the declared minimum OS; ship on a current SDK ([ARC 2.5.1](https://developer.apple.com/app-store/review/guidelines/#software-requirements)). | `project.yml` and the Xcode project set `IPHONEOS_DEPLOYMENT_TARGET = 18.0`; README badges iOS 18+; `docs/ios-app-store-checklist.md` also says 18.0. The app-side answer is iOS 18.0 everywhere. | **Pass** | iOS |
 | P-6 | Core functionality must work offline/on IPv6-only networks; no dead backend ([ARC 2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness), [ARC 2.5.5](https://developer.apple.com/app-store/review/guidelines/#software-requirements)). | First run reaches Home and a review without network; content is bundled. Network is used only for the optional ML Kit model/download and SDK traffic. No developer-run backend. The clean offline device run is still required in R-5. | **Pass** | iOS / QA |
 | P-7 | Widgets, extensions, and notifications must relate to the app; absent features must not be faked ([ARC 2.5.16](https://developer.apple.com/app-store/review/guidelines/#software-requirements), [ARC 2.3.10](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | No widget extension, App Group, `.appex`, sync UI, or foldable layout in the first build. `iosApp/BihuaWidgets` exists as deferred source but is not an Xcode target and is not embedded. The in-app UI does not label Android-only features. | **N/A** | iOS |
 
@@ -131,7 +133,7 @@ signing, upload, and store metadata.
 | L-10 | Request only data needed for core functionality; use out-of-process pickers ([ARC 5.1.1(ii)-(iii)](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)). | Info.plist has no camera, microphone, photo library, contacts, location, local network, or tracking usage strings. The only runtime permission is notifications. Files import uses the system picker. | **Pass** | iOS |
 | L-11 | Answer export compliance accurately ([App Store Connect export compliance](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-export-compliance/)). | `ITSAppUsesNonExemptEncryption = false`; standard HTTPS only for the optional model download; no custom cryptography, VPN, or proprietary encryption. | **Pass** | Release |
 | L-12 | Explain retention and deletion; do not retain data without a basis ([ARC 5.1.1(i)](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)). | No account and no developer copy of study data. Settings → Start over / uninstall removes local data; backup files are user-controlled. | **Pass** | App owner |
-| L-13 | Declare DSA trader status in App Store Connect; EU distribution shows verified trader contact details ([DSA help](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/)). | `docs/dsa-trader.md` records that the account is a trader and says to make the same declaration for the App Store, while `docs/ios-app-store-checklist.md:116-121` still says "decision pending". Declare **trader** (or record a deliberate non-trader decision) and reuse the ToS URL. Apple asks for a status even if EU storefronts are omitted. | **Gap** | App owner / Release |
+| L-13 | Declare DSA trader status in App Store Connect; EU distribution shows verified trader contact details ([DSA help](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/)). | Decision confirmed: **Yes — trader**. `docs/dsa-trader.md` records the trader decision for both stores and the public ToS URL `https://shadowsx3.github.io/bihua/terms.html`. Enter trader status and the EU contact details in App Store Connect; that entry is the only remaining step. | **Verify** | App owner / Release |
 | L-14 | Provide a privacy-choices URL where users can manage/delete data ([App Privacy details](https://developer.apple.com/app-store/app-privacy-details/)). | `https://shadowsx3.github.io/bihua/privacy.html#rights` returns 200 and explains local deletion/contact. | **Pass** | App owner |
 
 ## 6. Accessibility
@@ -153,12 +155,12 @@ signing, upload, and store metadata.
 | M-1 | App name ≤ 30 characters; subtitle accurate and ≤ 30 characters ([ARC 2.3.7](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Name "Bihua" (5); subtitle "Characters by hand, offline" (27). | **Pass** | App owner |
 | M-2 | Description, promotional text, and keywords must be accurate and within limits ([ARC 2.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Keywords are 93/100 characters; promotional text is 142/170; the description matches the shipped study app and does not promise widgets/sync. Re-read after final scope is frozen. | **Pass** | App owner |
 | M-3 | Category, price, and copyright must match the product ([ARC 2.3.5](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Intended Education, Free, © 2026 Shadowsx3. Confirm in App Store Connect and keep the copyright string identical to Info.plist. | **Verify** | Release |
-| M-4 | Answer the age-rating questionnaire honestly; ratings map from declared content ([ARC 2.3.6](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata), [Age-rating values](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)). | Docs claim 16+ with "infrequent/mild sexual content and nudity". In the 2026 values, **infrequent** sexual content/nudity maps to **13+**; **16+** is for frequent mature/suggestive themes or unrestricted web access. Either answer "frequent mature/suggestive themes" if the gated dictionary content honestly meets it, accept 13+, or use "Override to Higher Age Rating" with a written reason. Rating display also varies by OS version; confirm both. | **Gap** | App owner / Release |
-| M-5 | Supply screenshots for the required device sizes ([Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)). | No final iOS App Store screenshots exist in the tree (`.qa/ios/store/` is absent). The current spec requires at least one **iPhone with Dynamic Island (medium display)** screenshot and one **iPad 13-inch** screenshot. The release note's 6.9-inch-only plan is not sufficient as written. | **Gap** | Release / QA |
+| M-4 | Answer the age-rating questionnaire honestly; ratings map from declared content ([ARC 2.3.6](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata), [Age-rating values](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions)). | Target rating is **13+** with "Infrequent/Mild Sexual Content and Nudity" (52 mature dictionary entries, off by default and gated). Under the 2026 values, infrequent sexual content/nudity maps to 13+; 16+ is reserved for frequent mature/suggestive themes or unrestricted web access, which this app does not have. Answer Shared Location: No, Dating: No. Record the submitted answer in App Store Connect. | **Verify** | App owner / Release |
+| M-5 | Supply screenshots for the required device sizes ([Screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)). | No final iOS App Store screenshots exist in the tree (`.qa/ios/store/` is absent). The current spec requires at least one **iPhone with Dynamic Island (medium display)** screenshot and one **iPad 13-inch** screenshot; the checklist and release runbook now say the same. | **Gap** | Release / QA |
 | M-6 | Screenshots must show the app in use, not splash/login/title art ([ARC 2.3.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Capture Home, review, dictionary, Characters, Practice, stroke order, and Progress from the frozen build; light and dark; no widget imagery, no Mnemonic palace, no Android/Play imagery, no mature glosses. | **Gap** | Release / QA |
 | M-7 | App icon: 1024×1024, no alpha, appropriate content ([ARC 2.3.8](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `AppIcon-1024.png` is 1024×1024 and `hasAlpha: no` (`sips`). Confirm the final mark and that it contains no third-party/Apple imagery. | **Pass** | App owner |
 | M-8 | No other mobile platform names, icons, or imagery in metadata ([ARC 2.3.10](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Listing and screenshots contain no Android/Play badge or Android-only feature callouts. Keep the Play feature graphic out of App Store assets. | **Pass** | App owner |
-| M-9 | Review notes must explain non-obvious features and match the binary ([ARC 2.3.1](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `store/ios-listing.md:95-102` still says there is no model download and that PDF reports/local sync are absent; the binary has ML Kit model download and PDF reports, and is correctly missing sync. Rewrite the notes: no account/IAP; ML Kit model ~20 MB optional; mature glosses gated; test iPhone and iPad. | **Gap** | App owner / Release |
+| M-9 | Review notes must explain non-obvious features and match the binary ([ARC 2.3.1](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `store/ios-listing.md` now states the optional ~20 MB ML Kit model download, the PDF progress report and worksheet PDF, spell quest, compare, gated mature glosses, no account/IAP/ads, and that sync/widgets/foldables/crash attachment are absent. Enter the same notes in App Store Connect. | **Verify** | App owner / Release |
 | M-10 | Privacy, support, marketing, and privacy-choices URLs must work ([ARC 5.1.1](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage), [App Privacy details](https://developer.apple.com/app-store/app-privacy-details/)). | Privacy, support, terms, marketing root, and `privacy.html#rights` all return 200. Confirm the exact fields in App Store Connect. | **Pass** | Release |
 | M-11 | "What's New" must describe meaningful changes ([ARC 2.3.12](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `store/ios-listing.md:71-77` lists four courses, writing review, dictionary, Characters, Practice, stroke order, Compare, PDFs, spell quest, lists, backup, sounds, reminders. Matches the intended 1.0 scope; recheck after Settings lands. | **Pass** | App owner |
 | M-12 | Version/build must be valid and unique in App Store Connect ([App Store Connect help](https://developer.apple.com/help/app-store-connect/)). | `MARKETING_VERSION = 1.0`, `CURRENT_PROJECT_VERSION = 1` in both project.yml and the Xcode project. Do not reuse build 1 after an upload. | **Pass** | Release |
@@ -176,7 +178,7 @@ signing, upload, and store metadata.
 | R-6 | Beta builds must be intended for distribution and may need Beta App Review ([ARC 2.2](https://developer.apple.com/app-store/review/guidelines/#beta-testing), [TestFlight](https://developer.apple.com/testflight/)). | Internal-only testing does not require Beta App Review. If external testers are added, complete Beta App Review and provide test information/contact. | **N/A** | Release |
 | R-7 | Build with a current SDK and a unique build number ([ARC 2.5.1](https://developer.apple.com/app-store/review/guidelines/#software-requirements), [App Store Connect help](https://developer.apple.com/help/app-store-connect/)). | Docs say Xcode 27.2 and the iOS 26 SDK; build 1. Verify the archive's SDK and that build 1 has never been uploaded. | **Verify** | Release |
 | R-8 | Run the archive privacy report and resolve any ITMS warnings ([Privacy manifest files](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files), [Third-party SDK requirements](https://developer.apple.com/support/third-party-SDK-requirements/)). | No archive means no combined privacy report. Check required-reason API coverage and ML Kit manifest/signature before upload; do not ignore ITMS-91053/91056. | **Gap** | Release |
-| R-9 | Release docs must agree with the binary and with each other ([ARC 2.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Conflicts found: min iOS 16.0 vs 18.0 (checklist:23); DSA "pending" vs trader decision; listing says no model download/PDF reports; README says PDF/spell quest/compare/ML Kit are "post-1.0" while the parity table says done; screenshot plan is 6.9-inch-only vs current medium-iPhone requirement. Fix all of them in the same release pass. | **Gap** | Release |
+| R-9 | Release docs must agree with the binary and with each other ([ARC 2.3](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | Aligned in this pass: minimum iOS is 18.0 in README, checklist, and release runbook; DSA is trader in `docs/dsa-trader.md` and `docs/compliance.md`; listing, README, landing page, and parity table include ML Kit, PDF, spell quest, and compare; age is 13+. Remaining variance is store-entry only (App Store Connect answers, screenshots). | **Pass** | Release |
 | R-10 | Automated compliance checks must be green ([ARC 2.3.10](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata)). | `scripts/compliance.sh` was run during this review: **all checks passed**, including iPhone/iPad target, iOS 18.0, privacy manifest, no sensitive permission strings, no widget/App Group, opaque 1024 icon, in-app privacy link, and no Android wording in Swift. | **Pass** | Release |
 
 ## Do not ship until
@@ -196,20 +198,18 @@ above; none is a "nice to have".
 4. **M-5/M-6 — Capture the required screenshots.** At least one iPhone with
    Dynamic Island (medium display) and one iPad 13-inch, from the frozen build,
    showing the app in use; add light/dark and the promised screens.
-5. **P-2/M-9 — Rewrite the local listing and App Review notes.** Remove the
-   claims that there is no handwriting-model download and no PDF reports. State
-   the optional ~20 MB ML Kit model download, gated mature glosses, no account,
-   no IAP, no ads, and iPhone/iPad testing.
-6. **L-13 — Declare DSA trader status.** `docs/dsa-trader.md` says the account
-   is a trader; the iOS checklist still says pending. Enter the trader answer
-   (and the public EU contact details) in App Store Connect, or record a
-   deliberate non-trader decision. Do not leave it blank because EU storefronts
-   are omitted.
-7. **M-4 — Resolve the age rating.** 16+ with "infrequent sexual content or
-   nudity" does not match Apple's 2026 values. Either justify "frequent mature
-   or suggestive themes", accept 13+, or use the higher-rating override with a
-   written reason. Do not submit a rating that the questionnaire does not
-   support.
+5. **P-2/M-9 — Enter the corrected review notes in App Store Connect.** The
+   local listing is fixed. Paste the same notes: optional ~20 MB ML Kit model
+   download, PDF reports, spell quest, compare, gated mature glosses, no
+   account, no IAP, no ads, and iPhone/iPad testing.
+6. **L-13 — Enter DSA trader status.** The decision is confirmed **Yes —
+   trader** in `docs/dsa-trader.md`. Enter the trader answer, the public EU
+   contact details, and `https://shadowsx3.github.io/bihua/terms.html` in App
+   Store Connect.
+7. **M-4 — Set the age rating to 13+.** Answer the 2026 questionnaire with
+   Infrequent/Mild Sexual Content and Nudity, Shared Location: No, Dating: No.
+   Do not select 16+ or use a higher-rating override; the declared content maps
+   to 13+.
 8. **L-5/L-9/R-8 — Confirm App Privacy and the ML Kit manifest.** Enter the
    four App Privacy rows (Diagnostics/Other Diagnostic Data, Identifiers/Device
    ID, Usage Data/Product Interaction, Usage Data/Other Usage Data), all not
@@ -219,11 +219,7 @@ above; none is a "nice to have".
    labels for icon-only and ink controls, 44×44 pt targets, system Reduce
    Motion, Increase Contrast/Bold Text, and rotor/custom actions. No
    Accessibility Nutrition Label before this passes.
-10. **R-9 — Correct the stale iOS docs.** Minimum iOS is 18.0, not 16.0; the
-    DSA decision is trader, not pending; the listing and screenshot plan must
-    match the current binary and Apple's current specs; README must stop calling
-    PDF, spell quest, compare, and ML Kit reader "post-1.0".
-11. **M-7 — Confirm the final icon.** The file is technically valid (1024,
+10. **M-7 — Confirm the final icon.** The file is technically valid (1024,
     opaque), but the final mark must be approved before upload.
 
 ## Verify in App Store Connect
@@ -233,8 +229,10 @@ answer is recorded:
 
 - App Privacy: **Yes**; the four ML Kit data rows; not linked; not tracking;
   App Functionality + Analytics.
-- Age rating questionnaire and any higher-rating override.
-- DSA trader status, EU contact details, and terms URL.
+- Age rating: 13+ with Infrequent/Mild Sexual Content and Nudity; Shared
+  Location and Dating both No.
+- DSA trader status: **Yes — trader**, EU contact details, and the ToS URL
+  `https://shadowsx3.github.io/bihua/terms.html`.
 - Price (Free), primary category (Education), secondary category (none), and
   copyright.
 - App name availability and trademark check.

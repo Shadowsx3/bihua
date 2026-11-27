@@ -1,8 +1,8 @@
 # iOS App Store checklist
 
-Status: P0 simulator build. Nothing here is uploaded. This is the list of
-questions App Store Connect and App Review ask, the answer Bihua will give, and
-where the proof lives. Keep it current as the port moves through P3-P7.
+Status: iOS 1.0 is feature-complete for the first scope; nothing here is
+uploaded. This is the list of questions App Store Connect and App Review ask,
+the answer Bihua will give, and where the proof lives.
 
 Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 (never committed; `store/` is private).
@@ -20,7 +20,7 @@ Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 | Bundle id | `com.bassmd.bihua` | Xcode target |
 | Version / build | 1.0 / 1 | Xcode project |
 | Devices | iPhone and iPad, universal, all orientations | `TARGETED_DEVICE_FAMILY=1,2`, Info.plist |
-| Minimum iOS | 16.0 | deployment target |
+| Minimum iOS | 18.0 | deployment target |
 
 ## Age rating
 
@@ -28,7 +28,7 @@ Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 |---|---|
 | Made for Kids / Kids Category | No |
 | Content rights | Yes, third-party dictionary and stroke data; licences in `THIRD_PARTY_NOTICES.md` | `THIRD_PARTY_NOTICES.md` |
-| Age rating | 16+ |
+| Age rating | 13+ |
 | Sexual content or nudity | Infrequent/Mild (52 mature dictionary entries, off by default and gated) |
 | Profanity or crude humour | No |
 | Horror/fear | No |
@@ -98,7 +98,7 @@ Avoid 18+: several regions now block 18+ downloads without adult confirmation.
 5. The app is universal: test on iPhone and iPad, portrait and landscape. The
    profile uses drawn pet looks and asks for no personal data.
 6. Mature dictionary glosses are off by default and gated behind a
-   confirmation; the rating is 16+.
+   confirmation; the rating is 13+.
 7. Privacy policy: https://shadowsx3.github.io/bihua/privacy.html
    Choices: https://shadowsx3.github.io/bihua/privacy.html#rights
 8. App Privacy: **Yes → Diagnostics, Identifiers, Usage Data**, not linked and
@@ -107,7 +107,8 @@ Avoid 18+: several regions now block 18+ downloads without adult confirmation.
 
 ## Screenshots and artwork
 
-- iPhone 6.9-inch and iPad 13-inch, light and dark, from the frozen build.
+- iPhone with Dynamic Island (medium display) and iPad 13-inch, light and dark,
+  from the frozen build.
 - Real captures of Home, the review loop, the dictionary, Characters, Practice,
   stroke order, and Progress. No splash, no widget imagery, no Mnemonic palace.
 - App icon: 1024 × 1024, no alpha. Confirm the final mark before submission.
@@ -116,9 +117,11 @@ Avoid 18+: several regions now block 18+ downloads without adult confirmation.
 ## DSA trader status (EU)
 
 Required for EU distribution. Apps without it are removed from all 27 EU
-storefronts. Decision: either declare trader (a public contact address appears
-in the EU) or do not distribute in the EU. **Decision pending; first release may
-ship without EU storefronts.**
+storefronts. **Decision: Yes — trader.** Declare trader in App Store Connect,
+publish the EU contact details, and use the public ToS
+`https://shadowsx3.github.io/bihua/terms.html`. This is a store declaration;
+mark it verified in App Store Connect only after the answer is saved. See
+`docs/dsa-trader.md`.
 
 ## Build and submission gates
 

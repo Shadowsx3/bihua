@@ -220,8 +220,8 @@ locked and protect any exported backup.
 ## Children and age
 
 Bihua is a general study tool, not a children's app. It is intended for users
-aged 16 and over and is not directed to children under 16. The developer does
-not knowingly collect personal information from children under 16. If the
+aged 13 and over and is not directed to children under 13. The developer does
+not knowingly collect personal information from children under 13. If the
 learner is under the age of digital consent in their country, Bihua should be
 used only with a parent or guardian. Mature dictionary examples are off by
 default and require a confirmation before they appear. There is no account to

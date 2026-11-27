@@ -88,7 +88,7 @@ make ios            # iPhone 17 Pro: build, boot, install, launch
 make ios-ipad       # iPad Pro 13-inch
 make ios-test       # Android unit tests + iosSimulatorArm64Test
 make ios-check      # native tests + the Xcode Debug build
-make ios-pods       # CocoaPods, simulator-safe (no ML Kit)
+make ios-pods       # CocoaPods, simulator-safe (ML Kit pod omitted on simulator)
 make ios-mlkit-pods # ML Kit for a device build
 make ios-shot NAME=home
 make ios-ui-test

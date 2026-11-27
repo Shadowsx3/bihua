@@ -23,14 +23,14 @@ design).
 | Compare | Yes | shared | done | Up to four characters side by side, search to add, remove; entry from character detail |
 | Word practice | Yes | shared | done | The same Android whole-word screen: per-character and whole-word checks, cues, brush tray, guide playback, and next-word flow |
 | Spell quest and grimoire | Yes | shared | done | The full Android visual-novel quest: illustrated scenes, typewriter dialogue, drawing circle, recognition, effects, gifts, chapter road, and the complete illustrated grimoire |
-| Progress | Yes | shared | in progress | Real level, known/review/new, calendar, learned chart, and study days; range selector and PDF follow |
+| Progress | Yes | shared | done | Real level, known/review/new, calendar, learned chart, study days, and the range selector; PDF report from the same model |
 | Progress PDF | Yes | shared model + Swift writer | done | Real local stats and characters, US Letter PDF through the share sheet; entry at the end of Progress |
 | Worksheet PDF | Yes | shared model + Swift writer | done | Twelve-character tracing sheet from the Practice header, US Letter, share sheet |
 | Study lists | Yes | shared | in progress | Create, rename, add/remove, persist; Android-format import/export follows |
 | Known-list import | Yes | **not in 1.0** | — | Deferred |
 | Backup export/import | Yes | shared JSON + picker | done | iOS JSON backup of settings, pet, and progress; system share sheet and Files picker. The Android database format is not read yet. |
-| Settings and search | Yes | shared | in progress | Appearance, course, pet, daily goal, practice, mature, motion, reminders, study lists, backup, reset, About/privacy; search row follows |
-| Reminders | Yes | seam | done | Optional local weekday notifications at the saved time; no server. Time/day picker follows. |
+| Settings and search | Yes | shared | done | The Android information architecture in common code: profile and pet, course, practice modes and reveal, daily goal, day boundary, vacation, queue and cue order, script filters, counters, motion, mature words, reminders with time/days, FSRS/SBD and local fits, brush and guides, theme/readings/voice/sound, backup scopes, CSV export, worksheet PDF, reset, About/privacy/support, and search. Sync, widgets, orientation lock, shared-glyph cards, known-list import, and handwriting-model management stay Android-only and are absent rather than dead rows. |
+| Reminders | Yes | seam | done | Optional local weekday notifications at the saved time; the shared Settings time/day picker reschedules them. No server. |
 | Speech | Yes | seam | done | `AVSpeechSynthesizer` with a course-matched voice |
 | Sounds | Yes | seam | done | Shared synthesis recipe ported to AVAudioPlayer; quiet ticks, add, grade, reveal, session; toggle in Settings |
 | Reader / handwriting model | ML Kit Android | seam | done | The ML Kit pod is linked for device builds and the shared screens call it through `InkReader`; model download and recognition verified on an iPad. Simulator builds stay reader-free |

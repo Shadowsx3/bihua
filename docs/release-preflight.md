@@ -31,8 +31,8 @@ replacement for a real-device run; it is the list we can verify locally.
   WorkManager adds wake lock, boot-completed, and foreground-service
   declarations for the one-shot reminder; the app does not start a long-running
   foreground service.
-- **Audience** — the listing and policy both target 16 and over. Do not add
-  13–15 or opt into the Families program without a separate review.
+- **Audience** — the listing and policy both target 13 and over. Do not target
+  under-13 users or opt into the Families program without a separate review.
 - **Listing copy** — do not promise JLPT, TOPIK, HSK scores, literacy outcomes,
   or anything the build does not do. Do not show the Mnemonic palace in store
   images.

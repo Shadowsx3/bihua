@@ -91,7 +91,7 @@ Before P0:
 | D4 | No local sync on iOS | Removes the only Kotlin/Native-hostile piece (`java.net.ServerSocket`, `javax.net.ssl`, NSD). Android keeps it. |
 | D5 | No crash attachment on iOS at launch | AGENTS already states this. `CrashLog`/`CrashHandler` stay Android. The report composer ships without the checkbox. |
 | D6 | No SKIE | With a shared UI, Swift never consumes Kotlin flows or suspend functions. Seams are callback-based interfaces exported as ObjC protocols. |
-| D7 | iOS 16.0 minimum, iPhone and iPad, all orientations | ML Kit digital ink needs 15+; 16 is the sane floor. All orientations are required for iPad multitasking. |
+| D7 | iOS 18.0 minimum, iPhone and iPad, all orientations | The shipping binary uses 18.0. ML Kit digital ink supports 15+, so 18.0 is a deliberate floor, not an SDK limit. All orientations are required for iPad multitasking. |
 | D8 | One app target, one bundle id: `com.bassmd.bihua` | No App Group, no extensions, so no second identifier. |
 | D9 | No CloudKit, no iCloud sync, no push, no sign-in, no purchase | The product promise. |
 
@@ -109,7 +109,7 @@ Applies to the iOS build only. Android keeps its own Play rules.
 | 2.1(a) | Final build, no crashes, tested on device, review notes for non-obvious features | Full journey pass before submission; notes explain the offline first run and the optional model | Goldens + TestFlight |
 | 2.3.1(a) | New features described specifically in Notes for Review | Short list: no account, no purchase, offline, optional reader, mature words off by default | Review notes |
 | 2.3.3 | Screenshots show the app in use | Real iOS captures of Home, review, spell quest, Progress; no splash, no widget art | `simctl` set |
-| 2.3.6 | Honest age rating | 16+ with "Infrequent/Mild Sexual Content and Nudity", no location sharing, no dating | Questionnaire |
+| 2.3.6 | Honest age rating | 13+ with "Infrequent/Mild Sexual Content and Nudity", no location sharing, no dating | Questionnaire |
 | 2.3.7 | Name ≤ 30 chars, no trademarked or other-app terms in metadata | "Bihua"; remove "Anki" from metadata and from in-app strings if the reviewer reads them | Copy pass |
 | 2.3.10 | No other platform's names, icons, or imagery **in the app** or metadata | No "Android" string in the iOS UI, no Play badge, no "Android only" row. Platform-only features are simply absent | Unit test on shipped strings |
 | 2.4.1 | iPhone apps should run on iPad | Universal app, all orientations | Device matrix |
@@ -129,7 +129,7 @@ Additional 2026 requirements:
 - **SDK minimum.** Uploads must be built with Xcode 26 or later and the iOS 26 SDK
   (since 28 April 2026). Xcode 27.2 is installed, so this is satisfied. The next
   cutoff, the iOS 27 SDK, is expected around April 2027; a deployment target of
-  16.0 is still allowed, only the build SDK must be current.
+  18.0 is still allowed, only the build SDK must be current.
 - **Age ratings.** Five tiers: 4+, 9+, 13+, 16+, 18+. Two new content descriptors
   arrived on 16 November 2026, **Shared Location** and **Dating**; both are "no"
   here. No social media capability, so the Declared Age Range API is not required.
@@ -313,7 +313,7 @@ Version rules:
 
 - Do not bump Kotlin to chase a Compose Multiplatform release. Pick the CMP
   version built for Kotlin 2.2.x. Today that is CMP 1.9.x; verify at port start.
-- Xcode 27.2 is installed. Deployment target 16.0.
+- Xcode 27.2 is installed. Deployment target 18.0.
 - ML Kit iOS is added through the **Podfile**, not Gradle. Gradle only builds the
   framework; Xcode compiles Swift against the pod. This avoids the KMP CocoaPods
   plugin entirely and its `use_frameworks!` conflicts.
@@ -869,7 +869,7 @@ learner taps; the App Store page is opened by the OS.
 | Line | Today | Change |
 |---|---|---|
 | 74 | kicker "Android · pen or finger · offline" | "Android and iOS · pen or finger · offline" |
-| 88 | "Android 10+ · arm64" | Add "iOS 16+" beside it |
+| 88 | "Android 10+ · arm64" | Add "iOS 18+" beside it |
 | 193 | "the widgets use the same paper-ink pet" | "on Android"; iOS widgets are deferred |
 | 239 | "Apple Pencil is not supported because Bihua is an Android app." | Replace with the truth: Pencil draws; pressure detail is Android-only until the force spike lands |
 | 522–538 | foldables section | Mark Android-only, or move under an Android heading |
@@ -888,7 +888,7 @@ Per AGENTS, store material stays local in `store/`. Create
 - Name: Bihua. Subtitle: characters by hand, offline.
 - Description: writing-first, four scripts, no account, no ads, no purchase.
 - Keywords: handwriting, Chinese, Japanese, Korean, characters, offline.
-- Age rating: 16+, sexual content infrequent/mild (52 mature dictionary entries,
+- Age rating: 13+, sexual content infrequent/mild (52 mature dictionary entries,
   off by default and gated).
 - Privacy: no data collected by the developer; Diagnostics disclosed for ML Kit;
   no tracking; no advertising identifier.
@@ -970,7 +970,7 @@ notes text.
 | Android branch churn | Merge pain | Freeze 1.1.2; do the split on `ios/kmp` from the tagged release |
 | Scope creep back to a second sync stack | Weeks lost | Local sync stays out of scope; guards in `Capabilities` and tests that assert the row is gone |
 | Liquid Glass mismatch on iOS 26 | Looks dated, or a late shell rewrite | Option A with the migration seams; decide after the first visual pass; option B costs +30 to 50 h and is documented |
-| Age rating disagreement over mature glosses | Rejection or a removal request | 16+ with the descriptor; off by default; offer a build without explicit glosses if a reviewer objects |
+| Age rating disagreement over mature glosses | Rejection or a removal request | 13+ with the descriptor; off by default; offer a build without explicit glosses if a reviewer objects |
 | DSA trader status missed | App pulled from all EU storefronts | Decide before submission; EU off is an acceptable first release |
 | Missing required-reason declarations | ITMS-91053 warnings block the upload | Add only what the archive reports; never copy a vendor's reasons |
 
@@ -1004,7 +1004,7 @@ notes text.
       unqualified.
 - [ ] Privacy manifest, App Privacy labels, and export compliance are consistent
       with the About text.
-- [ ] Age rating is 16+ with the sexual content descriptor, and both new 2026
+- [ ] Age rating is 13+ with the sexual content descriptor, and both new 2026
       descriptors (Shared Location, Dating) are answered no.
 - [ ] DSA trader status decided before submission; EU availability matches it.
 - [ ] Required-reason API categories match the first archive report and nothing

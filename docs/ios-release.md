@@ -16,10 +16,14 @@ Nothing here uploads by itself; the upload is a separate, confirmed action.
    - **Data Collection:** “Yes.” Declare Diagnostics (Other Diagnostic Data),
      Identifiers (Device ID), and Usage Data (Product Interaction, Other Usage
      Data), all not linked and not tracking, for App Functionality + Analytics.
-   - **Age rating:** 16+ (mature glosses are off by default and gated).
+   - **Age rating:** **13+** with Infrequent/Mild Sexual Content and Nudity;
+     Shared Location: No, Dating: No. Mature glosses are off by default and
+     gated.
+   - **DSA trader status:** **Yes — trader**; public EU contact details and ToS
+     `https://shadowsx3.github.io/bihua/terms.html`.
    - Privacy policy URL and choices URL above.
-   - Screenshots from `.qa/ios/store/iPhone-17-Pro-Max/` and
-     `.qa/ios/store/iPad-Pro-13-inch-M5/`, captured from the test build.
+   - Screenshots from `.qa/ios/store/` for an iPhone with Dynamic Island
+     (medium display) and an iPad 13-inch, captured from the test build.
 6. Clean install test with no network: onboarding → Home → Learn 5 new →
    write → reveal → grade → relaunch → progress kept.
 
@@ -48,8 +52,8 @@ error: No profiles for 'com.bassmd.bihua' were found
 
 That is an account/provisioning blocker, not a code failure. Sign in under
 Xcode → Settings → Accounts, enable automatic signing for `com.bassmd.bihua`,
-and re-run the script. The first iOS build needs no App Group, widgets, or ML
-Kit capability.
+and re-run the script. The first iOS build needs no App Group, widget, or
+foldable capability; the ML Kit digital-ink pod is linked for device builds.
 
 ## Upload
 
@@ -71,6 +75,7 @@ used for review, including a clean install with no network.
 ## What not to claim
 
 The first iOS build has no widgets, local sync, foldables, or crash attachment.
-It does include the full Android lesson and practice screens, word practice,
-spell quest and grimoire, compare, PDF reports, sounds, and the ML Kit reader.
-Post-1.0 work is tracked in `docs/ios-feature-parity.md`.
+It includes the full Android lesson and practice screens, word practice, spell
+quest and grimoire, compare, PDF reports, the worksheet PDF, sounds, and the ML
+Kit reader with its optional model download. Remaining deferred work is tracked
+in `docs/ios-feature-parity.md`.
