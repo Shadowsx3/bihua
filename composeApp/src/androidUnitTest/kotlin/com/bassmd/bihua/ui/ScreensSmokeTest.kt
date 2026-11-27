@@ -83,6 +83,58 @@ class ScreensSmokeTest {
     }
 
     @Test
+    fun knownCharacterGetsACompletedMarkInTheGroupedGrid() {
+        val characters = listOf(
+            CharacterEntry(
+                id = "ai4",
+                character = "爱",
+                reading = "ai4",
+                meaning = "love",
+                mode = StudyMode.SIMPLIFIED,
+                level = 1,
+                levelLabel = "HSK 1",
+                status = StudyStatus.KNOWN,
+            ),
+            CharacterEntry(
+                id = "ba4",
+                character = "爸",
+                reading = "ba4",
+                meaning = "father",
+                mode = StudyMode.SIMPLIFIED,
+                level = 1,
+                levelLabel = "HSK 1",
+                status = StudyStatus.NEW,
+            ),
+            CharacterEntry(
+                id = "shi4",
+                character = "是",
+                reading = "shi4",
+                meaning = "to be",
+                mode = StudyMode.SIMPLIFIED,
+                level = 2,
+                levelLabel = "HSK 2",
+                status = StudyStatus.REVIEW,
+            ),
+        )
+        compose.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                CompositionLocalProvider(LocalPinyinNumbers provides false) {
+                    CharactersScreen(
+                        mode = StudyMode.SIMPLIFIED,
+                        characters = characters,
+                        onPractice = {},
+                    )
+                }
+            }
+        }
+
+        // The grouped grid hides the level, but a known tile still announces
+        // its status and shows the same completed mark as iOS.
+        compose.onNodeWithContentDescription("爱, ài, love, Known, completed")
+            .assertExists()
+    }
+
+    @Test
     @Config(qualifiers = "w1280dp-h800dp-320dpi")
     fun homeAtTabletWidthKeepsTheSpellLinkVisible() {
         compose.setContent {

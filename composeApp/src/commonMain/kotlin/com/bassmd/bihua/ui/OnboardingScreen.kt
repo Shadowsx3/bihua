@@ -53,21 +53,33 @@ import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
 
 /**
- * First-run pages for the iOS app. Four small pages: welcome, how the loop
- * works, course, and pet. The choices are saved before Home appears, and the
- * learner can change all of them later in Settings.
+ * First-run pages for the iOS app. Five small pages: welcome, how the loop
+ * works, course, pet, and keeping a local backup. The choices are saved before
+ * Home appears, and the learner can change all of them later in Settings.
  */
 @Composable
 fun IosOnboardingScreen(
     settings: AppSettings,
     profile: UserProfile,
     onDone: (AppSettings, UserProfile, Boolean) -> Unit,
+    onOpenDataSettings: ((OnboardingBackup) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     var mode by remember { mutableStateOf(settings.studyMode) }
     var petId by remember { mutableStateOf(profile.petId) }
-    val pages = 4
+    val pages = 5
+    val backup = OnboardingBackup(
+        studyMode = mode,
+        dailyNewGoal = settings.dailyNewGoal,
+        brush = settings.brush,
+        shareIdenticalGlyphs = settings.shareIdenticalGlyphs,
+        recallCue = settings.recallCue,
+        pronunciationPractice = settings.pronunciationPractice,
+        memoryModel = settings.memoryModel,
+        desiredRetention = settings.desiredRetention,
+        allowFingerDrawing = settings.allowFingerDrawing,
+    )
 
     Column(
         modifier = modifier
@@ -105,7 +117,8 @@ fun IosOnboardingScreen(
                 0 -> WelcomePage()
                 1 -> LoopPage()
                 2 -> CoursePage(selected = mode, onSelect = { mode = it })
-                else -> PetPage(petId = petId, onSelect = { petId = it })
+                3 -> PetPage(petId = petId, onSelect = { petId = it })
+                else -> OnboardingBackupPage()
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -124,11 +137,13 @@ fun IosOnboardingScreen(
             onClick = {
                 if (page < pages - 1) {
                     page += 1
+                } else if (onOpenDataSettings != null) {
+                    onOpenDataSettings(backup)
                 } else {
                     onDone(
                         settings.copy(onboarded = true, studyMode = mode),
                         profile.copy(petId = petId),
-                        true,
+                        false,
                     )
                 }
             },
@@ -138,19 +153,36 @@ fun IosOnboardingScreen(
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = InkDark),
         ) {
-            Text(if (page < pages - 1) "Continue" else "Take the tour")
+            Text(if (page < pages - 1) "Continue" else "Open Data settings")
         }
         if (page == pages - 1) {
-            TextButton(
-                onClick = {
-                    onDone(
-                        settings.copy(onboarded = true, studyMode = mode),
-                        profile.copy(petId = petId),
-                        false,
-                    )
-                },
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Skip")
+                TextButton(
+                    onClick = {
+                        onDone(
+                            settings.copy(onboarded = true, studyMode = mode),
+                            profile.copy(petId = petId),
+                            false,
+                        )
+                    },
+                ) {
+                    Text("Later")
+                }
+                TextButton(
+                    onClick = {
+                        onDone(
+                            settings.copy(onboarded = true, studyMode = mode),
+                            profile.copy(petId = petId),
+                            true,
+                        )
+                    },
+                ) {
+                    Text("Take the tour")
+                }
             }
         }
     }

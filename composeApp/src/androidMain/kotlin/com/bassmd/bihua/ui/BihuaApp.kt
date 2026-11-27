@@ -238,9 +238,13 @@ fun BihuaApp(
     }
     val mode = selectedMode
     var showOnboarding by remember { mutableStateOf(false) }
-    // The final onboarding page can hand off straight to the real tour. The
-    // tour state lives below the onboarding branch, so carry the request across.
+    // The final onboarding page can hand off straight to the real tour or the
+    // Data settings section. Both live below the onboarding branch, so carry
+    // the request across.
     var startTourAfterOnboarding by remember { mutableStateOf(false) }
+    var onboardingDataRequested by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var requestedSettingsSection by remember { mutableStateOf<String?>(null) }
     var bootChecked by remember { mutableStateOf(false) }
     // Wait for the first real settings read. Scheduling with the initial default
     // would cancel a reminder that is already pending.
@@ -451,6 +455,20 @@ fun BihuaApp(
             onModePreview = { previewMode = it },
             restoring = onboardingRestoring,
             restoreMessage = onboardingRestoreMessage,
+            onOpenDataSettings = { request ->
+                scope.launch {
+                    store.updateSettings { current ->
+                        request.applyTo(current, onboarded = true).copy(
+                            sessionOrder = com.bassmd.bihua.settings.SessionOrder.MIXED,
+                            mixInterval = 5,
+                            sessionProgress = com.bassmd.bihua.settings.SessionProgress.NEXT_LESSON,
+                        )
+                    }
+                    scope.launch { handwriting.prepare(request.studyMode) }
+                }
+                onboardingDataRequested = true
+                showOnboarding = false
+            },
             onRestoreBackup = { uri ->
                 if (!onboardingRestoring) {
                     onboardingRestoring = true
@@ -521,29 +539,19 @@ fun BihuaApp(
                     }
                 }
             },
-            onFinish = { chosenMode, goal, brush, share, cue, pronunciation, method, retention, allowFinger, startTour ->
+            onFinish = { request, startTour ->
                 scope.launch {
                     store.updateSettings { current ->
-                        current.withToolBrush(brush.tool, brush).copy(
-                            studyMode = chosenMode,
-                            dailyNewGoal = goal,
-                            shareIdenticalGlyphs = share,
-                            recallCue = cue,
-                            pronunciationPractice = pronunciation,
-                            memoryModel = method,
-                            desiredRetention = retention,
-                            allowFingerDrawing = allowFinger,
-                            fingerDrawingMigrated = true,
+                        request.applyTo(current, onboarded = true).copy(
                             sessionOrder = com.bassmd.bihua.settings.SessionOrder.MIXED,
                             mixInterval = 5,
                             sessionProgress = com.bassmd.bihua.settings.SessionProgress.NEXT_LESSON,
-                            onboarded = true,
                         )
                     }
                 }
                 // Skip and normal finish both start the one-time reader now,
                 // not after the next screen happens to load.
-                scope.launch { handwriting.prepare(chosenMode) }
+                scope.launch { handwriting.prepare(request.studyMode) }
                 startTourAfterOnboarding = startTour
                 showOnboarding = false
             },
@@ -553,7 +561,13 @@ fun BihuaApp(
     val stylus = remember(context) { hasStylus(context) }
     val allowFinger = settings.allowFingerDrawing || !stylus
 
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    LaunchedEffect(onboardingDataRequested) {
+        if (onboardingDataRequested) {
+            onboardingDataRequested = false
+            tab = Tab.SETTINGS
+            requestedSettingsSection = "Data"
+        }
+    }
     val saveableStateHolder = rememberSaveableStateHolder()
     val settingsSectionState = rememberSaveable { mutableStateOf<String?>(null) }
     val showReportState = rememberSaveable { mutableStateOf(false) }
@@ -568,7 +582,6 @@ fun BihuaApp(
         val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         manager?.isEnabled == true && manager.isTouchExplorationEnabled
     }
-    var requestedSettingsSection by remember { mutableStateOf<String?>(null) }
     // One notice for the whole app. It floats above the quest and the special
     // practice pages too; onboarding is already behind us here. A failure is
     // tappable so the learner can retry without hunting through Settings.
@@ -2791,6 +2804,7 @@ private fun AppContent(
             guideMode = settings.guideMode,
             recognitionService = recognitionService,
             initialCharacter = characters.firstOrNull { it.id == practiceCharacterId },
+            includeMatureContent = settings.includeMatureContent,
         )
 
         Tab.SETTINGS -> SettingsScreen(

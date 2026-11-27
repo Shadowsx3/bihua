@@ -290,6 +290,8 @@ fun SettingsScreen(
     onExportBackup: (SettingsBackupScope, (String) -> Unit) -> Unit,
     onImportBackup: ((String) -> Unit) -> Unit,
     actions: SettingsActions = SettingsActions(),
+    initialSection: String? = null,
+    onInitialSectionOpened: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -308,6 +310,13 @@ fun SettingsScreen(
     var weightProfile by rememberSaveable { mutableStateOf(AppSettings.SHARED_WEIGHTS) }
     var sbdBusy by remember { mutableStateOf(false) }
     var sbdMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(initialSection) {
+        if (initialSection != null) {
+            sectionId = initialSection
+            onInitialSectionOpened()
+        }
+    }
 
     val section = SettingsSection.entries.firstOrNull { it.id == sectionId }
     val backupScope = runCatching { SettingsBackupScope.valueOf(backupScopeName) }

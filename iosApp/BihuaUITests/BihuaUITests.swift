@@ -96,13 +96,42 @@ final class BihuaUITests: XCTestCase {
         app.launchArguments = ["-reset-settings", "-reset-progress"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
-        for _ in 0..<3 {
+        for _ in 0..<4 {
             app.buttons["Continue"].tap()
         }
-        let skipTour = app.buttons["Skip"]
-        XCTAssertTrue(skipTour.waitForExistence(timeout: 5))
-        skipTour.tap()
+        let later = app.buttons["Later"]
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        later.tap()
         XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 15))
+    }
+
+    /// The last page teaches the manual export -> save -> import flow. It must
+    /// name both Data actions, recommend iCloud Drive, and never offer an
+    /// automatic backup or sign-in.
+    func testFirstRunOnboardingBackupPageExplainsManualRestore() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset-settings", "-reset-progress"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
+        for _ in 0..<4 {
+            app.buttons["Continue"].tap()
+        }
+
+        XCTAssertTrue(app.staticTexts["Keep it safe"].waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            containing(app, "no account and no cloud sync").waitForExistence(timeout: 5)
+        )
+        XCTAssertTrue(containing(app, "Data → Export backup").exists)
+        XCTAssertTrue(containing(app, "iCloud Drive").exists)
+        XCTAssertTrue(containing(app, "Data → Import backup").exists)
+        XCTAssertTrue(containing(app, "Bihua never uploads it").exists)
+        XCTAssertTrue(app.buttons["Open Data settings"].exists)
+        XCTAssertTrue(app.buttons["Later"].exists)
+        XCTAssertFalse(app.buttons["Back up now"].exists)
+
+        app.buttons["Open Data settings"].tap()
+        XCTAssertTrue(app.staticTexts["Data"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Export"].waitForExistence(timeout: 5))
     }
 
     /// The last onboarding page can complete setup and open the real Home tour
@@ -112,7 +141,7 @@ final class BihuaUITests: XCTestCase {
         app.launchArguments = ["-reset-settings", "-reset-progress"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
-        for _ in 0..<3 {
+        for _ in 0..<4 {
             app.buttons["Continue"].tap()
         }
         let tour = app.buttons["Take the tour"]
@@ -472,6 +501,30 @@ final class BihuaUITests: XCTestCase {
             containing(app, "Check").waitForExistence(timeout: 2))
     }
 
+
+    func testPracticeCheckShowsMeaningAndARealExample() {
+        let app = launch(["-push", "practice/SIMPLIFIED:U+7231"])
+        let canvas = containing(app, "Handwriting canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.05)
+
+        let check = app.buttons["Check"]
+        XCTAssertTrue(check.waitForExistence(timeout: 10))
+        check.tap()
+
+        XCTAssertTrue(app.staticTexts["What it means"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["to love"].exists)
+        XCTAssertTrue(app.staticTexts["In a word"].exists)
+        // 爱好 comes from the real content row for 爱, with its own reading and
+        // translation. Practice must not author its own sentence.
+        XCTAssertTrue(containing(app, "爱好").exists)
+        XCTAssertTrue(containing(app, "àihào").exists)
+        XCTAssertTrue(containing(app, "hobby").exists)
+        XCTAssertTrue(containing(app, "Practice only").exists)
+        XCTAssertTrue(app.buttons["Close"].exists)
+    }
 
     func testPracticeSheetOpensTheShareSheet() {
         let app = launch()

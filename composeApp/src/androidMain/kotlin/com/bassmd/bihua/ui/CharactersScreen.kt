@@ -1030,8 +1030,12 @@ private fun CharacterTile(
             entry.status.label
         }
     }
-    val label = remember(entry.character, reading, entry.meaning, detail) {
-        "${entry.character}, $reading, ${entry.meaning}, $detail"
+    val known = entry.status == StudyStatus.KNOWN
+    val label = remember(entry.character, reading, entry.meaning, detail, known) {
+        buildString {
+            append("${entry.character}, $reading, ${entry.meaning}, $detail")
+            if (known) append(", completed")
+        }
     }
     val shape = RoundedCornerShape(20.dp)
     Box(
@@ -1064,7 +1068,16 @@ private fun CharacterTile(
             )
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(statusColor(entry.status), 5.dp)
+                if (known) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Mint,
+                        modifier = Modifier.size(14.dp),
+                    )
+                } else {
+                    Dot(statusColor(entry.status), 5.dp)
+                }
                 Spacer(Modifier.width(4.dp))
                 Text(
                     detail,

@@ -121,26 +121,17 @@ import com.bassmd.bihua.ui.theme.Sky
 import com.bassmd.bihua.ui.theme.SkyInk
 
 /**
- * First run. Four short pages: the promise, the script, the pace, the brush.
- * Everything it sets is editable later in Settings.
+ * First run. Five short pages: the promise, the script, the pace, the brush,
+ * the review setup, and keeping a local backup. Everything it sets is editable
+ * later in Settings.
  */
 private const val RECOMMENDED_NEW_PER_DAY = 5
 
 @Composable
 fun OnboardingScreen(
-    onFinish: (
-        StudyMode,
-        Int,
-        BrushConfig,
-        Boolean,
-        RecallCue,
-        Boolean,
-        MemoryModel,
-        Float,
-        Boolean,
-        Boolean,
-    ) -> Unit,
+    onFinish: (OnboardingBackup, Boolean) -> Unit,
     onModePreview: (StudyMode) -> Unit = {},
+    onOpenDataSettings: ((OnboardingBackup) -> Unit)? = null,
     restoring: Boolean = false,
     restoreMessage: String? = null,
     onRestoreBackup: (android.net.Uri) -> Unit = {},
@@ -159,6 +150,18 @@ fun OnboardingScreen(
     var pronunciation by rememberSaveable { mutableStateOf(false) }
     var allowFinger by rememberSaveable { mutableStateOf(true) }
     val brush = BrushConfig.preset(tool)
+    val request = OnboardingBackup(
+        studyMode = mode,
+        dailyNewGoal = goal,
+        brush = brush,
+        shareIdenticalGlyphs = shareProgress,
+        recallCue = cue,
+        pronunciationPractice = pronunciation,
+        memoryModel = MemoryModel.FSRS7,
+        desiredRetention = 0.90f,
+        allowFingerDrawing = allowFinger,
+    )
+    fun finish(startTour: Boolean) = onFinish(request, startTour)
 
     BackHandler(enabled = step > 0) { step-- }
 
@@ -211,18 +214,22 @@ fun OnboardingScreen(
                             allowFinger = allowFinger,
                             onAllowFinger = { allowFinger = it },
                         )
-                        else -> RecallPage(
+                        4 -> RecallPage(
                             mode = mode,
                             cue = cue,
                             pronunciation = pronunciation,
                             onCue = { cue = it },
                             onPronunciation = { pronunciation = it },
                         )
+                        else -> OnboardingBackupPage(
+                            saveStep = "Save or copy it to Google Drive " +
+                                "(if available) or another Files provider.",
+                        )
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(5) { index ->
+                repeat(6) { index ->
                     Box(
                         Modifier
                             .size(if (index == step) 22.dp else 8.dp, 8.dp)
@@ -243,49 +250,31 @@ fun OnboardingScreen(
                 }
                 Spacer(Modifier.weight(1f))
                 PrimaryAction(
-                    text = if (step == 4) "Take the tour" else "Continue",
+                    text = when {
+                        step < 5 -> "Continue"
+                        else -> "Open Data settings"
+                    },
                     onClick = {
-                        if (step == 4) {
-                            onFinish(
-                                mode,
-                                goal,
-                                brush,
-                                shareProgress,
-                                cue,
-                                pronunciation,
-                                MemoryModel.FSRS7,
-                                0.90f,
-                                allowFinger,
-                                true,
-                            )
-                        } else {
-                            step++
+                        when {
+                            step < 5 -> step++
+                            onOpenDataSettings != null -> onOpenDataSettings(request)
+                            else -> finish(false)
                         }
                     },
                     accent = Mint.copy(alpha = 0.9f),
                     enabled = !restoring,
                 )
             }
-            if (step == 4) {
+            if (step == 5) {
                 Spacer(Modifier.height(4.dp))
-                QuietAction(
-                    text = "Skip",
-                    onClick = {
-                        onFinish(
-                            mode,
-                            goal,
-                            brush,
-                            shareProgress,
-                            cue,
-                            pronunciation,
-                            MemoryModel.FSRS7,
-                            0.90f,
-                            allowFinger,
-                            false,
-                        )
-                    },
-                    enabled = !restoring,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuietAction(text = "Later", onClick = { finish(false) }, enabled = !restoring)
+                    QuietAction(text = "Take the tour", onClick = { finish(true) }, enabled = !restoring)
+                }
             }
             if (step == 0) {
                 Spacer(Modifier.height(4.dp))
@@ -293,15 +282,17 @@ fun OnboardingScreen(
                     text = "Skip setup",
                     onClick = {
                         onFinish(
-                            StudyMode.SIMPLIFIED,
-                            RECOMMENDED_NEW_PER_DAY,
-                            BrushConfig.preset(DrawingTool.INK),
-                            false,
-                            RecallCue.MEANING_READING,
-                            false,
-                            MemoryModel.FSRS7,
-                            0.90f,
-                            true,
+                            OnboardingBackup(
+                                studyMode = StudyMode.SIMPLIFIED,
+                                dailyNewGoal = RECOMMENDED_NEW_PER_DAY,
+                                brush = BrushConfig.preset(DrawingTool.INK),
+                                shareIdenticalGlyphs = false,
+                                recallCue = RecallCue.MEANING_READING,
+                                pronunciationPractice = false,
+                                memoryModel = MemoryModel.FSRS7,
+                                desiredRetention = 0.90f,
+                                allowFingerDrawing = true,
+                            ),
                             false,
                         )
                     },

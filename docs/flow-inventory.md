@@ -16,7 +16,9 @@ labelled inside the app. Shared rows apply to both clients once the phase in
 
 | Flow | Steps | Expected | A |
 |---|---|---|---|
-| Complete onboarding | Welcome → Script → Pace → Brush → Recall → Start | Settings saved, Home opens, writing only | A |
+| Complete onboarding | Welcome → Script → Pace → Brush → Recall → Keep it safe → Later | Settings saved, Home opens, writing only | A |
+| Keep it safe page | Recall → Keep it safe | Manual export → save → import steps, Data settings, support link; no auto backup | A |
+| Open Data from onboarding | Keep it safe → Open Data settings | Settings → Data opens with real Export/Import actions | A |
 | Skip onboarding | Welcome → Skip setup | Defaults, Home opens, no typing task | A |
 | Restore backup in onboarding | Welcome → Restore → pick file | Settings/progress restored, onboarding closes | P |
 | Stylus choice | Brush → Stylus + finger / Stylus only | Canvas follows choice; Settings can change it | G |

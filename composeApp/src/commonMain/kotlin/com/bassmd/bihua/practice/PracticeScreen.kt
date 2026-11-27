@@ -132,6 +132,7 @@ fun PracticeScreen(
     guideMode: com.bassmd.bihua.settings.GuideMode = com.bassmd.bihua.settings.GuideMode.FADE,
     recognitionService: com.bassmd.bihua.ai.InkReader? = null,
     initialCharacter: CharacterEntry? = null,
+    includeMatureContent: Boolean = false,
     onConfusion: (String, String) -> Unit = { _, _ -> },
     onWorksheetPdf: (() -> Unit)? = null,
 ) {
@@ -448,6 +449,12 @@ fun PracticeScreen(
                         practiceOnly = true,
                         compact = true,
                     )
+                    selected?.let { entry ->
+                        PracticeMeaningCard(
+                            entry = entry,
+                            includeMature = includeMatureContent,
+                        )
+                    }
                     coach?.let {
                         StrokeCoachFeedback(
                             coach = it,
@@ -499,6 +506,80 @@ fun PracticeScreen(
                 showPicker = false
             },
         )
+    }
+}
+
+@Composable
+private fun PracticeMeaningCard(
+    entry: CharacterEntry,
+    includeMature: Boolean,
+) {
+    val examples = remember(entry.id, entry.words, includeMature) {
+        practiceExampleWords(entry, includeMature)
+    }
+    SoftCard(Modifier.fillMaxWidth(), color = Mint.copy(alpha = 0.14f)) {
+        Column {
+            Text(
+                "What it means",
+                style = MaterialTheme.typography.labelMedium,
+                color = InkSoft,
+            )
+            Text(
+                entry.meaning,
+                style = MaterialTheme.typography.titleMedium,
+                color = InkDark,
+            )
+            if (examples.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "In a word",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = InkSoft,
+                )
+                examples.forEach { word ->
+                    Column(Modifier.padding(top = 4.dp)) {
+                        Text(
+                            word.word,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkDark,
+                        )
+                        val reading = buildList {
+                            if (word.reading.isNotBlank()) add(word.reading)
+                            if (word.readingAlt.isNotBlank() &&
+                                word.readingAlt != word.reading
+                            ) {
+                                add(word.readingAlt)
+                            }
+                        }.joinToString(" · ")
+                        if (reading.isNotBlank()) {
+                            Text(
+                                reading,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = InkSoft,
+                            )
+                        }
+                        Text(
+                            word.meaning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkDark,
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "No example words for this character in this course yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Practice only. Your schedule is unchanged.",
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSoft,
+            )
+        }
     }
 }
 

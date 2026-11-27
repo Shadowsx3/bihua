@@ -165,6 +165,8 @@ internal object IosDesk {
     var pendingReviewIds: List<String>? = null
     /** Settings can request the Home tour; Home consumes the request. */
     var tourRequest by mutableStateOf(0)
+    /** First run can open the real Data section after onboarding ends. */
+    var requestedSettingsSection by mutableStateOf<String?>(null)
 }
 
 @Composable
@@ -380,6 +382,7 @@ fun IosRouteScreen(
                     guideMode = settings.guideMode,
                     recognitionService = reader,
                     initialCharacter = entry,
+                    includeMatureContent = settings.includeMatureContent,
                 )
             }
         }
@@ -707,6 +710,14 @@ fun IosRouteScreen(
                     IosDesk.sfx.play(IosSfx.Effect.SESSION)
                     if (startTour) IosDesk.tourRequest += 1
                 },
+                onOpenDataSettings = { request ->
+                    IosDesk.store.updateSettings {
+                        request.applyTo(it, onboarded = true)
+                    }
+                    IosDesk.requestedSettingsSection = "data"
+                    IosDesk.sfx.play(IosSfx.Effect.SESSION)
+                    onSelectTab(IosRoute.SETTINGS.id)
+                },
             )
         }
         return
@@ -845,6 +856,7 @@ fun IosRouteScreen(
                     pinyinNumbers = settings.pinyinNumbers,
                     guideMode = settings.guideMode,
                     recognitionService = reader,
+                    includeMatureContent = settings.includeMatureContent,
                     onWorksheetPdf = {
                         val entries = loaded.orEmpty().take(12)
                         val data = WorksheetPdfData(
@@ -1162,6 +1174,8 @@ fun IosRouteScreen(
                         },
                         weights = weightsHost,
                     ),
+                    initialSection = IosDesk.requestedSettingsSection,
+                    onInitialSectionOpened = { IosDesk.requestedSettingsSection = null },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
