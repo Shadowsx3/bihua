@@ -7,8 +7,6 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.bassmd.bihua.content.CharacterEntry
-import com.bassmd.bihua.content.CharacterOrder
-import com.bassmd.bihua.content.Curriculum
 import com.bassmd.bihua.content.DayActivity
 import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.fsrs.Fsrs7
@@ -82,8 +80,8 @@ data class CardSnapshot(
     val glyphGroupId: String,
     val mode: String,
     val memory: FsrsMemory,
-    val dueAtMs: Long,
-    val lastReviewAtMs: Long,
+    override val dueAtMs: Long,
+    override val lastReviewAtMs: Long,
     val reps: Int,
     val lapses: Int,
     val introducedAtMs: Long,
@@ -91,7 +89,10 @@ data class CardSnapshot(
     val lastGrade: Int,
     /** SBD state, kept current alongside FSRS so switching is instant. */
     val sbd: SbdMemory? = null,
-) {
+) : DueCard {
+    override val sLong: Float get() = memory.sLong
+    override val sShort: Float get() = memory.sShort
+
     val known: Boolean get() = knownDots >= 2
     val leech: Boolean get() = lapses >= 5
 
@@ -1111,70 +1112,33 @@ class ProgressStore(private val context: Context) :
         onlyIds: Set<String>? = null,
     ): List<CharacterEntry> = withContext(Dispatchers.IO) {
         val cards = allCards()
-        val skipped = characters.filter { settings.isSkipped(it.id) }.map { it.id }.toSet()
-        val eligible = SessionFilter.eligible(characters, onlyIds, skipped)
-        val dueIds = eligible
-            .filter { character -> cardFor(character, settings, cards)?.dueAtMs?.let { it <= nowMs } == true }
-            .mapNotNull { character -> cardFor(character, settings, cards)?.let { character.id to it } }
-        val due = ReviewQueue.order(dueIds.map { it.second }, settings.reviewOrder)
-            .mapNotNull { card -> dueIds.firstOrNull { it.second.id == card.id }?.first }
-            .mapNotNull { id -> eligible.firstOrNull { it.id == id } }
-            .let { SessionFilter.prioritize(it, settings.priorityIds) }
-        // A manual study list is practice on demand: scheduled due cards first,
-        // then the rest of the list, regardless of the new-card limit.
-        if (onlyIds != null) {
-            val inList = SessionFilter.prioritize(eligible, settings.priorityIds).sortedBy { character ->
-                cardFor(character, settings, cards)?.dueAtMs?.takeIf { it <= nowMs } ?: Long.MAX_VALUE
-            }
-            return@withContext inList.take(size)
-        }
-        val allowedNew = (
-            settings.dailyNewGoal -
-                newLearnedToday(
-                    nowMs,
-                    eligible.firstOrNull()?.mode,
-                    settings.dayStartHour,
-                    settings.shareIdenticalGlyphs,
+        val facts = characters.mapNotNull { character ->
+            cardFor(character, settings, cards)?.let { card ->
+                character.id to SessionCardFact(
+                    dueAtMs = card.dueAtMs,
+                    lastReviewAtMs = card.lastReviewAtMs,
+                    sLong = card.memory.sLong,
+                    sShort = card.memory.sShort,
+                    known = card.known,
+                    leech = card.leech,
                 )
-            ).coerceAtLeast(0)
-        val fresh = eligible
-            .filter { character -> cardFor(character, settings, cards) == null }
-            .let { list -> Curriculum.order(list, settings.characterOrder) }
-            .let { SessionFilter.prioritize(it, settings.priorityIds) }
-            .take(allowedNew)
-        val sessionLimit = if (
-            com.bassmd.bihua.settings.EaseBack.isActive(settings.easeBackUntilMs, nowMs)
-        ) {
-            com.bassmd.bihua.settings.EaseBack.sessionLimit(size)
-        } else {
-            size
-        }
-        val ordered = when (settings.sessionOrder) {
-            com.bassmd.bihua.settings.SessionOrder.REVIEWS_FIRST -> due + fresh
-            com.bassmd.bihua.settings.SessionOrder.LESSONS_FIRST -> fresh + due
-            com.bassmd.bihua.settings.SessionOrder.MIXED -> mix(
-                reviews = due,
-                lessons = fresh,
-                every = settings.mixInterval,
-            )
-        }
-        ordered.take(sessionLimit)
-    }
-
-    private fun <T> mix(reviews: List<T>, lessons: List<T>, every: Int): List<T> {
-        if (reviews.isEmpty()) return lessons
-        if (lessons.isEmpty()) return reviews
-        val block = every.coerceIn(1, 20)
-        val out = ArrayList<T>(reviews.size + lessons.size)
-        var reviewIndex = 0
-        var lessonIndex = 0
-        while (reviewIndex < reviews.size || lessonIndex < lessons.size) {
-            repeat(block) {
-                if (reviewIndex < reviews.size) out += reviews[reviewIndex++]
             }
-            if (lessonIndex < lessons.size) out += lessons[lessonIndex++]
-        }
-        return out
+        }.toMap()
+        val byId = characters.associateBy { it.id }
+        SessionPlanner.order(
+            characters = characters,
+            cards = facts,
+            settings = settings,
+            learnedNewToday = newLearnedToday(
+                nowMs,
+                characters.firstOrNull()?.mode,
+                settings.dayStartHour,
+                settings.shareIdenticalGlyphs,
+            ),
+            size = size,
+            nowMs = nowMs,
+            onlyIds = onlyIds,
+        ).mapNotNull { byId[it] }
     }
 
     suspend fun dueCount(
@@ -1394,11 +1358,7 @@ class ProgressStore(private val context: Context) :
         private const val KNOWN_IMPORT_DAYS = KnownImport.DAYS
 
         fun cardKey(character: CharacterEntry, settings: AppSettings): String =
-            if (settings.effectiveSharing(character.glyphGroupId)) {
-                "glyph:${character.glyphGroupId}"
-            } else {
-                "char:${character.id}"
-            }
+            CardKey.preferred(character, settings)
 
         /**
          * The card the learner actually sees for a character. When sharing is on
@@ -1410,11 +1370,8 @@ class ProgressStore(private val context: Context) :
             character: CharacterEntry,
             settings: AppSettings,
             cards: Map<String, CardSnapshot>,
-        ): CardSnapshot? = cards[cardKey(character, settings)]
-            ?: cards["char:${character.id}"]
-            // A card created while sharing was on stays readable after sharing
-            // is turned off, until this script earns its own independent card.
-            ?: cards["glyph:${character.glyphGroupId}"]
+        ): CardSnapshot? = CardKey.fallbacks(character, settings)
+            .firstNotNullOfOrNull { cards[it] }
 
         /** Buckets a card's stability into the manual level shown in the UI. */
         fun levelFor(card: CardSnapshot?): MemoryLevel? {
