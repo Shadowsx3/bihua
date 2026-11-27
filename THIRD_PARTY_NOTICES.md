@@ -2,20 +2,33 @@
 
 Bihua is an offline handwriting study app. The application code is MIT-licensed.
 The bundled content database is a compilation of the open datasets below; it is
-**not** covered by the application code licence.
+**not** covered by the application code licence. This file covers the Android
+1.1.2 (versionCode 23) and iOS 1.0 (build 1) builds. The detailed audit, the
+missing notices, and the release checklist are in
+[`docs/third-party-licenses.md`](docs/third-party-licenses.md).
 
 ## Content and data
 
+Each source below keeps its own licence. The generated `bihua_content.db` is a
+compilation; the original selection, arrangement, and app code are
+© 2026 Shadowsx3. The database as a whole is not relicensed under the app's MIT
+licence.
+
 ### HSK 3.0 character and word lists
-- Source: Gushi, <https://gushichinese.com/hsk-3.0/downloads>
+- Source: Gushi, <https://gushichinese.com/hsk-3.0/downloads> (November 2025)
 - Licence: Creative Commons Attribution-ShareAlike 4.0 International
+- Copyright: Gushi; the list is derived from the official HSK 3.0 syllabus.
 - Used for: Simplified/Traditional character levels, pinyin, meanings, and word context.
+- Changes: levels, readings, meanings, and word rows were extracted and
+  normalised into SQLite.
 
 ### ivankra/hsk30
 - Source: <https://github.com/ivankra/hsk30>
 - Licence: MIT
 - Copyright: 2023 Ivan Krasilnikov; 2021 Shawky; 2021 Pleco Inc.
 - Used for: HSK cross-check, Traditional forms, and the 1,200-character writing set.
+- Changes: character rows were merged with the HSK list and the writing flag was
+  retained.
 
 ### Make Me a Hanzi
 - Source: <https://github.com/skishore/makemeahanzi>
@@ -25,80 +38,209 @@ The bundled content database is a compilation of the open datasets below; it is
   Copyright Shaunak Kishore and contributors. The dictionary is derived from
   Unihan and CJKlib.
 - Used for: Chinese stroke paths, radicals, decomposition, and etymology hints.
+- Changes: stroke paths, medians, radicals, decomposition, and etymology fields
+  were extracted from `graphics.txt` and `dictionary.txt` and encoded as SQLite
+  rows. The Arphic-derived graphics remain under the Arphic terms; the
+  dictionary remains under LGPL-3.0-or-later.
 
 ### KanjiVG
-- Source: <https://kanjivg.tagaini.net>
+- Source: <https://kanjivg.tagaini.net>, release r20260714
 - Licence: Creative Commons Attribution-ShareAlike 3.0 Unported
 - Copyright: Ulrich Apel and contributors.
 - Used for: Japanese kanji and kana stroke paths.
+- Changes: SVG stroke paths were extracted and normalised into SQLite rows.
 
 ### KANJIDIC2
 - Source: <https://www.edrdg.org/kanjidic/kanjidic2.xml.gz>
 - Licence: Creative Commons Attribution-ShareAlike 4.0 International
 - Copyright: Electronic Dictionary Research and Development Group (EDRDG).
 - Used for: Jōyō readings, meanings, grades, and stroke counts.
+- Changes: the Jōyō subset and the fields used by the app were extracted into
+  SQLite.
 
 ### JMdict
 - Source: <https://www.edrdg.org/pub/Nihongo/JMdict_e.gz>
 - Licence: Creative Commons Attribution-ShareAlike 4.0 International
 - Copyright: Electronic Dictionary Research and Development Group (EDRDG).
 - Used for: Japanese word examples.
+- Changes: the word rows used by the app were extracted and normalised.
 
 ### CC-CEDICT
 - Source: <https://www.mdbg.net/chinese/dictionary?page=cedict>
 - Licence: Creative Commons Attribution-ShareAlike 4.0 International
-- Copyright: MDBG and CC-CEDICT contributors.
+- Copyright: MDBG and CC-CEDICT contributors. CC-CEDICT continues the CEDICT
+  project started by Paul Denisowski.
 - Used for: Chinese word context and Traditional word pairs.
+- Changes: word, reading, and gloss rows were extracted into SQLite.
 
 ### Unihan Database
-- Source: <https://www.unicode.org/charts/unihan.html>
+- Source: <https://www.unicode.org/charts/unihan.html>, UCD 2026-07-31
 - Licence: Unicode License V3
 - Copyright © 1991–2026 Unicode, Inc.
 - Used for: variant relations, Kangxi radicals, Korean Hanja education list,
   Korean readings, Korean definitions, and stroke counts.
-
-The generated `bihua_content.db` is distributed as a compilation under
-CC BY-SA 4.0 for the portions derived from CC BY-SA sources, with the Korean
-Wiktionary portions also under CC BY-SA 3.0 and GFDL. The Make Me a Hanzi
-graphics remain under the Arphic Public License, and the Make Me a Hanzi
-dictionary remains under LGPL-3.0-or-later. Full licence texts are in the
-`licenses/` directory and are bundled in the app under Settings → About.
+- Changes: only the properties used by the app were extracted.
 
 ### Korean Wiktionary extract
-- Source: <https://kaikki.org/dictionary/Korean/> from English Wiktionary.
+- Source: <https://kaikki.org/dictionary/Korean/> from English Wiktionary,
+  2026-10-30 extract.
 - Licence: Creative Commons Attribution-ShareAlike 3.0 Unported and GFDL.
 - Copyright: Wiktionary contributors; extraction by Tatu Ylönen / kaikki.org.
 - Used for: Korean word examples, Hanja spellings, and English glosses.
+- Changes: Korean entries and the fields used by the app were extracted and
+  normalised.
 
-### FrequencyWords Korean
+### FrequencyWords
 - Source: <https://github.com/hermitdave/FrequencyWords>
 - Licence: Creative Commons Attribution-ShareAlike 4.0 International for the
   word lists (MIT for the generator code).
 - Copyright: Hermit Dave and contributors.
-- Used for: ranking common Korean word examples.
+- Used for: ranking common Korean and Japanese word examples.
+- Lists: Korean 2018 (50,000 entries) and Japanese 2016 (50,000 entries).
+- Changes: the ranked lists were intersected with the dictionary entries and
+  stored as ranking data.
 
 ## Runtime and libraries
 
-- AndroidX, Jetpack Compose, Material Components — Apache License 2.0.
-- Google ML Kit Digital Ink Recognition — Google ML Kit Terms of Service.
-- FSRS / FSRS-7 — MIT, Jarrett Ye and the open-spaced-repetition contributors.
+### Shared Kotlin
+
+- Kotlin standard library and Kotlin/Native runtime 2.2.21 — Apache License 2.0.
+- kotlinx-coroutines 1.10.2 — Apache License 2.0.
+- kotlinx-datetime 0.7.1 — Apache License 2.0.
+- kotlinx-serialization-json 1.7.3 — Apache License 2.0.
+
+### Android
+
+- AndroidX Core 1.15.0, AppCompat 1.7.0, Activity 1.9.3, Lifecycle 2.9.4,
+  DataStore 1.1.2, WorkManager 2.7.0, Window 1.3.0, SavedState 1.3.3,
+  ProfileInstaller 1.4.0, Room 2.2.5, SQLite 2.1.0, Emoji2 1.4.0, Fragment
+  1.5.4, and the other AndroidX transitives — Apache License 2.0.
+- Jetpack Compose runtime, UI, foundation, and animation 1.9.4; Material3
+  1.4.0; Material Icons Core and Extended 1.7.6 — Apache License 2.0.
+- OkHttp and okhttp-tls 4.12.0; Okio 3.6.0 — Apache License 2.0.
+- The Public Suffix List bundled in OkHttp — Mozilla Public License 2.0. The
+  OkHttp NOTICE is included in the APK.
+- Google ML Kit Digital Ink Recognition 19.0.0, ML Kit common 18.11.0, and
+  digital-ink-common 16.0.0 — Google ML Kit Terms of Service, incorporating the
+  Google APIs Terms of Service.
+- Google Play services base 18.5.0, tasks 18.2.0, and basement 18.4.0; Firebase
+  components 16.1.0, encoders 16.1.0, encoders-json 17.1.0, and annotations
+  16.0.0; Google DataTransport API 2.2.1, runtime 2.2.6, and CCT backend 2.3.3
+  — Google SDK terms, with the open-source notices supplied in the AARs.
+- Android TextToSpeech reads aloud with the device's installed voices. Bihua
+  does not use a cloud speech service and does not bundle voice data.
+
+### iOS
+
+- Kotlin/Native runtime 2.2.21 — Apache License 2.0.
+- Compose Multiplatform runtime, foundation, and UI 1.9.3; Material3 1.9.0;
+  Material Icons Extended 1.7.3 — Apache License 2.0.
+- Skiko 0.9.22.2 — Apache License 2.0. Skiko embeds Skia, which is
+  BSD-3-Clause; the Skia notice must be included with the iOS app.
+- GoogleMLKit 9.0.0 (umbrella) pulls MLKitDigitalInkRecognition 8.0.0,
+  MLKitCommon 14.0.0, and MLKitMDD 10.0.0 — Google ML Kit Terms of Service.
+- GoogleDataTransport 10.1.1, GoogleToolboxForMac 4.2.1, GoogleUtilities 8.1.5,
+  GTMSessionFetcher 3.5.0, and PromisesObjC 2.4.1 — Apache License 2.0.
+- nanopb 3.30910.0 — zlib licence.
+- SSZipArchive 2.6.0 — MIT licence.
+
+### Scheduling research
+
+- FSRS / FSRS-7 — algorithm by Jarrett Ye and the open-spaced-repetition
+  contributors. The awesome-fsrs formulae are CC0; `py-fsrs` is MIT;
+  `fsrs-rs` is BSD-3-Clause. Bihua's Kotlin implementation is original and
+  uses the published FSRS-7 default parameters. See
+  `docs/third-party-licenses.md` for the licence mapping that still needs to be
+  confirmed.
 - SBD memory model — A. Schill, *Interpretable Memory Models for Spaced
-  Repetition* (2026), <https://doi.org/10.5281/zenodo.22727105>. The app's
-  implementation is original; the paper describes the model.
-- Android TextToSpeech — the device's installed voices. No cloud speech service
-  is used.
-- Kotlin and kotlinx libraries — Apache License 2.0.
+  Repetition* (2026), <https://doi.org/10.5281/zenodo.22727105>. The paper is
+  cited, not bundled; Bihua's implementation is original.
+
+## Artwork, fonts, and icons
+
+- The Bihua app icon, mascot, twelve pet looks, widget art, and interface
+  illustrations are original works drawn in vector or Compose. They are
+  © 2026 Shadowsx3 and are not part of the MIT licence.
+- No third-party font files are bundled. Android uses the platform's system
+  fonts and iOS uses the system font. No font is redistributed by Bihua.
+- Material Icons Core and Extended are Apache License 2.0. They are used as
+  interface icons, not as Bihua branding.
+- SF Symbols are Apple system symbols, used only in the iOS interface under
+  Apple's terms. They are not redistributed as app assets.
+- `spellbook.csv` (1,387 spells) and `puzzle_parts.db` are original authored
+  content. The characters they reference come from the content database and
+  keep the content licences above.
+- Store screenshots, the feature graphic, and marketing art are original or
+  use system-font rendering. They are not third-party artwork; verify any
+  device frame or system UI before upload.
+
+## ML Kit terms and data
+
+Google ML Kit Digital Ink is proprietary SDK code, not an open-source library.
+It is governed by the [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms),
+which incorporate the Google APIs Terms of Service.
+
+- Recognition runs on the device. The ink and recognition candidates are not
+  sent to Google.
+- ML Kit may contact Google for bug fixes, updated models, and accelerator
+  compatibility, and may send performance and usage metrics to Google. The app
+  must tell users about this processing; see `PRIVACY.md` and
+  `docs/privacy.html`.
+- ML Kit may download a recognition model for the active script. The download
+  is optional and about 20 MB per script.
+- Do not reverse engineer or extract the ML Kit source except where applicable
+  law expressly permits it. Preserve Google's copyright notices.
+
+## Where the notices are available
+
+- **Android:** the licence texts and a copy of this notice are bundled under
+  `assets/licenses/`. The app shows **Settings → About → Licences and sources**.
+  That dialog covers the content sources; the runtime sections in this file are
+  the authoritative list for libraries. The bundled copy is older than this
+  repository copy and must be synced before release.
+- **iOS 1.0:** there is currently no in-app licences screen and no `licenses/`
+  directory in the app bundle. This repository notice is the authoritative
+  copy, but it is not reachable from the shipped iOS app. This is a release
+  blocker tracked in `docs/third-party-licenses.md`.
 
 ## Full licence texts
 
-- `licenses/CC-BY-SA-4.0.txt`
-- `licenses/CC-BY-SA-3.0.txt`
+Available in `licenses/`:
+
+- `licenses/Apache-2.0.txt`
 - `licenses/Arphic-Public-License.txt`
+- `licenses/CC-BY-SA-3.0.txt`
+- `licenses/CC-BY-SA-4.0.txt`
 - `licenses/LGPL-3.0.txt`
+- `licenses/MIT-Bihua.txt`
 - `licenses/MIT-ivankra-hsk30.txt`
 - `licenses/Unicode-License.txt`
-- `licenses/Apache-2.0.txt`
-- `licenses/MIT-Bihua.txt`
 
-The same notices are shown inside the app under **Settings → About → Licences
-and sources**.
+Required but not yet in `licenses/`:
+
+- GPL-3.0, required with LGPL-3.0:
+  <https://www.gnu.org/licenses/gpl-3.0.txt>
+- GFDL-1.3, required by the Korean Wiktionary extract:
+  <https://www.gnu.org/licenses/fdl-1.3.txt>
+- MPL-2.0, required by the OkHttp Public Suffix List:
+  <https://www.mozilla.org/MPL/2.0/>
+- BSD-3-Clause, required by Skia and possibly fsrs-rs:
+  <https://github.com/google/skia/blob/main/LICENSE>
+- zlib, required by nanopb: <https://opensource.org/license/zlib>
+- MIT for SSZipArchive: <https://github.com/ZipArchive/ZipArchive/blob/master/LICENSE.txt>
+- The MIT or BSD text that applies to the FSRS parameters actually used:
+  <https://github.com/open-spaced-repetition/py-fsrs/blob/main/LICENSE> and
+  <https://github.com/open-spaced-repetition/fsrs-rs/blob/main/LICENSE>
+
+The ML Kit Android AAR also ships `third_party_licenses.txt` and
+`third_party_licenses.json` covering the open-source code inside ML Kit. Those
+files are not currently in the APK/AAB; they must be added to the in-app notices
+before release.
+
+## Copyright
+
+The Bihua application code is MIT-licensed, copyright © 2026 Shadowsx3. The
+original artwork, selection, and arrangement are also © 2026 Shadowsx3. The
+third-party content and libraries remain © their respective authors and are
+used under the licences above. Nothing in this notice transfers ownership of
+that third-party material.
