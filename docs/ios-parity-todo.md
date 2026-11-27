@@ -223,3 +223,15 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
       feedback.
 - [ ] Add iPhone portrait/landscape and iPad portrait/landscape screenshots as
       regression evidence.
+
+## Full-screen chrome hiding (tablet + phone)
+
+- [ ] Onboarding, spell quest, review, and any other immersive/full-screen flow
+      should hide the tab bar/navigation chrome on iPhone and iPad. Restore it on
+      exit without losing the selected tab.
+- [ ] iPadOS 18+ floating/top tab bar needs the proper `UITabBarController`
+      hidden API, not only `tabBar.isHidden`.
+- [ ] Android should hide its bottom bar/rail for the same full-screen flows.
+- [ ] Verify rotation, split view/Stage Manager window resize, and back/close
+      paths do not leave the chrome hidden or flash it mid-transition.
+- [ ] Add focused iPhone/iPad UI checks.
