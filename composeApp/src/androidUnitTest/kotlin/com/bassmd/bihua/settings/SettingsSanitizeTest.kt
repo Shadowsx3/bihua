@@ -60,6 +60,15 @@ class SettingsSanitizeTest {
     }
 
     @Test
+    fun leavingConfirmationIsOnByDefaultAndStaysOffWhenChosen() {
+        assertTrue(AppSettings().sanitized().confirmBeforeLeaving)
+        assertTrue(AppSettings().confirmBeforeLeaving)
+        assertFalse(
+            AppSettings(confirmBeforeLeaving = false).sanitized().confirmBeforeLeaving,
+        )
+    }
+
+    @Test
     fun keepsAtLeastOnePracticeMode() {
         // Drawing cannot be the only mode that is off: restore a check or
         // bring drawing back, never leave a session with no task at all.

@@ -61,7 +61,7 @@ import com.bassmd.bihua.ui.theme.Sky
 fun IosOnboardingScreen(
     settings: AppSettings,
     profile: UserProfile,
-    onDone: (AppSettings, UserProfile) -> Unit,
+    onDone: (AppSettings, UserProfile, Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var page by rememberSaveable { mutableIntStateOf(0) }
@@ -86,8 +86,10 @@ fun IosOnboardingScreen(
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { onDone(settings.copy(onboarded = true), profile) }) {
-                Text("Skip")
+            if (page < pages - 1) {
+                TextButton(onClick = { onDone(settings.copy(onboarded = true), profile, false) }) {
+                    Text("Skip")
+                }
             }
         }
 
@@ -126,6 +128,7 @@ fun IosOnboardingScreen(
                     onDone(
                         settings.copy(onboarded = true, studyMode = mode),
                         profile.copy(petId = petId),
+                        true,
                     )
                 }
             },
@@ -135,7 +138,20 @@ fun IosOnboardingScreen(
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(containerColor = InkDark),
         ) {
-            Text(if (page < pages - 1) "Continue" else "Start studying")
+            Text(if (page < pages - 1) "Continue" else "Take the tour")
+        }
+        if (page == pages - 1) {
+            TextButton(
+                onClick = {
+                    onDone(
+                        settings.copy(onboarded = true, studyMode = mode),
+                        profile.copy(petId = petId),
+                        false,
+                    )
+                },
+            ) {
+                Text("Skip")
+            }
         }
     }
 }

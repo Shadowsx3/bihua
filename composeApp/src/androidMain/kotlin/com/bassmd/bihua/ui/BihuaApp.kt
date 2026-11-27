@@ -238,6 +238,9 @@ fun BihuaApp(
     }
     val mode = selectedMode
     var showOnboarding by remember { mutableStateOf(false) }
+    // The final onboarding page can hand off straight to the real tour. The
+    // tour state lives below the onboarding branch, so carry the request across.
+    var startTourAfterOnboarding by remember { mutableStateOf(false) }
     var bootChecked by remember { mutableStateOf(false) }
     // Wait for the first real settings read. Scheduling with the initial default
     // would cancel a reminder that is already pending.
@@ -518,7 +521,7 @@ fun BihuaApp(
                     }
                 }
             },
-            onFinish = { chosenMode, goal, brush, share, cue, pronunciation, method, retention, allowFinger ->
+            onFinish = { chosenMode, goal, brush, share, cue, pronunciation, method, retention, allowFinger, startTour ->
                 scope.launch {
                     store.updateSettings { current ->
                         current.withToolBrush(brush.tool, brush).copy(
@@ -541,6 +544,7 @@ fun BihuaApp(
                 // Skip and normal finish both start the one-time reader now,
                 // not after the next screen happens to load.
                 scope.launch { handwriting.prepare(chosenMode) }
+                startTourAfterOnboarding = startTour
                 showOnboarding = false
             },
         )
@@ -557,6 +561,7 @@ fun BihuaApp(
     val reportKindState = rememberSaveable { mutableStateOf("PROBLEM") }
     var showTour by rememberSaveable { mutableStateOf(false) }
     var tourStep by rememberSaveable { mutableIntStateOf(0) }
+    var showLeaveApp by remember { mutableStateOf(false) }
     // TalkBack can interrupt a typing reveal, so the tour skips it exactly as
     // it does when reduce-motion is on.
     val touchExploration = remember(context) {
@@ -588,6 +593,12 @@ fun BihuaApp(
     val openTour: () -> Unit = {
         tourStep = 0
         showTour = true
+    }
+    LaunchedEffect(startTourAfterOnboarding) {
+        if (startTourAfterOnboarding) {
+            startTourAfterOnboarding = false
+            openTour()
+        }
     }
 
     val changeMode: (StudyMode) -> Unit = { next ->
@@ -1518,6 +1529,13 @@ fun BihuaApp(
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
+    // The Home desk is the only screen where Back can leave the app. Every
+    // inner route above still consumes Back first and keeps its own navigation.
+    val atRootHome = tab == Tab.HOME && !inSession && wordQueue == null &&
+        wordPractice == null && paperEntries.isEmpty() && compareEntries.isEmpty() &&
+        !drillOpen && characterId == null && !showQuest && !showStudyTools &&
+        !showStudyLists && !showMnemonicStudio && !showWorksheet && !showTour &&
+        !showLeaveApp
     androidx.activity.compose.BackHandler(
         enabled = wordQueue != null || wordPractice != null || paperEntries.isNotEmpty() ||
             compareEntries.isNotEmpty() || drillOpen ||
@@ -1561,6 +1579,20 @@ fun BihuaApp(
             }
             else -> tab = Tab.HOME
         }
+    }
+    androidx.activity.compose.BackHandler(
+        enabled = atRootHome && settings.confirmBeforeLeaving,
+    ) {
+        showLeaveApp = true
+    }
+    if (showLeaveApp) {
+        LeaveBihuaDialog(
+            onStay = { showLeaveApp = false },
+            onLeave = {
+                showLeaveApp = false
+                activity?.finish()
+            },
+        )
     }
 
     if (showLeaveSession) {

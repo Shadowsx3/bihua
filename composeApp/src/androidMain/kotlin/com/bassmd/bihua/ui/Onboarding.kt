@@ -128,7 +128,18 @@ private const val RECOMMENDED_NEW_PER_DAY = 5
 
 @Composable
 fun OnboardingScreen(
-    onFinish: (StudyMode, Int, BrushConfig, Boolean, RecallCue, Boolean, MemoryModel, Float, Boolean) -> Unit,
+    onFinish: (
+        StudyMode,
+        Int,
+        BrushConfig,
+        Boolean,
+        RecallCue,
+        Boolean,
+        MemoryModel,
+        Float,
+        Boolean,
+        Boolean,
+    ) -> Unit,
     onModePreview: (StudyMode) -> Unit = {},
     restoring: Boolean = false,
     restoreMessage: String? = null,
@@ -232,7 +243,7 @@ fun OnboardingScreen(
                 }
                 Spacer(Modifier.weight(1f))
                 PrimaryAction(
-                    text = if (step == 4) "Start writing" else "Continue",
+                    text = if (step == 4) "Take the tour" else "Continue",
                     onClick = {
                         if (step == 4) {
                             onFinish(
@@ -245,12 +256,34 @@ fun OnboardingScreen(
                                 MemoryModel.FSRS7,
                                 0.90f,
                                 allowFinger,
+                                true,
                             )
                         } else {
                             step++
                         }
                     },
                     accent = Mint.copy(alpha = 0.9f),
+                    enabled = !restoring,
+                )
+            }
+            if (step == 4) {
+                Spacer(Modifier.height(4.dp))
+                QuietAction(
+                    text = "Skip",
+                    onClick = {
+                        onFinish(
+                            mode,
+                            goal,
+                            brush,
+                            shareProgress,
+                            cue,
+                            pronunciation,
+                            MemoryModel.FSRS7,
+                            0.90f,
+                            allowFinger,
+                            false,
+                        )
+                    },
                     enabled = !restoring,
                 )
             }
@@ -269,6 +302,7 @@ fun OnboardingScreen(
                             MemoryModel.FSRS7,
                             0.90f,
                             true,
+                            false,
                         )
                     },
                     enabled = !restoring,

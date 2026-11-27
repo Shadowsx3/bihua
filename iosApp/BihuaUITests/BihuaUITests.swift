@@ -99,10 +99,30 @@ final class BihuaUITests: XCTestCase {
         for _ in 0..<3 {
             app.buttons["Continue"].tap()
         }
-        let start = app.buttons["Start studying"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        start.tap()
+        let skipTour = app.buttons["Skip"]
+        XCTAssertTrue(skipTour.waitForExistence(timeout: 5))
+        skipTour.tap()
         XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 15))
+    }
+
+    /// The last onboarding page can complete setup and open the real Home tour
+    /// from its first anchored stop.
+    func testFirstRunOnboardingTourCtaStartsTheDeskTour() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset-settings", "-reset-progress"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
+        for _ in 0..<3 {
+            app.buttons["Continue"].tap()
+        }
+        let tour = app.buttons["Take the tour"]
+        XCTAssertTrue(tour.waitForExistence(timeout: 5))
+        tour.tap()
+
+        XCTAssertTrue(containing(app, "Hi, I").waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+        app.buttons["Skip"].tap()
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
     }
 
     func testHomeStartsAReviewAndGradesIt() {
@@ -522,6 +542,9 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(privacy.exists)
         XCTAssertTrue(terms.waitForExistence(timeout: 5))
         XCTAssertTrue(terms.isHittable)
+        XCTAssertTrue(app.buttons["Send feedback"].exists)
+        // No App Store record exists yet, so About must not show a dead Rate row.
+        XCTAssertFalse(app.buttons["Rate Bihua"].exists)
         usleep(300_000)
         terms.tap()
 

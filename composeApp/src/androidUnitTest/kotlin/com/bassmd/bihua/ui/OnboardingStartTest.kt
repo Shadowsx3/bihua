@@ -7,6 +7,7 @@ import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.ui.theme.BihuaTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,7 +29,7 @@ class OnboardingStartTest {
         compose.setContent {
             BihuaTheme(ThemeMode.LIGHT) {
                 OnboardingScreen(
-                    onFinish = { _, _, _, _, _, _, _, _, _ -> },
+                    onFinish = { _, _, _, _, _, _, _, _, _, _ -> },
                     onModePreview = { previews += it },
                 )
             }
@@ -43,5 +44,58 @@ class OnboardingStartTest {
         compose.onNodeWithText("Japanese", useUnmergedTree = true).performClick()
         compose.waitForIdle()
         assertEquals(listOf(StudyMode.JAPANESE), previews)
+    }
+
+    @Test
+    fun theFinalPageCanTakeTheTourOrSkipIt() {
+        var finished = false
+        var startTour = false
+        compose.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                OnboardingScreen(
+                    onFinish = { _, _, _, _, _, _, _, _, _, tour ->
+                        finished = true
+                        startTour = tour
+                    },
+                )
+            }
+        }
+
+        repeat(4) {
+            compose.onNodeWithText("Continue", useUnmergedTree = true).performClick()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText("Skip", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Take the tour", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+
+        assertTrue(finished)
+        assertTrue(startTour)
+    }
+
+    @Test
+    fun theFinalPageSkipFinishesWithoutTheTour() {
+        var finished = false
+        var startTour = true
+        compose.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                OnboardingScreen(
+                    onFinish = { _, _, _, _, _, _, _, _, _, tour ->
+                        finished = true
+                        startTour = tour
+                    },
+                )
+            }
+        }
+
+        repeat(4) {
+            compose.onNodeWithText("Continue", useUnmergedTree = true).performClick()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText("Skip", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+
+        assertTrue(finished)
+        assertFalse(startTour)
     }
 }

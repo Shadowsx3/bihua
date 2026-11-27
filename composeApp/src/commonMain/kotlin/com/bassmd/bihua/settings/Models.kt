@@ -267,6 +267,8 @@ data class AppSettings(
     val meaningSynonyms: Map<String, List<String>> = emptyMap(),
     /** The one-time Home invitation to the guided tour has been answered. */
     val tourInviteDismissed: Boolean = false,
+    /** Ask before closing the app from the Home desk (Android system Back). */
+    val confirmBeforeLeaving: Boolean = true,
     /** Japanese kana can be excluded so the queue is kanji only. */
     val includeHiragana: Boolean = true,
     val includeKatakana: Boolean = true,

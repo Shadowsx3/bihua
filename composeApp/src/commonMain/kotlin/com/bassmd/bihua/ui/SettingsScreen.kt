@@ -876,6 +876,7 @@ private fun SectionContent(
             SettingsSection.HELP -> HelpSection(
                 onStartTour = onStartTour,
                 onOpenStudyLists = onOpenStudyLists,
+                onOpenSupport = onOpenSupport,
             )
             SettingsSection.ABOUT -> AboutSection(
                 versionLabel = versionLabel,
@@ -2202,6 +2203,7 @@ private fun DataSection(
 private fun HelpSection(
     onStartTour: (() -> Unit)?,
     onOpenStudyLists: () -> Unit,
+    onOpenSupport: () -> Unit,
 ) {
     SoftCard(Modifier.fillMaxWidth(), color = PaperWarm) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2238,6 +2240,17 @@ private fun HelpSection(
                 )
                 TextButton(onClick = onStartTour) { Text("Start tour") }
             }
+        }
+    }
+    SoftCard(Modifier.fillMaxWidth(), color = Sky.copy(alpha = 0.12f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Send feedback", style = MaterialTheme.typography.titleMedium, color = InkDark)
+            Text(
+                "A bug, a missing word, or an idea? The support page is the fastest way to reach me.",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSoft,
+            )
+            TextButton(onClick = onOpenSupport) { Text("Send feedback") }
         }
     }
 }
@@ -2291,7 +2304,7 @@ private fun AboutSection(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onOpenPrivacy) { Text("Privacy policy") }
                 TextButton(onClick = onOpenTerms) { Text("Terms of service") }
-                TextButton(onClick = onOpenSupport) { Text("Support") }
+                TextButton(onClick = onOpenSupport) { Text("Send feedback") }
             }
         }
     }

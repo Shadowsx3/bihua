@@ -701,10 +701,11 @@ fun IosRouteScreen(
             IosOnboardingScreen(
                 settings = settings,
                 profile = profile,
-                onDone = { nextSettings, nextProfile ->
+                onDone = { nextSettings, nextProfile, startTour ->
                     IosDesk.store.updateSettings { nextSettings }
                     IosDesk.store.updateProfile { nextProfile }
                     IosDesk.sfx.play(IosSfx.Effect.SESSION)
+                    if (startTour) IosDesk.tourRequest += 1
                 },
             )
         }

@@ -4,7 +4,6 @@ package com.bassmd.bihua.settings
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -61,6 +60,7 @@ import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -2695,6 +2695,12 @@ fun SettingsScreen(
                             checked = settings.muteAppSounds,
                             onCheckedChange = { update(settings.copy(muteAppSounds = it)) },
                         )
+                        SwitchRow(
+                            title = "Confirm before leaving",
+                            subtitle = "Ask before closing Bihua from the Home desk. Inner screens keep their own Back.",
+                            checked = settings.confirmBeforeLeaving,
+                            onCheckedChange = { update(settings.copy(confirmBeforeLeaving = it)) },
+                        )
                         if (settings.soundEffects) {
                             TextButton(
                                 onClick = {
@@ -3204,6 +3210,21 @@ fun SettingsScreen(
                             TextButton(onClick = onStartTour) { Text("Start tour") }
                         }
                     }
+                    SoftCard(Modifier.fillMaxWidth(), color = Sky.copy(alpha = 0.12f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Send feedback", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                            Text(
+                                "A bug, a missing word, or an idea? The support page is the fastest way to reach me.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSoft,
+                            )
+                            TextButton(
+                                onClick = {
+                                    uriHandler.openUri("https://shadowsx3.github.io/bihua/support.html")
+                                },
+                            ) { Text("Send feedback") }
+                        }
+                    }
                     SoftCard(
                         Modifier
                             .fillMaxWidth()
@@ -3307,17 +3328,27 @@ fun SettingsScreen(
                             color = InkSoft.copy(alpha = 0.12f),
                         )
                         AboutActionRow(
+                            icon = Icons.Rounded.Email,
+                            tint = Sky,
+                            title = "Send feedback",
+                            subtitle = "Open the support page for bugs, missing words, and ideas.",
+                            chevron = true,
+                            onClick = {
+                                uriHandler.openUri("https://shadowsx3.github.io/bihua/support.html")
+                            },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = InkSoft.copy(alpha = 0.12f),
+                        )
+                        AboutActionRow(
                             icon = Icons.Rounded.StarBorder,
                             tint = Butter,
                             title = "Rate Bihua",
                             subtitle = "A review helps another learner find their way here.",
                             chevron = true,
                             onClick = {
-                                val intent = Intent(
-                                    Intent.ACTION_VIEW,
-                                    RateLinks.playListing(BuildConfig.APPLICATION_ID),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                runCatching { context.startActivity(intent) }.onFailure {
+                                if (!RateLinks.open(context, BuildConfig.APPLICATION_ID)) {
                                     scope.launch {
                                         snackbar.showSnackbar(
                                             "The store did not open. Search for Bihua in Play.",
@@ -3997,7 +4028,7 @@ private val SETTINGS_ENTRIES = listOf(
     SettingsEntry(
         "Display", "Display", "Theme, orientation, readings, voice, sound",
         Icons.Rounded.Palette, Butter, "WRITING",
-        "theme light dark orientation pinyin tone numbers read aloud voice sound effects display",
+        "theme light dark orientation pinyin tone numbers read aloud voice sound effects display confirm leave back exit close",
     ),
     SettingsEntry(
         "Data", "Data", "Backup, import, review history, reset",
@@ -4012,7 +4043,7 @@ private val SETTINGS_ENTRIES = listOf(
     SettingsEntry(
         "Help", "Help & tour", "Guided tour, grading, character sheets",
         Icons.Rounded.HelpOutline, Sky, "HELP",
-        "help tour guide grading again hard good easy reveal review show answer character sheets print worksheet",
+        "help tour guide grading again hard good easy reveal review show answer character sheets print worksheet feedback support contact",
     ),
     SettingsEntry(
         "About", "About", "Version, licences, privacy, feedback",
