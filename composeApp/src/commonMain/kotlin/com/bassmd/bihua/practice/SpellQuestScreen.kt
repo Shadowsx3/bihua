@@ -1021,22 +1021,15 @@ private fun SpellQuestContent(
                     }
                 }
 
-                val longTail = if (false) {
-                    "\n" + (1..10).joinToString("\n") { line ->
-                        "A long problem line $line keeps the scene going without moving the title or the actions."
-                    }
-                } else {
-                    ""
-                }
                 val body: String = when (phase) {
                     QuestPhase.READ -> if (circleActive) {
                         if (circleTraced) "The shape is drawn. Take your time, then continue."
                         else if (bookPick != null) "Watch the circle."
                         else "Watch the circle."
                     } else {
-                        scene.lines.joinToString("\n") + longTail
+                        scene.lines.joinToString("\n")
                     }
-                    QuestPhase.CAST -> scene.lines.take(1).joinToString("\n") + longTail
+                    QuestPhase.CAST -> scene.lines.take(1).joinToString("\n")
                     QuestPhase.HINT -> if (answerShown) {
                         "Here is one shape that fits. Take it with you, or walk on."
                     } else {
