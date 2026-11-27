@@ -45,6 +45,10 @@
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchPaper</string>
+		<key>UIImageName</key>
+		<string>LaunchMark</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<true/>
 	</dict>
 	<key>UIRequiresFullScreen</key>
 	<false/>
