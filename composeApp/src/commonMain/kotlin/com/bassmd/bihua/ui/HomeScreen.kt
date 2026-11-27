@@ -127,6 +127,7 @@ fun HomeScreen(
     studyList: List<CharacterEntry> = emptyList(),
     activeListName: String = "",
     onStudyList: () -> Unit = {},
+    onOpenStudyLists: (() -> Unit)? = null,
     onDrill: () -> Unit = {},
     onPaper: () -> Unit = {},
     pinnedCount: Int = 0,
@@ -137,6 +138,7 @@ fun HomeScreen(
     onOpenQuest: () -> Unit = {},
     onOpenMnemonicPalace: () -> Unit = {},
     showStudyTools: Boolean = true,
+    showMnemonicPalace: Boolean = true,
     showSpellQuest: Boolean = true,
     playerStats: com.bassmd.bihua.progress.PlayerStats,
     studyDays: Int,
@@ -203,6 +205,7 @@ fun HomeScreen(
         if (skippedCount > 0) add("$skippedCount skipped")
         if (suspendedCount > 0) add("$suspendedCount suspended")
     }
+    val openLists = onOpenStudyLists ?: onStudyList
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val book = LocalFoldState.current == FoldState.BOOK && maxWidth >= 700.dp
@@ -384,6 +387,7 @@ fun HomeScreen(
                         onOpenStudyTools = onOpenStudyTools,
                         onOpenQuest = onOpenQuest,
                         onOpenMnemonicPalace = onOpenMnemonicPalace,
+                        showMnemonicPalace = showMnemonicPalace,
                         canOpenQuest = true,
                         onDrill = onDrill,
                         onPaper = onPaper,
@@ -617,7 +621,7 @@ fun HomeScreen(
                                         color = InkSoft,
                                     )
                                 }
-                                TextButton(onClick = onStudyList) { Text("Open") }
+                                TextButton(onClick = openLists) { Text("Open") }
                             }
                         }
                     }
@@ -650,6 +654,7 @@ fun HomeScreen(
                                 onOpenStudyTools = onOpenStudyTools,
                                 onOpenQuest = onOpenQuest,
                                 onOpenMnemonicPalace = onOpenMnemonicPalace,
+                                showMnemonicPalace = showMnemonicPalace,
                                 canOpenQuest = true,
                                 onDrill = onDrill,
                                 onPaper = onPaper,
@@ -1329,6 +1334,7 @@ private fun StudyToolsCard(
     onOpenStudyTools: () -> Unit,
     onOpenQuest: () -> Unit,
     onOpenMnemonicPalace: () -> Unit,
+    showMnemonicPalace: Boolean,
     canOpenQuest: Boolean,
     onDrill: () -> Unit,
     onPaper: () -> Unit,
@@ -1408,6 +1414,7 @@ private fun StudyToolsCard(
                 }
             }
             }
+            if (showMnemonicPalace) {
             Surface(
                 onClick = onOpenMnemonicPalace,
                 shape = RoundedCornerShape(12.dp),
@@ -1443,6 +1450,7 @@ private fun StudyToolsCard(
                         color = InkSoft,
                     )
                 }
+            }
             }
             if (entries.isNotEmpty()) {
                 FlowRow(

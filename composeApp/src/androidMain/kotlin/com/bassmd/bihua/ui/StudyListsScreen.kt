@@ -190,7 +190,7 @@ fun StudyListsScreen(
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         input.bufferedReader().use { reader ->
-                            StudyListImport.read(reader, importFileName, characters)
+                            StudyListImport.parse(reader.readText(), importFileName, characters)
                         }
                     }
                 }.getOrNull()

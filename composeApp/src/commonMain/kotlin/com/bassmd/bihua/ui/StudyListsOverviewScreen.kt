@@ -1,7 +1,14 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.bassmd.bihua.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,22 +16,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,26 +57,54 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterSearch
-import com.bassmd.bihua.settings.StudyListRecord
+import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.settings.StudyList
+import com.bassmd.bihua.settings.StudyListPreset
+import com.bassmd.bihua.settings.summaryLabel
 import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.SoftCard
+import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Mint
+import com.bassmd.bihua.ui.theme.Paper
+import com.bassmd.bihua.ui.theme.PaperWarm
+import com.bassmd.bihua.ui.theme.Peach
 import com.bassmd.bihua.ui.theme.Sky
 
+/**
+ * Named character and word lists. Starting one never touches FSRS, adds
+ * reviews, or changes the daily queue.
+ */
 @Composable
 fun StudyListsOverviewScreen(
-    lists: List<StudyListRecord>,
+    lists: List<StudyList>,
+    characters: List<CharacterEntry>,
+    mode: StudyMode,
+    activeId: String? = null,
+    characterPresets: List<StudyListPreset> = emptyList(),
+    wordPresets: List<StudyListPreset> = emptyList(),
     onCreate: () -> Unit,
-    onOpen: (StudyListRecord) -> Unit,
-    onDelete: (StudyListRecord) -> Unit,
+    onOpen: (StudyList) -> Unit,
+    onDelete: (StudyList) -> Unit,
+    onActivate: (StudyList) -> Unit,
+    onDuplicate: (StudyList) -> Unit,
+    onExport: (StudyList) -> Unit,
+    onImport: () -> Unit = {},
+    onAddPreset: (StudyListPreset) -> Unit = {},
+    onStudy: (StudyList) -> Unit = {},
+    onPracticeWords: (StudyList) -> Unit = {},
+    onPracticeWord: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val byId = remember(characters) { characters.associateBy { it.id } }
+    val active = lists.firstOrNull { it.id == activeId }
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -65,46 +114,194 @@ fun StudyListsOverviewScreen(
     ) {
         item {
             Text(
-                "A study list is a small set for a chapter, a trip, or a stubborn group. " +
-                    "Lists never change the schedule.",
+                "Lists collect characters and words for extra practice. Studying a list keeps " +
+                    "the session to its characters; their grades still count in the schedule. " +
+                    "Word practice stays free.",
                 style = MaterialTheme.typography.bodySmall,
                 color = InkSoft,
             )
         }
         item {
-            Button(
-                onClick = onCreate,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = InkDark),
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("New list")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onCreate,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = InkDark),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("New list")
+                }
+                OutlinedButton(
+                    onClick = onImport,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.FileUpload, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Import")
+                }
             }
+        }
+        item {
+            ActiveListCard(
+                active = active,
+                entries = active?.characterIds?.mapNotNull { byId[it] }.orEmpty(),
+                onStudy = active?.takeIf { it.hasCharacters }?.let { list -> { onStudy(list) } },
+                onPracticeWords = active?.takeIf { it.hasWords }?.let { list -> { onPracticeWords(list) } },
+                onPracticeWord = onPracticeWord,
+            )
+        }
+        if (characterPresets.isNotEmpty() || wordPresets.isNotEmpty()) {
+            item {
+                SectionHeader("Start from a preset", "Added as a list you can rename or change")
+            }
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    characterPresets.forEach { preset ->
+                        PresetChip(
+                            label = preset.name,
+                            count = preset.characterIds.size,
+                            accent = Sky.copy(alpha = 0.16f),
+                        ) { onAddPreset(preset) }
+                    }
+                    wordPresets.forEach { preset ->
+                        PresetChip(
+                            label = preset.name,
+                            count = preset.words.size,
+                            accent = Peach.copy(alpha = 0.22f),
+                        ) { onAddPreset(preset) }
+                    }
+                }
+            }
+        }
+        item {
+            HorizontalDivider(color = InkSoft.copy(alpha = 0.14f))
+        }
+        item {
+            SectionHeader(
+                "Your lists",
+                when (lists.size) {
+                    0 -> "Nothing saved yet."
+                    1 -> "1 list"
+                    else -> "${lists.size} lists"
+                },
+            )
         }
         if (lists.isEmpty()) {
             item {
-                Text(
-                    "No lists yet. Make one, then add characters from the list page.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkSoft,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Paper, RoundedCornerShape(18.dp))
+                        .padding(vertical = 26.dp, horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("No lists yet", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Start from a preset, import a file, or make a list and add characters as you meet them.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSoft,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
         items(lists, key = { it.id }) { list ->
-            SoftCard(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(list.name, style = MaterialTheme.typography.titleMedium, color = InkDark)
-                        Text(
-                            "${list.characters.size} ${if (list.characters.size == 1) "character" else "characters"} · ${list.mode.label}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkSoft,
-                        )
+            StudyListCard(
+                list = list,
+                active = list.id == activeId,
+                entries = list.characterIds.mapNotNull { byId[it] },
+                onOpen = { onOpen(list) },
+                onStudy = if (list.hasCharacters) {
+                    { onStudy(list) }
+                } else {
+                    null
+                },
+                onPracticeWords = if (list.hasWords) {
+                    { onPracticeWords(list) }
+                } else {
+                    null
+                },
+                onPracticeWord = onPracticeWord,
+                onMakeActive = { onActivate(list) },
+                onDuplicate = { onDuplicate(list) },
+                onExport = { onExport(list) },
+                onDelete = { onDelete(list) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActiveListCard(
+    active: StudyList?,
+    entries: List<CharacterEntry>,
+    onStudy: (() -> Unit)?,
+    onPracticeWords: (() -> Unit)?,
+    onPracticeWord: (String) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (active != null) Mint.copy(alpha = 0.16f) else Paper,
+        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.10f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(
+                if (active != null) "Quick add goes to" else "No active list",
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSoft,
+            )
+            Text(
+                active?.name ?: "Pick a list below to start one.",
+                style = MaterialTheme.typography.titleMedium,
+                color = InkDark,
+            )
+            if (active != null) {
+                Text(active.summaryLabel(), style = MaterialTheme.typography.labelSmall, color = InkSoft)
+                if (entries.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    GlyphRow(entries)
+                }
+                if (active.words.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    WordChips(active.words, onPracticeWord)
+                }
+                if (onStudy != null || onPracticeWords != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (onStudy != null) {
+                            Button(
+                                onClick = onStudy,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.height(38.dp),
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Study")
+                            }
+                        }
+                        if (onPracticeWords != null) {
+                            OutlinedButton(
+                                onClick = onPracticeWords,
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.height(38.dp),
+                                border = BorderStroke(1.dp, Peach.copy(alpha = 0.75f)),
+                            ) {
+                                Icon(Icons.Rounded.TextFields, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Practise words")
+                            }
+                        }
                     }
-                    TextButton(onClick = { onOpen(list) }) { Text("Open") }
-                    TextButton(onClick = { onDelete(list) }) { Text("Delete") }
                 }
             }
         }
@@ -112,21 +309,230 @@ fun StudyListsOverviewScreen(
 }
 
 @Composable
+private fun PresetChip(label: String, count: Int, accent: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = accent,
+        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.08f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = InkDark)
+            Spacer(Modifier.width(6.dp))
+            Text("$count", style = MaterialTheme.typography.labelSmall, color = InkSoft)
+        }
+    }
+}
+
+@Composable
+private fun StudyListCard(
+    list: StudyList,
+    active: Boolean,
+    entries: List<CharacterEntry>,
+    onOpen: () -> Unit,
+    onStudy: (() -> Unit)?,
+    onPracticeWords: (() -> Unit)?,
+    onPracticeWord: (String) -> Unit,
+    onMakeActive: () -> Unit,
+    onDuplicate: () -> Unit,
+    onExport: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menu by remember(list.id) { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (active) Mint.copy(alpha = 0.13f) else PaperWarm,
+        border = BorderStroke(
+            1.5.dp,
+            if (active) Mint.copy(alpha = 0.60f) else InkSoft.copy(alpha = 0.12f),
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clickable(onClick = onOpen),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(list.name, style = MaterialTheme.typography.titleMedium, color = InkDark)
+                        if (active) {
+                            Spacer(Modifier.width(6.dp))
+                            Pill("Active", Mint.copy(alpha = 0.45f))
+                        }
+                    }
+                    Text(list.summaryLabel(), style = MaterialTheme.typography.labelSmall, color = InkSoft)
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "List actions", tint = InkSoft)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Open") },
+                            leadingIcon = { Icon(Icons.Rounded.FormatListBulleted, contentDescription = null) },
+                            onClick = { menu = false; onOpen() },
+                        )
+                        if (!active) {
+                            DropdownMenuItem(
+                                text = { Text("Make active") },
+                                onClick = { menu = false; onMakeActive() },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Duplicate") },
+                            onClick = { menu = false; onDuplicate() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Export .txt") },
+                            leadingIcon = { Icon(Icons.Rounded.Download, contentDescription = null) },
+                            onClick = { menu = false; onExport() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null) },
+                            onClick = { menu = false; onDelete() },
+                        )
+                    }
+                }
+            }
+            if (entries.isNotEmpty()) {
+                Spacer(Modifier.height(9.dp))
+                GlyphRow(entries)
+            }
+            if (list.words.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                WordChips(list.words, onPracticeWord)
+            }
+            if (onStudy != null || onPracticeWords != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onStudy != null) {
+                        Button(
+                            onClick = onStudy,
+                            shape = CircleShape,
+                            modifier = Modifier.height(40.dp),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Study")
+                        }
+                    }
+                    if (onPracticeWords != null) {
+                        Button(
+                            onClick = onPracticeWords,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Peach.copy(alpha = 0.60f),
+                                contentColor = InkDark,
+                            ),
+                            modifier = Modifier.height(40.dp),
+                        ) {
+                            Icon(Icons.Rounded.TextFields, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Words")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WordChips(words: List<String>, onWord: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        words.take(8).forEach { word ->
+            Surface(
+                onClick = { onWord(word) },
+                shape = RoundedCornerShape(8.dp),
+                color = Sky.copy(alpha = 0.12f),
+            ) {
+                Text(
+                    word,
+                    fontSize = 14.sp,
+                    color = InkDark,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+        if (words.size > 8) {
+            Surface(shape = RoundedCornerShape(8.dp), color = Butter.copy(alpha = 0.45f)) {
+                Text(
+                    "+${words.size - 8}",
+                    fontSize = 11.sp,
+                    color = InkSoft,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlyphRow(entries: List<CharacterEntry>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        entries.take(9).forEach { entry ->
+            Surface(shape = RoundedCornerShape(8.dp), color = Paper) {
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    Text(entry.character, fontSize = 17.sp, color = InkDark)
+                }
+            }
+        }
+        if (entries.size > 9) {
+            Surface(shape = RoundedCornerShape(8.dp), color = Butter.copy(alpha = 0.45f)) {
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    Text("+${entries.size - 9}", fontSize = 10.sp, color = InkSoft)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, subtitle: String) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = InkDark)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = InkSoft)
+        }
+    }
+}
+
+@Composable
 fun StudyListDetailScreen(
-    list: StudyListRecord,
+    list: StudyList,
     allCharacters: List<CharacterEntry>,
+    active: Boolean = false,
     onRename: (String) -> Unit,
     onAdd: (CharacterEntry) -> Unit,
     onRemove: (CharacterEntry) -> Unit,
+    onStudy: () -> Unit = {},
+    onDrill: () -> Unit = {},
+    onPaper: () -> Unit = {},
+    onPracticeWords: () -> Unit = {},
+    onPracticeWord: (String) -> Unit = {},
+    onAddWord: (String) -> Unit = {},
+    onRemoveWord: (String) -> Unit = {},
+    onActivate: () -> Unit = {},
+    onExport: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var nameDraft by remember(list.id) { mutableStateOf(list.name) }
     var query by rememberSaveable { mutableStateOf("") }
-    val members = remember(list.characters, allCharacters) {
+    var wordDraft by rememberSaveable { mutableStateOf("") }
+    val members = remember(list.characterIds, allCharacters) {
         val byId = allCharacters.associateBy { it.id }
-        list.characters.mapNotNull { byId[it] }
+        list.characterIds.mapNotNull { byId[it] }
     }
-    val memberIds = remember(list.characters) { list.characters.toSet() }
+    val memberIds = remember(list.characterIds) { list.characterIds.toSet() }
     val candidates = remember(query, allCharacters, memberIds) {
         val needle = query.trim()
         if (needle.isBlank()) {
@@ -140,7 +546,9 @@ fun StudyListDetailScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .imePadding(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -160,11 +568,58 @@ fun StudyListDetailScreen(
             )
         }
         item {
-            Text(
-                "${members.size} ${if (members.size == 1) "character" else "characters"}",
-                style = MaterialTheme.typography.titleSmall,
-                color = InkDark,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    buildString {
+                        append("${members.size} ${if (members.size == 1) "character" else "characters"}")
+                        if (list.words.isNotEmpty()) {
+                            append(" · ${list.words.size} ${if (list.words.size == 1) "word" else "words"}")
+                        }
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = InkDark,
+                    modifier = Modifier.weight(1f),
+                )
+                if (active) {
+                    Pill("Active", Mint.copy(alpha = 0.45f))
+                } else {
+                    TextButton(onClick = onActivate) { Text("Make active") }
+                }
+            }
+        }
+        if (members.isNotEmpty() || list.words.isNotEmpty()) {
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (members.isNotEmpty()) {
+                        Button(onClick = onStudy, shape = RoundedCornerShape(50)) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Study")
+                        }
+                        OutlinedButton(onClick = onDrill, shape = RoundedCornerShape(50)) {
+                            Text("Drill")
+                        }
+                        OutlinedButton(onClick = onPaper, shape = RoundedCornerShape(50)) {
+                            Text("Paper")
+                        }
+                    }
+                    if (list.words.isNotEmpty()) {
+                        OutlinedButton(onClick = onPracticeWords, shape = RoundedCornerShape(50)) {
+                            Icon(Icons.Rounded.TextFields, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Words")
+                        }
+                    }
+                    OutlinedButton(onClick = onExport, shape = RoundedCornerShape(50)) {
+                        Icon(Icons.Rounded.Download, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Export")
+                    }
+                }
+            }
         }
         if (members.isEmpty()) {
             item {
@@ -228,6 +683,76 @@ fun StudyListDetailScreen(
                 OutlinedButton(onClick = { onAdd(entry) }, shape = RoundedCornerShape(50)) {
                     Text("Add")
                 }
+            }
+        }
+        item {
+            HorizontalDivider(color = InkSoft.copy(alpha = 0.14f))
+            Spacer(Modifier.height(8.dp))
+            Text("Words", style = MaterialTheme.typography.titleSmall, color = InkDark)
+        }
+        if (list.words.isNotEmpty()) {
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    list.words.forEach { word ->
+                        Surface(
+                            onClick = { onPracticeWord(word) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Sky.copy(alpha = 0.12f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(word, fontSize = 14.sp, color = InkDark)
+                                Spacer(Modifier.width(4.dp))
+                                IconButton(
+                                    onClick = { onRemoveWord(word) },
+                                    modifier = Modifier.size(22.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Remove $word",
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = wordDraft,
+                    onValueChange = { wordDraft = it.take(20) },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    placeholder = { Text("Add a word") },
+                )
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        val word = wordDraft.trim()
+                        if (word.isNotEmpty()) {
+                            onAddWord(word)
+                            wordDraft = ""
+                        }
+                    },
+                    enabled = wordDraft.isNotBlank(),
+                    shape = RoundedCornerShape(50),
+                ) { Text("Add word") }
+            }
+        }
+        item {
+            TextButton(onClick = onExport) {
+                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Export this list")
             }
         }
     }

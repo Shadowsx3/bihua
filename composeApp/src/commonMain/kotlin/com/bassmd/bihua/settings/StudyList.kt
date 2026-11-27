@@ -1,5 +1,6 @@
 package com.bassmd.bihua.settings
 
+import com.bassmd.bihua.content.CharacterEntry
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -181,6 +182,28 @@ object StudyLists {
             index++
         }
     }
+}
+
+/** A short human description used by Home, the list cards, and the tools sheet. */
+fun StudyList.summaryLabel(): String = buildList {
+    if (characterIds.isNotEmpty()) {
+        add("${characterIds.size} ${if (characterIds.size == 1) "character" else "characters"}")
+    }
+    if (words.isNotEmpty()) add("${words.size} ${if (words.size == 1) "word" else "words"}")
+    if (isEmpty()) add("empty")
+    add(source)
+}.joinToString(" · ")
+
+private fun StudyList.isEmpty(): Boolean = characterIds.isEmpty() && words.isEmpty()
+
+/**
+ * The plain-text form Android exports: one character per line, then any words
+ * not already present as glyphs. Importing the same file gives the same list.
+ */
+fun StudyLists.exportText(list: StudyList, characters: List<CharacterEntry>): String {
+    val byId = characters.associateBy { it.id }
+    val glyphs = list.characterIds.mapNotNull { byId[it]?.character }
+    return (glyphs + list.words.filterNot { it in glyphs }).joinToString("\n")
 }
 
 @OptIn(ExperimentalTime::class)

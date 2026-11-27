@@ -3,9 +3,9 @@ package com.bassmd.bihua.progress
 import com.bassmd.bihua.content.CharacterEntry
 
 /**
- * Which characters a session may draw from. Kept pure so the rules are tested
- * without a database: a study list restricts the pool, and skipped characters
- * stay out until their date passes.
+ * The queue rules shared by Android and iOS: a list-scoped session keeps only
+ * its own characters, skipped characters stay out, and pinned characters move
+ * to the front without changing the order inside each group.
  */
 object SessionFilter {
 

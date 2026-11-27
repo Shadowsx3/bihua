@@ -64,4 +64,24 @@ object StudyListPresets {
 
         return presets.values.toList()
     }
+
+    /**
+     * Everyday words drawn from the featured list, kept only when every glyph is
+     * in this course. Mirrors the word preset Android offers beside the
+     * character presets.
+     */
+    fun wordsForMode(mode: StudyMode, characters: List<CharacterEntry>): List<StudyListPreset> {
+        val glyphs = characters.mapTo(HashSet()) { it.character }
+        val joy = com.bassmd.bihua.content.FeaturedWords.forMode(mode)
+            .filter { word -> word.length >= 2 && word.all { ch -> ch.toString() in glyphs } }
+            .distinct()
+        if (joy.size < 4) return emptyList()
+        return listOf(
+            StudyListPreset(
+                name = "Everyday words",
+                description = "${joy.size} common, non-mature words from the course.",
+                words = joy,
+            ),
+        )
+    }
 }

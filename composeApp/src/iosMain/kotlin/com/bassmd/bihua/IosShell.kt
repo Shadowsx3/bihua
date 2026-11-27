@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -73,8 +74,17 @@ import com.bassmd.bihua.practice.SpellQuestScreen
 import com.bassmd.bihua.spellbook.IosQuestRepository
 import com.bassmd.bihua.settings.IosSettingsStore
 import com.bassmd.bihua.settings.IosStudyListStore
+import com.bassmd.bihua.settings.StudyList
+import com.bassmd.bihua.settings.StudyListImport
+import com.bassmd.bihua.settings.StudyListPresets
+import com.bassmd.bihua.settings.StudyTools
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.settings.currentLocalDate
+import com.bassmd.bihua.ui.StudyListDetailScreen
+import com.bassmd.bihua.ui.StudyListsOverviewScreen
+import com.bassmd.bihua.ui.components.StudyToolsSheet
+import com.bassmd.bihua.platform.IosFileImport
+import kotlinx.coroutines.launch
 import com.bassmd.bihua.ui.SettingsActions
 import com.bassmd.bihua.ui.SettingsBackupScope
 import com.bassmd.bihua.ui.SettingsScreen
@@ -95,9 +105,7 @@ import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressScreen
 import com.bassmd.bihua.learn.LearnScreen
 import com.bassmd.bihua.learn.NoRecommender
-import com.bassmd.bihua.ui.StudyListDetailScreen
 import com.bassmd.bihua.ui.StrokeOrderScreen
-import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.formatDuration
 import com.bassmd.bihua.ui.components.BihuaBackground
 import com.bassmd.bihua.ui.theme.BihuaTheme
@@ -162,7 +170,13 @@ internal object IosDesk {
         override suspend fun variants(character: String): Set<String> = emptySet()
     }
     var pendingWord: WordContext? = null
+    var pendingWords: List<WordContext>? = null
+    var pendingWordIndex = 0
+    var pendingDrillEntries: List<CharacterEntry> = emptyList()
+    var pendingPaperEntries: List<CharacterEntry> = emptyList()
     var pendingReviewIds: List<String>? = null
+    /** A short notice for list import/export results. */
+    var listNotice by mutableStateOf<String?>(null)
     /** Settings can request the Home tour; Home consumes the request. */
     var tourRequest by mutableStateOf(0)
     /** First run can open the real Data section after onboarding ends. */
@@ -237,6 +251,96 @@ fun IosRouteScreen(
                 epochDay = today.toEpochDays().toInt(),
             )
         }.getOrNull()
+    }
+    val scope = rememberCoroutineScope()
+
+    fun openWord(word: WordContext) {
+        IosDesk.pendingWords = null
+        IosDesk.pendingWord = word
+        onPush("word-practice")
+    }
+
+    fun practiceWordList(words: List<String>) {
+        val loaded = decorated.orEmpty()
+        scope.launch {
+            val resolved = words.distinct().mapNotNull { text ->
+                val chars = text.mapNotNull { char ->
+                    loaded.firstOrNull { it.character == char.toString() }
+                }
+                if (chars.isEmpty() || chars.size != text.length) return@mapNotNull null
+                IosDesk.content.word(mode, text)
+                    ?: WordContext(word = text, reading = "", meaning = "")
+            }
+            if (resolved.isEmpty()) {
+                IosDesk.listNotice = "Those words are not fully available in this script."
+            } else {
+                IosDesk.pendingWord = null
+                IosDesk.pendingWordIndex = 0
+                IosDesk.pendingWords = resolved
+                onPush("word-practice")
+            }
+        }
+    }
+
+    fun exportList(list: StudyList) {
+        val text = IosDesk.studyLists.exportText(list, decorated.orEmpty())
+        val safe = list.name.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifBlank { "bihua-list" }
+        val name = "$safe.txt"
+        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+            onShareFile("${Services.current.files.filesDir}/$name")
+            IosDesk.listNotice = "${list.name} exported."
+        } else {
+            IosDesk.listNotice = "${list.name} did not save."
+        }
+    }
+
+    fun beginListImport() {
+        val loaded = decorated.orEmpty()
+        IosFileImport.pending = { path ->
+            if (path == null) {
+                IosDesk.listNotice = "No file chosen."
+            } else {
+                val text = NSString.stringWithContentsOfFile(
+                    path = path,
+                    encoding = NSUTF8StringEncoding,
+                    error = null,
+                )
+                if (text == null) {
+                    IosDesk.listNotice = "That file could not be read. Try .txt, .csv, .tsv, or .json."
+                } else {
+                    val fileName = path.substringAfterLast('/')
+                    val parsed = StudyListImport.parse(text, fileName, loaded)
+                    val list = IosDesk.studyLists.importParsed(parsed)
+                    IosDesk.listNotice = if (list == null) {
+                        "No characters or words from ${mode.label} were found in that file."
+                    } else {
+                        "${list.name} is ready."
+                    }
+                }
+            }
+        }
+        onRequestFilePicker()
+    }
+
+    fun openWorksheet() {
+        val entries = decorated.orEmpty().take(12)
+        val data = WorksheetPdfData(
+            title = "Bihua practice sheet",
+            subtitle = "${mode.label} · write each character, then write it from memory.",
+            characters = entries.map { entry ->
+                WorksheetPdfCharacter(
+                    character = entry.character,
+                    reading = entry.reading,
+                    meaning = entry.meaning,
+                )
+            },
+        )
+        val text = kotlinx.serialization.json.Json { encodeDefaults = true }
+            .encodeToString(WorksheetPdfData.serializer(), data)
+        val name = "bihua-worksheet-tools.json"
+        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+            onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
+        }
     }
 
     if (routeId == "quest") {
@@ -323,15 +427,64 @@ fun IosRouteScreen(
     }
     if (routeId == "lists") {
         Themed(settings.themeMode) {
-            StudyListsOverviewScreen(
-                lists = IosDesk.studyLists.lists,
-                onCreate = {
-                    val list = IosDesk.studyLists.create(mode)
-                    onPush("list/${list.id}")
+            val loaded = decorated
+            if (loaded == null) {
+                Loading()
+            } else {
+                StudyListsOverviewScreen(
+                    lists = IosDesk.studyLists.lists,
+                    characters = loaded,
+                    mode = mode,
+                    activeId = IosDesk.studyLists.activeId,
+                    characterPresets = remember(mode, loaded) {
+                        StudyListPresets.forMode(mode, loaded)
+                    },
+                    wordPresets = remember(mode, loaded) {
+                        StudyListPresets.wordsForMode(mode, loaded)
+                    },
+                    onCreate = {
+                        val list = IosDesk.studyLists.create()
+                        onPush("list/${list.id}")
+                    },
+                    onOpen = { list -> onPush("list/${list.id}") },
+                    onDelete = { list ->
+                        IosDesk.studyLists.delete(list.id)
+                        IosDesk.listNotice = "${list.name} deleted."
+                    },
+                    onActivate = { list ->
+                        IosDesk.studyLists.activate(list.id)
+                        IosDesk.listNotice = "${list.name} is now where Add to list saves."
+                    },
+                    onDuplicate = { list ->
+                        IosDesk.studyLists.duplicate(list.id)
+                        IosDesk.listNotice = "${list.name} copied."
+                    },
+                    onExport = { list -> exportList(list) },
+                    onImport = { beginListImport() },
+                    onAddPreset = { preset ->
+                        IosDesk.studyLists.addPreset(preset)
+                        IosDesk.listNotice = "${preset.name} is ready."
+                    },
+                    onStudy = { list ->
+                        IosDesk.pendingReviewIds = list.characterIds
+                        onPush("review")
+                    },
+                    onPracticeWords = { list -> practiceWordList(list.words) },
+                    onPracticeWord = { word -> practiceWordList(listOf(word)) },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+        }
+        IosDesk.listNotice?.let { notice ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { IosDesk.listNotice = null },
+                title = { Text("Study lists") },
+                text = { Text(notice) },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = { IosDesk.listNotice = null },
+                    ) { Text("OK") }
                 },
-                onOpen = { list -> onPush("list/${list.id}") },
-                onDelete = { list -> IosDesk.studyLists.delete(list.id) },
-                modifier = Modifier.padding(bottom = 8.dp),
             )
         }
         return
@@ -347,12 +500,33 @@ fun IosRouteScreen(
                 StudyListDetailScreen(
                     list = list,
                     allCharacters = loaded,
+                    active = list.id == IosDesk.studyLists.activeId,
                     onRename = { name -> IosDesk.studyLists.rename(id, name) },
                     onAdd = { entry ->
                         IosDesk.studyLists.add(id, entry.id)
                         IosDesk.sfx.play(IosSfx.Effect.ADD)
                     },
                     onRemove = { entry -> IosDesk.studyLists.remove(id, entry.id) },
+                    onStudy = {
+                        IosDesk.pendingReviewIds = list.characterIds
+                        onPush("review")
+                    },
+                    onDrill = {
+                        IosDesk.pendingDrillEntries =
+                            IosDesk.studyLists.charactersIn(list, loaded)
+                        onPush("drill-list")
+                    },
+                    onPaper = {
+                        IosDesk.pendingPaperEntries =
+                            IosDesk.studyLists.charactersIn(list, loaded)
+                        onPush("paper-list")
+                    },
+                    onPracticeWords = { practiceWordList(list.words) },
+                    onPracticeWord = { word -> practiceWordList(listOf(word)) },
+                    onAddWord = { word -> IosDesk.studyLists.addWord(id, word) },
+                    onRemoveWord = { word -> IosDesk.studyLists.removeWord(id, word) },
+                    onActivate = { IosDesk.studyLists.activate(id) },
+                    onExport = { exportList(list) },
                 )
             }
         }
@@ -388,6 +562,26 @@ fun IosRouteScreen(
         }
         return
     }
+    if (routeId == "paper-list") {
+        Themed(settings.themeMode, maxWidth = 900.dp) {
+            val entries = IosDesk.pendingPaperEntries
+            if (entries.isEmpty()) {
+                Loading()
+            } else {
+                PaperDrillScreen(
+                    entries = entries,
+                    mode = mode,
+                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    speechEnabled = settings.readAloud,
+                    onClose = {
+                        IosDesk.pendingPaperEntries = emptyList()
+                        onPop()
+                    },
+                )
+            }
+        }
+        return
+    }
     if (routeId?.startsWith("paper/") == true) {
         val id = routeId.removePrefix("paper/")
         Themed(settings.themeMode, maxWidth = 900.dp) {
@@ -401,6 +595,34 @@ fun IosRouteScreen(
                     onSpeak = { text -> IosDesk.speech.speak(text, mode) },
                     speechEnabled = settings.readAloud,
                     onClose = onPop,
+                )
+            }
+        }
+        return
+    }
+    if (routeId == "drill-list") {
+        Themed(settings.themeMode, maxWidth = 900.dp) {
+            val entries = IosDesk.pendingDrillEntries
+            if (entries.isEmpty()) {
+                Loading()
+            } else {
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                DrillScreen(
+                    entries = entries,
+                    mode = mode,
+                    brush = settings.brush,
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    showStrokeNumbers = settings.showStrokeNumbers,
+                    writingSize = settings.writingSize,
+                    allowFinger = settings.allowFingerDrawing,
+                    recognitionService = reader,
+                    onClose = {
+                        IosDesk.pendingDrillEntries = emptyList()
+                        onPop()
+                    },
                 )
             }
         }
@@ -434,11 +656,14 @@ fun IosRouteScreen(
     }
     if (routeId == "word-practice") {
         Themed(settings.themeMode) {
-            val word = IosDesk.pendingWord
+            val queue = IosDesk.pendingWords
+                ?: IosDesk.pendingWord?.let { listOf(it) }
             val loaded = characters
-            if (word == null || loaded == null) {
+            if (queue.isNullOrEmpty() || loaded == null) {
                 Loading()
             } else {
+                var index by remember(queue) { mutableIntStateOf(IosDesk.pendingWordIndex) }
+                val word = queue.getOrNull(index) ?: queue.first()
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
                     IosInkReader(onRequestInkCheck)
                 }
@@ -446,6 +671,12 @@ fun IosRouteScreen(
                     loaded
                         .filter { word.word.contains(it.character) }
                         .sortedBy { word.word.indexOf(it.character) }
+                }
+                val closeWord = {
+                    IosDesk.pendingWord = null
+                    IosDesk.pendingWords = null
+                    IosDesk.pendingWordIndex = 0
+                    onPop()
                 }
                 PracticeWordScreen(
                     word = word,
@@ -461,7 +692,18 @@ fun IosRouteScreen(
                     speechEnabled = settings.readAloud,
                     recognitionService = reader,
                     onCompleted = { IosDesk.progress.recordWordPractice(mode, word) },
-                    onBack = onPop,
+                    position = if (queue.size > 1) "${index + 1} of ${queue.size}" else null,
+                    nextLabel = if (index == queue.lastIndex) "Done" else "Next word",
+                    onNext = {
+                        if (index < queue.lastIndex) {
+                            index++
+                        } else {
+                            closeWord()
+                        }
+                    },
+                    onAddToList = { IosDesk.studyLists.toggleWord(word.word) },
+                    addedToList = IosDesk.studyLists.containsWord(word.word),
+                    onBack = closeWord,
                 )
             }
         }
@@ -502,10 +744,7 @@ fun IosRouteScreen(
                     characters = loaded,
                     speechEnabled = settings.readAloud,
                     onSpeak = { text -> IosDesk.speech.speak(text, mode) },
-                    onPracticeWord = { word ->
-                        IosDesk.pendingWord = word
-                        onPush("word-practice")
-                    },
+                    onPracticeWord = { word -> openWord(word) },
                     onOpenCharacter = { id -> onPush("character/$id") },
                     showTitle = false,
                     recentRevision = revision,
@@ -524,8 +763,14 @@ fun IosRouteScreen(
                 val items = remember(loaded, pending, settings) {
                     loaded
                         .let { all ->
-                            pending?.let { ids -> all.filter { it.id in ids } }
-                                ?: IosDesk.progress.dueCards(all, settings, limit = 20)
+                            pending?.let { ids ->
+                                IosDesk.progress.sessionItems(
+                                    all,
+                                    settings,
+                                    limit = 20,
+                                    onlyIds = ids.toSet(),
+                                )
+                            } ?: IosDesk.progress.dueCards(all, settings, limit = 20)
                         }
                         .map { entry ->
                             entry.toLearnItem(IosDesk.progress.stateFor(entry.id)?.reps ?: 0)
@@ -660,6 +905,9 @@ fun IosRouteScreen(
                         mnemonic = mnemonic,
                         palacePegs = IosDesk.progress.palacePegs(mode.name),
                         inStudyList = IosDesk.studyLists.contains(entry.id),
+                        pinned = entry.id in settings.priorityIds,
+                        skipped = settings.isSkipped(entry.id),
+                        suspended = entry.id in settings.suspendedIds,
                         includeMature = settings.includeMatureContent,
                         onStrokeOrder = { onPush("stroke/${entry.id}") },
                         onCompare = { onPush("compare/${entry.id}") },
@@ -675,20 +923,43 @@ fun IosRouteScreen(
                             IosDesk.sfx.play(IosSfx.Effect.POP)
                         },
                         onToggleStudyList = {
-                            val added = IosDesk.studyLists.toggle(entry.id, mode)
+                            val added = IosDesk.studyLists.toggle(entry.id)
                             IosDesk.sfx.play(if (added) IosSfx.Effect.ADD else IosSfx.Effect.TICK)
                         },
                         onSetStatus = { status ->
                             IosDesk.progress.setStatus(entry.id, status)
                             IosDesk.sfx.play(IosSfx.Effect.TICK)
                         },
+                        onTogglePin = {
+                            IosDesk.store.updateSettings {
+                                it.copy(priorityIds = StudyTools.setPriority(
+                                    it.priorityIds,
+                                    entry.id,
+                                    entry.id !in it.priorityIds,
+                                ))
+                            }
+                            IosDesk.sfx.play(IosSfx.Effect.TICK)
+                        },
+                        onSkip = {
+                            IosDesk.store.updateSettings {
+                                if (it.isSkipped(entry.id)) {
+                                    it.copy(skippedUntil = StudyTools.resume(it.skippedUntil, entry.id))
+                                } else {
+                                    it.copy(skippedUntil = StudyTools.skipToday(it.skippedUntil, entry.id, it.today()))
+                                }
+                            }
+                            IosDesk.sfx.play(IosSfx.Effect.TICK)
+                        },
+                        onSuspend = {
+                            IosDesk.store.updateSettings {
+                                it.withSuspended(entry.id, entry.id !in it.suspendedIds)
+                            }
+                            IosDesk.sfx.play(IosSfx.Effect.TICK)
+                        },
                         onMatureChange = { include ->
                             IosDesk.store.updateSettings { it.copy(includeMatureContent = include) }
                         },
-                        onOpenWord = { word ->
-                            IosDesk.pendingWord = word
-                            onPush("word-practice")
-                        },
+                        onOpenWord = { word -> openWord(word) },
                         onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
                         onSaveMnemonic = { saved -> IosDesk.progress.saveMnemonic(saved) },
                     )
@@ -732,6 +1003,15 @@ fun IosRouteScreen(
         }
         var showTour by rememberSaveable { mutableStateOf(false) }
         var tourStep by rememberSaveable { mutableIntStateOf(0) }
+        var showStudyTools by remember { mutableStateOf(false) }
+        val studyEntries = IosDesk.studyLists.activeCharacters(loaded)
+        val hiddenToday = settings.skippedIdsToday(settings.today())
+        val suspendedEntries = loaded.filter { it.id in settings.suspendedIds }
+        val skippedEntries = loaded.filter { it.id in hiddenToday && it.id !in settings.suspendedIds }
+        val pinnedEntries = loaded.filter { it.id in settings.priorityIds }
+        val studyMemoryLevels = remember(revision, studyEntries) {
+            IosDesk.progress.memoryLevels(studyEntries.map { it.id })
+        }
         LaunchedEffect(IosDesk.tourRequest) {
             if (IosDesk.tourRequest > 0) {
                 IosDesk.tourRequest = 0
@@ -761,20 +1041,41 @@ fun IosRouteScreen(
                     onOpenSettings = { onSelectTab(IosRoute.SETTINGS.id) },
                     onStudy = { onPush("review") },
                     onBrowse = { onSelectTab(IosRoute.CHARACTERS.id) },
-                    onStudyList = { onPush("lists") },
+                    studyList = studyEntries,
+                    activeListName = IosDesk.studyLists.active?.name.orEmpty(),
+                    onStudyList = {
+                        IosDesk.pendingReviewIds = studyEntries.map { it.id }
+                        onPush("review")
+                    },
+                    onOpenStudyLists = { onPush("lists") },
+                    onDrill = {
+                        if (studyEntries.isNotEmpty()) {
+                            IosDesk.pendingDrillEntries = studyEntries
+                            onPush("drill-list")
+                        }
+                    },
+                    onPaper = {
+                        if (studyEntries.isNotEmpty()) {
+                            IosDesk.pendingPaperEntries = studyEntries
+                            onPush("paper-list")
+                        }
+                    },
+                    pinnedCount = pinnedEntries.size,
+                    skippedCount = skippedEntries.size,
+                    suspendedCount = suspendedEntries.size,
+                    skippedIds = hiddenToday,
+                    onOpenStudyTools = { showStudyTools = true },
+                    onOpenQuest = { onPush("quest") },
+                    showMnemonicPalace = false,
+                    onOpenMnemonicPalace = {},
                     onPractice = { onSelectTab(IosRoute.PRACTICE.id) },
                     onOpenCharacter = { entry -> onPush("character/${entry.id}") },
-                    onPracticeWord = { word ->
-                        IosDesk.pendingWord = word
-                        onPush("word-practice")
-                    },
+                    onPracticeWord = { word -> openWord(word) },
                     featuredWord = featured,
                     speechEnabled = settings.readAloud,
                     reduceMotion = settings.reduceMotion,
                     onSpeak = { text -> IosDesk.speech.speak(text, mode) },
-                    onOpenQuest = { onPush("quest") },
-                    onOpenMnemonicPalace = {},
-                    showStudyTools = false,
+                    showStudyTools = true,
                     showSpellQuest = true,
                     showTourInvite = !settings.tourInviteDismissed,
                     tourInvite = { compact ->
@@ -788,6 +1089,89 @@ fun IosRouteScreen(
                             compact = compact,
                         )
                     },
+                )
+            }
+            if (showStudyTools) {
+                StudyToolsSheet(
+                    mode = mode,
+                    studyList = studyEntries,
+                    pinned = pinnedEntries,
+                    skipped = skippedEntries,
+                    suspended = suspendedEntries,
+                    activeListName = IosDesk.studyLists.active?.name.orEmpty(),
+                    memoryLevels = studyMemoryLevels,
+                    onSetMemoryLevel = { entry, level ->
+                        IosDesk.progress.setMemoryLevel(entry, level)
+                    },
+                    onStudyList = {
+                        showStudyTools = false
+                        IosDesk.pendingReviewIds = studyEntries.map { it.id }
+                        onPush("review")
+                    },
+                    onDrillList = {
+                        showStudyTools = false
+                        IosDesk.pendingDrillEntries = studyEntries
+                        onPush("drill-list")
+                    },
+                    onPaperList = {
+                        showStudyTools = false
+                        IosDesk.pendingPaperEntries = studyEntries
+                        onPush("paper-list")
+                    },
+                    onRemoveFromStudyList = { entry ->
+                        IosDesk.studyLists.active?.let { list ->
+                            IosDesk.studyLists.remove(list.id, entry.id)
+                        }
+                    },
+                    onClearStudyList = {
+                        IosDesk.studyLists.active?.let { list ->
+                            IosDesk.studyLists.clear(list.id)
+                        }
+                    },
+                    onUnpin = { entry ->
+                        IosDesk.store.updateSettings {
+                            it.copy(priorityIds = it.priorityIds - entry.id)
+                        }
+                    },
+                    onResume = { entry ->
+                        IosDesk.store.updateSettings {
+                            it.copy(skippedUntil = StudyTools.resume(it.skippedUntil, entry.id))
+                        }
+                    },
+                    onResumeAll = {
+                        val ids = skippedEntries.map { it.id }
+                        IosDesk.store.updateSettings {
+                            it.copy(skippedUntil = StudyTools.resumeAll(it.skippedUntil, ids))
+                        }
+                    },
+                    onResumeSuspended = { entry ->
+                        IosDesk.store.updateSettings {
+                            it.copy(suspendedIds = it.suspendedIds - entry.id)
+                        }
+                    },
+                    onResumeAllSuspended = {
+                        val ids = suspendedEntries.map { it.id }.toSet()
+                        IosDesk.store.updateSettings {
+                            it.copy(suspendedIds = it.suspendedIds - ids)
+                        }
+                    },
+                    onOpenCharacter = { entry ->
+                        showStudyTools = false
+                        onPush("character/${entry.id}")
+                    },
+                    onOpenStudyLists = {
+                        showStudyTools = false
+                        onPush("lists")
+                    },
+                    onOpenQuest = {
+                        showStudyTools = false
+                        onPush("quest")
+                    },
+                    onOpenWorksheet = {
+                        showStudyTools = false
+                        openWorksheet()
+                    },
+                    onDismiss = { showStudyTools = false },
                 )
             }
             if (showTour) {

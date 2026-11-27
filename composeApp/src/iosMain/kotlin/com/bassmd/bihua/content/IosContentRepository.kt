@@ -107,12 +107,17 @@ class IosContentRepository {
             .orEmpty()
     }
 
+    /** Resolves a word by its text, for list word practice. */
+    suspend fun word(mode: StudyMode, text: String): WordContext? =
+        withContext(Dispatchers.Default) {
+            load(mode).words.firstOrNull { it.word == text }?.toContext()
+        }
+
     suspend fun featuredWord(
         mode: StudyMode,
         epochDay: Int,
         includeMature: Boolean = false,
-    ): WordContext? = withContext(Dispatchers.Default) {
-        val words = runCatching { load(mode).words }.getOrDefault(emptyList())
+    ): WordContext? = withContext(Dispatchers.Default) {        val words = runCatching { load(mode).words }.getOrDefault(emptyList())
             .filter { !it.mature || includeMature }
             .filter { it.level != null && it.level <= 2 }
         if (words.isEmpty()) return@withContext null

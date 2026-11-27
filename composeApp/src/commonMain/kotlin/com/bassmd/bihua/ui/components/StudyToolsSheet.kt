@@ -2,7 +2,6 @@
 
 package com.bassmd.bihua.ui.components
 
-import com.bassmd.bihua.ui.displayReading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,8 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Print
@@ -37,20 +36,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.progress.MemoryLevel
+import com.bassmd.bihua.ui.displayReading
+import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
-import com.bassmd.bihua.ui.theme.Butter
-import com.bassmd.bihua.ui.theme.Paper
-import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Lilac
 import com.bassmd.bihua.ui.theme.Mint
+import com.bassmd.bihua.ui.theme.Paper
+import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
 
 /**
  * One place to see and undo the study tools: study list, pins, one-day skips,
- * and permanent suspensions. They are written from a character's detail pane,
- * which makes them easy to forget: the sheet is the only surface that shows the
- * whole set, and the only way to clear it.
+ * permanent suspensions, and manual memory levels. They are written from a
+ * character's detail pane, which makes them easy to forget: the sheet is the
+ * only surface that shows the whole set, and the only way to clear it.
+ *
+ * The screen is shared. Each platform supplies the real store callbacks, so
+ * Android's SQLite cards and iOS's local progress file behave the same here.
  */
 @Composable
 fun StudyToolsSheet(
@@ -69,10 +73,15 @@ fun StudyToolsSheet(
     onResumeSuspended: (CharacterEntry) -> Unit,
     onResumeAllSuspended: () -> Unit,
     onOpenCharacter: (CharacterEntry) -> Unit,
+    activeListName: String = "",
+    memoryLevels: Map<String, MemoryLevel> = emptyMap(),
+    onSetMemoryLevel: ((CharacterEntry, MemoryLevel?) -> Unit)? = null,
+    onDrillList: (() -> Unit)? = null,
+    onPaperList: (() -> Unit)? = null,
     onOpenStudyLists: () -> Unit = {},
     onOpenQuest: () -> Unit = {},
-    onOpenMnemonicStudio: () -> Unit = {},
-    onOpenWorksheet: () -> Unit = {},
+    onOpenMnemonicStudio: (() -> Unit)? = null,
+    onOpenWorksheet: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -97,62 +106,64 @@ fun StudyToolsSheet(
 
             Spacer(Modifier.height(14.dp))
             Surface(
-                    onClick = onOpenQuest,
-                    enabled = !preparingInk,
-                    shape = RoundedCornerShape(16.dp),
-                    color = Mint.copy(alpha = if (preparingInk) 0.10f else 0.18f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Rounded.Explore,
-                            contentDescription = null,
-                            tint = InkDark.copy(alpha = if (preparingInk) 0.4f else 1f),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "Spell quest",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = InkDark.copy(alpha = if (preparingInk) 0.4f else 1f),
-                            )
-                            Text(
-                                "An endless road · write to cast, nothing graded",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkSoft,
-                            )
-                        }
-                        if (!preparingInk) {
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = InkSoft)
-                        }
-                    }
-                }
-
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                onClick = onOpenMnemonicStudio,
+                onClick = onOpenQuest,
+                enabled = !preparingInk,
                 shape = RoundedCornerShape(16.dp),
-                color = Lilac.copy(alpha = 0.18f),
+                color = Mint.copy(alpha = if (preparingInk) 0.10f else 0.18f),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = InkDark)
+                    Icon(
+                        Icons.Rounded.Explore,
+                        contentDescription = null,
+                        tint = InkDark.copy(alpha = if (preparingInk) 0.4f else 1f),
+                    )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Mnemonic palace", style = MaterialTheme.typography.titleSmall, color = InkDark)
                         Text(
-                            "A picture for a stubborn character",
+                            "Spell quest",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = InkDark.copy(alpha = if (preparingInk) 0.4f else 1f),
+                        )
+                        Text(
+                            "An endless road · write to cast, nothing graded",
                             style = MaterialTheme.typography.labelSmall,
                             color = InkSoft,
                         )
                     }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = InkSoft)
+                    if (!preparingInk) {
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = InkSoft)
+                    }
+                }
+            }
+
+            onOpenMnemonicStudio?.let { openStudio ->
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    onClick = openStudio,
+                    shape = RoundedCornerShape(16.dp),
+                    color = Lilac.copy(alpha = 0.18f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.AutoStories, contentDescription = null, tint = InkDark)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Mnemonic palace", style = MaterialTheme.typography.titleSmall, color = InkDark)
+                            Text(
+                                "A picture for a stubborn character",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkSoft,
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = InkSoft)
+                    }
                 }
             }
 
@@ -181,28 +192,30 @@ fun StudyToolsSheet(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-            Surface(
-                onClick = onOpenWorksheet,
-                shape = RoundedCornerShape(16.dp),
-                color = Butter.copy(alpha = 0.24f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            onOpenWorksheet?.let { openWorksheet ->
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    onClick = openWorksheet,
+                    shape = RoundedCornerShape(16.dp),
+                    color = Butter.copy(alpha = 0.24f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(Icons.Rounded.Print, contentDescription = null, tint = InkDark)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Character PDF", style = MaterialTheme.typography.titleSmall, color = InkDark)
-                        Text(
-                            "A4 or Letter · trace, write, print",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = InkSoft,
-                        )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Print, contentDescription = null, tint = InkDark)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Character PDF", style = MaterialTheme.typography.titleSmall, color = InkDark)
+                            Text(
+                                "A4 or Letter · trace, write, print",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkSoft,
+                            )
+                        }
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = InkSoft)
                     }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = InkSoft)
                 }
             }
 
@@ -210,10 +223,13 @@ fun StudyToolsSheet(
                 title = "Study list",
                 count = studyList.size,
                 empty = "No characters yet. Add one from any character's detail pane to practice it outside the schedule.",
+                subtitle = activeListName.takeIf { it.isNotBlank() }?.let { "Active: $it" },
                 actions = {
                     if (studyList.isNotEmpty()) {
                         TextButton(onClick = onClearStudyList) { Text("Clear") }
                         TextButton(onClick = onStudyList) { Text("Study") }
+                        onDrillList?.let { TextButton(onClick = it) { Text("Drill") } }
+                        onPaperList?.let { TextButton(onClick = it) { Text("Paper") } }
                     }
                 },
             ) {
@@ -221,9 +237,26 @@ fun StudyToolsSheet(
                     StudyToolRow(
                         entry = entry,
                         action = "Remove",
+                        level = memoryLevels[entry.id],
                         onAction = { onRemoveFromStudyList(entry) },
                         onOpen = { onOpenCharacter(entry) },
                     )
+                }
+            }
+
+            onSetMemoryLevel?.let { setLevel ->
+                StudyToolSection(
+                    title = "Memory levels",
+                    count = studyList.size,
+                    empty = "Add a character to the list to set how solid it feels.",
+                ) {
+                    studyList.forEach { entry ->
+                        MemoryLevelRow(
+                            entry = entry,
+                            level = memoryLevels[entry.id],
+                            onSet = { level -> setLevel(entry, level) },
+                        )
+                    }
                 }
             }
 
@@ -236,6 +269,7 @@ fun StudyToolsSheet(
                     StudyToolRow(
                         entry = entry,
                         action = "Unpin",
+                        level = memoryLevels[entry.id],
                         onAction = { onUnpin(entry) },
                         onOpen = { onOpenCharacter(entry) },
                     )
@@ -256,6 +290,7 @@ fun StudyToolsSheet(
                     StudyToolRow(
                         entry = entry,
                         action = "Resume",
+                        level = memoryLevels[entry.id],
                         onAction = { onResume(entry) },
                         onOpen = { onOpenCharacter(entry) },
                     )
@@ -276,6 +311,7 @@ fun StudyToolsSheet(
                     StudyToolRow(
                         entry = entry,
                         action = "Resume",
+                        level = memoryLevels[entry.id],
                         onAction = { onResumeSuspended(entry) },
                         onOpen = { onOpenCharacter(entry) },
                     )
@@ -284,7 +320,8 @@ fun StudyToolsSheet(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                "A one-day skip ends at your day boundary. A suspended character stays out until you resume it. Memory and XP are not changed by pinning, skipping, or the list.",
+                "A one-day skip ends at your day boundary. A suspended character stays out until you resume it. " +
+                    "Memory and XP are not changed by pinning, skipping, or the list.",
                 style = MaterialTheme.typography.bodySmall,
                 color = InkSoft,
             )
@@ -297,6 +334,7 @@ private fun StudyToolSection(
     title: String,
     count: Int,
     empty: String,
+    subtitle: String? = null,
     actions: @Composable () -> Unit = {},
     rows: @Composable () -> Unit,
 ) {
@@ -305,12 +343,16 @@ private fun StudyToolSection(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = InkDark,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = InkDark,
+            )
+            subtitle?.let {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = InkSoft)
+            }
+        }
         if (count > 0) {
             Text("$count", style = MaterialTheme.typography.labelLarge, color = InkSoft)
         }
@@ -328,6 +370,7 @@ private fun StudyToolSection(
 private fun StudyToolRow(
     entry: CharacterEntry,
     action: String,
+    level: MemoryLevel?,
     onAction: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -369,9 +412,71 @@ private fun StudyToolRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                level?.let {
+                    Text(
+                        it.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkSoft,
+                    )
+                }
             }
             TextButton(onClick = onAction) { Text(action) }
         }
     }
 }
 
+@Composable
+private fun MemoryLevelRow(
+    entry: CharacterEntry,
+    level: MemoryLevel?,
+    onSet: (MemoryLevel?) -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Paper,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(entry.character, fontSize = 22.sp, color = InkDark)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                displayReading(entry.reading, entry.mode).ifBlank { entry.meaning },
+                style = MaterialTheme.typography.labelMedium,
+                color = InkSoft,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            LevelChip("Auto", selected = level == null, onClick = { onSet(null) })
+            MemoryLevel.entries.forEach { option ->
+                Spacer(Modifier.width(4.dp))
+                LevelChip(option.label, selected = level == option, onClick = { onSet(option) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun LevelChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) Mint.copy(alpha = 0.55f) else PaperWarm,
+        modifier = Modifier.size(width = 44.dp, height = 30.dp),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                label.take(4),
+                fontSize = 10.sp,
+                color = InkDark,
+                maxLines = 1,
+            )
+        }
+    }
+}

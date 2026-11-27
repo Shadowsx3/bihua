@@ -800,6 +800,7 @@ fun BihuaApp(
     var sessionItems by remember { mutableStateOf<List<LearnItem>>(emptyList()) }
     var compareEntries by remember { mutableStateOf<List<CharacterEntry>>(emptyList()) }
     var drillOpen by remember { mutableStateOf(false) }
+    var drillEntries by remember { mutableStateOf<List<CharacterEntry>>(emptyList()) }
     var paperEntries by remember { mutableStateOf<List<CharacterEntry>>(emptyList()) }
     var sessionXp by remember { mutableIntStateOf(0) }
     var sessionLevelUp by remember { mutableStateOf(false) }
@@ -1758,7 +1759,7 @@ fun BihuaApp(
         BihuaBackground(decorated = false) {
             BihuaLocals(repository, progressStore, settings) {
                 com.bassmd.bihua.practice.DrillScreen(
-                    entries = studyEntries,
+                    entries = drillEntries.ifEmpty { studyEntries },
                     mode = mode,
                     recognitionService = handwriting,
                     brush = settings.brush,
@@ -2354,9 +2355,28 @@ fun BihuaApp(
             pinned = pinnedEntries,
             skipped = skippedEntries,
             suspended = suspendedEntries,
+            activeListName = StudyLists.active(settings)?.name.orEmpty(),
+            memoryLevels = studyEntries.mapNotNull { entry ->
+                memoryLevels[entry.id]?.let { entry.id to it }
+            }.toMap(),
+            onSetMemoryLevel = { entry, level ->
+                scope.launch {
+                    progressStore.setMemoryLevel(entry, settings, level)
+                    progressVersion++
+                }
+            },
             onStudyList = {
                 showStudyTools = false
                 startSession(studyEntries.map { it.id }.toSet())
+            },
+            onDrillList = {
+                showStudyTools = false
+                drillEntries = studyEntries
+                drillOpen = true
+            },
+            onPaperList = {
+                showStudyTools = false
+                paperEntries = studyEntries
             },
             onRemoveFromStudyList = toggleStudyList,
             onClearStudyList = {

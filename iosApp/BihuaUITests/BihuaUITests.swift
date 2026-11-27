@@ -471,6 +471,24 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
     }
 
+    func testStudyToolsSheetOpensRealActions() {
+        let app = launch()
+        let manage = containing(app, "Manage study tools")
+        XCTAssertTrue(manage.waitForExistence(timeout: 15))
+        for _ in 0..<8 where !manage.isHittable {
+            app.swipeUp()
+        }
+        usleep(600_000)
+        manage.tap()
+        XCTAssertTrue(app.staticTexts["Study tools"].waitForExistence(timeout: 10))
+        usleep(800_000)
+        let namedLists = containing(app, "Named study lists")
+        XCTAssertTrue(namedLists.waitForExistence(timeout: 5))
+        namedLists.tap()
+        XCTAssertTrue(app.buttons["New list"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Import"].exists)
+    }
+
     func testStudyListCanBeCreatedAndFilled() {
         let app = launch(["-push", "lists"])
         XCTAssertTrue(app.buttons["New list"].waitForExistence(timeout: 15))

@@ -87,9 +87,51 @@ class IosProgressMetricsTest {
         assertTrue(store.averageInterval(listOf(entry)) > 0f)
     }
 
-    private fun entry() = CharacterEntry(
-        id = "han-1",
-        character = "汉",
+    @Test
+    fun manualMemoryLevelsAreRealAndClearable() {
+        val entry = entry()
+        store.setMemoryLevel(entry, MemoryLevel.SOLID)
+        assertEquals(MemoryLevel.SOLID, store.memoryLevel(entry.id))
+        assertEquals(mapOf(entry.id to MemoryLevel.SOLID), store.memoryLevels(listOf(entry.id)))
+
+        store.setMemoryLevel(entry, null)
+        assertEquals(null, store.memoryLevel(entry.id))
+        assertEquals(0, store.totalReviews)
+    }
+
+    @Test
+    fun skipsAndPinsShapeTheSharedSession() {
+        val a = entry(id = "han-a", glyph = "汉")
+        val b = entry(id = "han-b", glyph = "字")
+        val c = entry(id = "han-c", glyph = "学")
+        store.setStatus(a.id, com.bassmd.bihua.content.StudyStatus.REVIEW)
+        store.setStatus(b.id, com.bassmd.bihua.content.StudyStatus.REVIEW)
+
+        val pinned = AppSettings(priorityIds = setOf(b.id))
+        val ordered = store.sessionItems(listOf(a, b, c), pinned, limit = 10)
+        assertEquals(b.id, ordered.first().id)
+
+        val skippedToday = pinned.today().toString()
+        val skipped = pinned.copy(skippedUntil = mapOf(a.id to skippedToday))
+        assertTrue(store.sessionItems(listOf(a, b, c), skipped, limit = 10).none { it.id == a.id })
+        assertEquals(1, store.dueCount(listOf(a, b, c), skipped))
+
+        // A list-scoped session keeps every list character, even a new one.
+        val listOnly = store.sessionItems(
+            listOf(a, b, c),
+            pinned,
+            limit = 10,
+            onlyIds = setOf(a.id, b.id, c.id),
+        )
+        assertEquals(setOf(a.id, b.id, c.id), listOnly.map { it.id }.toSet())
+    }
+
+    private fun entry(
+        id: String = "han-1",
+        glyph: String = "汉",
+    ) = CharacterEntry(
+        id = id,
+        character = glyph,
         reading = "han4",
         meaning = "Han",
         mode = StudyMode.SIMPLIFIED,

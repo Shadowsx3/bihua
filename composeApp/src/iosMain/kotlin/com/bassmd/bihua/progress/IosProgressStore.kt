@@ -152,20 +152,41 @@ class IosProgressStore(
         characters: List<CharacterEntry>,
         settings: AppSettings,
         limit: Int = 60,
+    ): List<CharacterEntry> = sessionItems(characters, settings, limit)
+
+    /**
+     * The Android session rules on iOS: skipped and suspended characters stay
+     * out, pinned characters lead, and a list-scoped session keeps every list
+     * character regardless of the new-card limit.
+     */
+    fun sessionItems(
+        characters: List<CharacterEntry>,
+        settings: AppSettings,
+        limit: Int = 60,
+        onlyIds: Set<String>? = null,
     ): List<CharacterEntry> {
         val now = nowMs()
+        val skipped = settings.skippedIdsToday(settings.today())
         val pool = characters.filter { scriptIncluded(it, settings) }
+        val eligible = SessionFilter.eligible(pool, onlyIds, skipped)
+        val due = eligible.filter { entry ->
+            val state = file.cards[entry.id]
+            state != null &&
+                state.status != StudyStatus.KNOWN &&
+                state.status != StudyStatus.LEECH &&
+                state.dueAtMs <= now
+        }.let { orderDue(it, settings.reviewOrder) }
+            .let { SessionFilter.prioritize(it, settings.priorityIds) }
+        if (onlyIds != null) {
+            return SessionFilter.prioritize(eligible, settings.priorityIds)
+                .sortedBy { character ->
+                    file.cards[character.id]?.dueAtMs?.takeIf { it <= now } ?: Long.MAX_VALUE
+                }
+                .take(limit)
+        }
         val learnedToday = learnedOn(currentLocalDate().toEpochDays().toInt())
         val newAllowance = (settings.dailyNewGoal - learnedToday).coerceAtLeast(0)
-        val due = pool.filter { entry ->
-            val state = file.cards[entry.id]
-            when {
-                state == null -> false
-                state.status == StudyStatus.KNOWN || state.status == StudyStatus.LEECH -> false
-                else -> state.dueAtMs <= now
-            }
-        }.let { orderDue(it, settings.reviewOrder) }
-        val fresh = pool
+        val fresh = eligible
             .asSequence()
             .filter { file.cards[it.id] == null }
             .toList()
@@ -176,6 +197,7 @@ class IosProgressStore(
                     com.bassmd.bihua.content.CharacterOrder.CURRICULUM -> entries
                 }
             }
+            .let { SessionFilter.prioritize(it, settings.priorityIds) }
             .take(newAllowance)
         val ordered = when (settings.sessionOrder) {
             com.bassmd.bihua.settings.SessionOrder.REVIEWS_FIRST -> due + fresh
@@ -249,8 +271,10 @@ class IosProgressStore(
 
     fun dueCount(characters: List<CharacterEntry>, settings: AppSettings): Int {
         val now = nowMs()
+        val skipped = settings.skippedIdsToday(settings.today())
         return characters.count { entry ->
             if (!scriptIncluded(entry, settings)) return@count false
+            if (entry.id in skipped) return@count false
             val state = file.cards[entry.id]
             state != null &&
                 state.status != StudyStatus.KNOWN &&
@@ -541,6 +565,51 @@ class IosProgressStore(
     fun setStatus(id: String, status: StudyStatus) {
         val current = file.cards[id] ?: IosCardState(id = id)
         file = file.copy(cards = file.cards + (id to current.copy(status = status)))
+        revision += 1
+        save()
+    }
+
+    /** The manual level implied by a card's stability, like Android's bucket. */
+    fun memoryLevel(id: String): MemoryLevel? {
+        val stability = file.cards[id]?.sLong ?: return null
+        return when {
+            stability < 5f -> MemoryLevel.SHAKY
+            stability < 20f -> MemoryLevel.FAIR
+            stability < 60f -> MemoryLevel.SOLID
+            else -> MemoryLevel.STRONG
+        }
+    }
+
+    fun memoryLevels(ids: Collection<String>): Map<String, MemoryLevel> =
+        ids.mapNotNull { id -> memoryLevel(id)?.let { id to it } }.toMap()
+
+    /**
+     * Places a card at a representative stability for the level the learner
+     * picked. It writes no review event and awards no XP, exactly like Android.
+     * Clearing the level removes the card so the character is new again.
+     */
+    fun setMemoryLevel(entry: CharacterEntry, level: MemoryLevel?) {
+        if (level == null) {
+            file = file.copy(cards = file.cards - entry.id)
+        } else {
+            val now = nowMs()
+            val stability = level.stabilityDays
+            val current = file.cards[entry.id]
+            file = file.copy(
+                cards = file.cards + (
+                    entry.id to (current ?: IosCardState(id = entry.id)).copy(
+                        status = current?.status ?: StudyStatus.REVIEW,
+                        sLong = stability,
+                        sShort = stability * 0.8f,
+                        difficulty = 5f,
+                        dueAtMs = now + (stability * 86_400_000f).toLong(),
+                        lastAtMs = now,
+                        firstAtMs = current?.firstAtMs?.takeIf { it > 0L } ?: now,
+                        knownProgress = level.knownDots,
+                    )
+                    ),
+            )
+        }
         revision += 1
         save()
     }

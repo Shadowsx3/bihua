@@ -536,6 +536,12 @@ fun CharacterDetailOverviewScreen(
     onSaveNote: (String) -> Unit = {},
     onToggleStudyList: () -> Unit = {},
     onSetStatus: (StudyStatus) -> Unit = {},
+    pinned: Boolean = false,
+    skipped: Boolean = false,
+    suspended: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
+    onSkip: (() -> Unit)? = null,
+    onSuspend: (() -> Unit)? = null,
     onMatureChange: (Boolean) -> Unit = {},
     onOpenWord: (WordContext) -> Unit = {},
     onLoadMeta: suspend (String) -> CharacterMeta? = { null },
@@ -641,6 +647,29 @@ fun CharacterDetailOverviewScreen(
                             onClick = onToggleStudyList,
                             shape = RoundedCornerShape(50),
                         ) { Text(if (inStudyList) "In study list" else "Add to list") }
+                    }
+                    if (onTogglePin != null || onSkip != null || onSuspend != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            onTogglePin?.let { toggle ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = toggle,
+                                    shape = RoundedCornerShape(50),
+                                ) { Text(if (pinned) "Unpin" else "Pin") }
+                            }
+                            onSkip?.let { skip ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = skip,
+                                    shape = RoundedCornerShape(50),
+                                ) { Text(if (skipped) "Resume today" else "Skip today") }
+                            }
+                            onSuspend?.let { suspend ->
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = suspend,
+                                    shape = RoundedCornerShape(50),
+                                ) { Text(if (suspended) "Resume always" else "Suspend") }
+                            }
+                        }
                     }
                     if (onReview != null) {
                         Spacer(Modifier.height(6.dp))
