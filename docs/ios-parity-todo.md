@@ -172,3 +172,23 @@ Conditional fixes to verify on device, not assume old:
 - [ ] Community forums, social features, and analytics are deliberate
       non-goals because they require accounts/moderation/tracking.
 - [ ] Accessibility remains an ongoing gate for every new screen.
+
+## Spell quest screenshot/device pass
+
+Code is ported and basic UI tests pass, but the full visual flow is not yet
+screenshot-verified.
+
+- [ ] iPhone, real device with ML Kit: gate → Start the road → draw a real
+      character → black ink + working green guide → recognition → cast/effect
+      → result → Walk on.
+- [ ] Grimoire: open, turn pages, inspect a spell, choose a gift spell.
+- [ ] Chapter transition and chapter banner.
+- [ ] iPad landscape in a real landscape window: two-page tablet layout.
+- [ ] Re-check the road screen card/clipping after the light-palette and leave
+      fixes.
+- [ ] Capture store-quality screenshots: quest gate, cast circle, result,
+      grimoire page, tablet spread.
+- [ ] Verify no white ink/guides in dark system appearance; the quest must stay
+      on its light paper palette.
+- [ ] Add/extend UI tests for cast/recognition and grimoire selection where the
+      simulator cannot exercise ML Kit.
