@@ -35,8 +35,8 @@ are out of scope.
       widgets, orientation lock, shared-glyph cards, known-list import, and
       handwriting-model management stay off iOS until their platform seams exist.
 - [ ] Study lists: Android import/export, word lists, and add-from-anywhere.
-- [ ] Mnemonic Studio and memory-palace screens.
-- [ ] Known-list import.
+- [x] Mnemonic Studio and memory-palace screens (`e4eba73`, merged; focused XCUITest still to run).
+- [x] Known-list import (`87eab80`, merged).
 - [ ] iPad and landscape verification for every screen.
 - [ ] Full UI suite on iPhone and iPad; update screenshots.
 - [ ] Upload the final build to TestFlight after App Privacy is saved as Yes.
@@ -248,14 +248,28 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
       `.qa/android-audit/after-*.png`. The check dialog itself is shared with the
       iOS-verified composable; its Android recognition path still needs one
       model-ready run.
-- [ ] Full guided tour beyond the four Home stops; add real anchors or curate steps. No sync/Google Play copy.
-- [ ] Android backup-format import; keep iOS JSON export/import and manual onboarding guidance.
+- [x] Full guided tour: 10 real stops across Home, Characters, Practice and Settings (`87cf076`, merged).
+- [x] Android backup-format import, staging validation, unsupported-key report, list import preview and delete confirmation (`5a358f9`, merged).
 - [ ] ML Kit model management/download UI and Apple Pencil pressure support.
-- [ ] Mnemonic Studio and memory-palace screens.
-- [ ] Known-list import.
-- [ ] Clipboard actions and orientation lock.
+- [x] Mnemonic Studio and memory-palace screens (`e4eba73`, merged; focused XCUITest still to run).
+- [x] Known-list import (`87eab80`, merged).
+- [x] Clipboard actions and writing-flow orientation lock (`87eab80`, merged).
 - [ ] Rate row on iOS once the App Store record exists.
-- [ ] Study-list import preview and delete confirmation (Android parity).
+- [x] Study-list import preview and delete confirmation (`5a358f9`, merged).
 - [ ] Contrast, TalkBack/VoiceOver, Dynamic Type/AX5, unique labels, 48dp/44pt sweep.
-- [ ] Spell quest visual/device screenshot pass (cast, guide, result, grimoire, tablet).
+- [~] Spell quest full-bleed/docked layout on iOS (`89a3ac9`); gate and card
+      verified, gift-stroke result still needs a device screenshot.
 - [ ] Final full iPhone/iPad suite, screenshots, Android AAB rebuild, archive/TestFlight.
+
+## Branch reconciliation (27 Nov)
+
+All subagent branches are merged into `ios/kmp`:
+
+- `feat/tour` → 10-stop guided tour.
+- `feat/backup` → Android ZIP backup import, list preview/delete.
+- `feat/mnemonic` → Mnemonic Studio and memory palace.
+- `feat/misc-parity` → known-list import, clipboard, orientation lock.
+- `feat/compare` and `feat/licenses` were merged earlier.
+
+Focused device verification is still required for the mnemonic UI test, the
+gift-stroke result, and the orientation lock on a real phone.
