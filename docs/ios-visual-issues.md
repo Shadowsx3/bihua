@@ -31,14 +31,26 @@ debug app on iPhone 17 simulator, light and dark.
   light and dark on iPadOS 26/27. Needs a stronger selected tint/background.
   Evidence: chrome worktree `settings-ipad-*.png`.
 
-## In progress — Characters agent
+## Fixed — characters batch (`4e82ef7`, `01f0868`)
 
-- **VIS-09 P1 — “Character drill” collapsed into a vertical sliver.** Three
-  buttons in a non-wrapping row. Evidence: `dark-character-detail.png`.
-- **VIS-10 P2 — filter pill labels not optically centered; last pill clipped.**
-  Evidence: `light-tab1.png`, `dark-tab1.png`.
-- **VIS-11 P2 — detail page wastes vertical space and does not match the
-  Android grouping.** Agent is mirroring the Android screen.
+- **VIS-09 P1 — “Character drill” vertical sliver.** Actions now wrap in
+  natural-width `FlowRow` groups; label stays on one line.
+- **VIS-10 P2 — filter pills.** One centered `FlowRow`, symmetric padding, no
+  clipped edge pill; 4+1 wrap at large text.
+- **VIS-11 P2 — detail page hierarchy.** Header and action grouping now mirror
+  Android; added Details rows; landscape compact header.
+- **VIS-14 P2 — double bottom clearance.** Removed the local 40dp allowance
+  after the shell-level tab-bar inset landed; regression test asserts Suspend
+  ends above the bar.
+
+## Remaining
+
+- **VIS-15 P2 — iPhone landscape detail still needs scrolling** to reach the
+  tool/status rows. No clipping when scrolled.
+- **VIS-16 P2 — dark inactive known dots are nearly invisible.** Increase the
+  inactive dot contrast.
+- **VIS-17 P2 — iPad detail header leaves a wide gap** between the character
+  block and the right status pill; a two-column header would use the space.
 
 ## Notes
 

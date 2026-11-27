@@ -256,6 +256,8 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
 - [x] Clipboard actions and writing-flow orientation lock (`87eab80`, merged).
 - [ ] Rate row on iOS once the App Store record exists.
 - [x] Study-list import preview and delete confirmation (`5a358f9`, merged).
+- [x] Shared lesson/session planner across Android and iOS (`e92bade`).
+- [x] Character detail Android-parity layout and filter pills (`4e82ef7`).
 - [ ] Contrast, TalkBack/VoiceOver, Dynamic Type/AX5, unique labels, 48dp/44pt sweep.
 - [~] Spell quest full-bleed/docked layout on iOS (`89a3ac9`); gate and card
       verified, gift-stroke result still needs a device screenshot.
