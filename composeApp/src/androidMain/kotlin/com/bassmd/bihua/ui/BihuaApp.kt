@@ -2472,6 +2472,21 @@ fun BihuaApp(
         }
     }
     if (showMnemonicStudio) {
+        var studioRevision by remember { mutableIntStateOf(0) }
+        val studioMnemonics by produceState(
+            emptyList<com.bassmd.bihua.progress.MnemonicEntry>(),
+            mode,
+            studioRevision,
+        ) {
+            value = withContext(Dispatchers.IO) { progressStore.mnemonics(mode.name) }
+        }
+        val studioPegs by produceState(
+            emptyList<com.bassmd.bihua.progress.PalacePeg>(),
+            mode,
+            studioRevision,
+        ) {
+            value = withContext(Dispatchers.IO) { progressStore.palacePegs(mode.name) }
+        }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showMnemonicStudio = false },
             properties = androidx.compose.ui.window.DialogProperties(
@@ -2486,13 +2501,84 @@ fun BihuaApp(
             ) {
                 com.bassmd.bihua.learn.MnemonicStudioScreen(
                     mode = mode,
-                    progress = progressStore,
+                    characters = characters.orEmpty(),
+                    mnemonics = studioMnemonics,
+                    palacePegs = studioPegs,
                     memoryHooksEnabled = settings.memoryHooksEnabled,
                     onMemoryHooksChange = { enabled ->
                         scope.launch {
                             store.updateSettings { it.copy(memoryHooksEnabled = enabled) }
                         }
                     },
+                    onSaveMnemonic = { entry ->
+                        scope.launch {
+                            progressStore.saveMnemonic(entry)
+                            studioRevision++
+                            progressVersion++
+                        }
+                    },
+                    onDeleteMnemonic = { character ->
+                        scope.launch {
+                            progressStore.deleteMnemonic(mode.name, character)
+                            studioRevision++
+                            progressVersion++
+                        }
+                    },
+                    onSavePalacePeg = { peg ->
+                        scope.launch {
+                            progressStore.savePalacePeg(peg)
+                            studioRevision++
+                            progressVersion++
+                        }
+                    },
+                    onDeletePalacePeg = { kind, label ->
+                        scope.launch {
+                            progressStore.deletePalacePeg(mode.name, kind, label)
+                            studioRevision++
+                            progressVersion++
+                        }
+                    },
+                    onReorderPalacePegs = { kind, labels ->
+                        scope.launch {
+                            labels.forEachIndexed { index, label ->
+                                studioPegs.firstOrNull {
+                                    it.kind == kind && it.label == label
+                                }?.let { peg ->
+                                    progressStore.savePalacePeg(peg.copy(order = index))
+                                }
+                            }
+                            studioRevision++
+                            progressVersion++
+                        }
+                    },
+                    onOpenCharacter = { character ->
+                        characters.orEmpty()
+                            .firstOrNull { it.character == character }
+                            ?.let { entry ->
+                                showMnemonicStudio = false
+                                characterId = entry.id
+                                tab = Tab.CHARACTERS
+                            }
+                    },
+                    onPracticeCharacter = { character ->
+                        characters.orEmpty()
+                            .firstOrNull { it.character == character }
+                            ?.let { entry ->
+                                showMnemonicStudio = false
+                                practiceCharacterId = entry.id
+                                tab = Tab.PRACTICE
+                            }
+                    },
+                    onReviewCharacters = { wanted ->
+                        val ids = characters.orEmpty()
+                            .filter { it.character in wanted }
+                            .map { it.id }
+                        if (ids.isNotEmpty()) {
+                            showMnemonicStudio = false
+                            startSession(ids.toSet())
+                        }
+                    },
+                    loadMeta = { character -> repository.meta(character) },
                     onClose = { showMnemonicStudio = false },
                 )
             }

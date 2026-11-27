@@ -43,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -377,7 +379,17 @@ fun MnemonicEditDialog(
                     )
                 },
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = if (
+                            mode == StudyMode.SIMPLIFIED || mode == StudyMode.TRADITIONAL
+                        ) {
+                            "One-sentence story"
+                        } else {
+                            "One line"
+                        }
+                    },
             )
             Spacer(Modifier.height(8.dp))
             Text(

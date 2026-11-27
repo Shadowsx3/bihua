@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -551,6 +552,7 @@ fun CharacterDetailOverviewScreen(
     onLoadMeta: suspend (String) -> CharacterMeta? = { null },
     onLoadFamily: suspend (String) -> CharacterFamily? = { null },
     onSaveMnemonic: suspend (MnemonicEntry) -> Unit = {},
+    onOpenPalace: (() -> Unit)? = null,
     availableComponents: Set<String> = emptySet(),
     onOpenComponent: ((String) -> Unit)? = null,
     onCompareFamily: ((List<CharacterEntry>) -> Unit)? = null,
@@ -920,7 +922,16 @@ fun CharacterDetailOverviewScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Memory hook", style = MaterialTheme.typography.titleMedium, color = InkDark)
                         Spacer(Modifier.weight(1f))
-                        androidx.compose.material3.TextButton(onClick = { showMnemonic = true }) {
+                        if (onOpenPalace != null) {
+                            androidx.compose.material3.TextButton(
+                                onClick = onOpenPalace,
+                                modifier = Modifier.sizeIn(minHeight = 44.dp),
+                            ) { Text("Palace") }
+                        }
+                        androidx.compose.material3.TextButton(
+                            onClick = { showMnemonic = true },
+                            modifier = Modifier.sizeIn(minHeight = 44.dp),
+                        ) {
                             Text(if (mnemonic?.hasContent() == true) "Edit" else "Add")
                         }
                     }

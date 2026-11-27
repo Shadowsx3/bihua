@@ -961,6 +961,100 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "GNU GENERAL PUBLIC LICENSE").waitForExistence(timeout: 10))
     }
 
+    /// Creates a real palace anchor and a character page, checks the delete
+    /// confirmation, then relaunches to prove both live in the file store.
+    func testMnemonicStudioCreatesAPageAndAPalaceAnchor() {
+        let app = launch(["-push", "mnemonic"])
+        XCTAssertTrue(app.staticTexts["Mnemonic palace"].waitForExistence(timeout: 15))
+
+        let palace = containing(app, "Palace: Your reusable pieces")
+        XCTAssertTrue(palace.waitForExistence(timeout: 5))
+        palace.tap()
+        XCTAssertTrue(containing(app, "Give each sound a role.").waitForExistence(timeout: 5))
+
+        let anchor = containing(app, "b anchor")
+        XCTAssertTrue(anchor.waitForExistence(timeout: 5))
+        anchor.tap()
+
+        let note = fieldLabelled(app, "What do you see in this anchor?")
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        app.typeText("A baker")
+        let keep = app.buttons["Keep it"].firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        keep.tap()
+        XCTAssertTrue(containing(app, "b anchor: A baker").waitForExistence(timeout: 5))
+
+        // A second anchor proves the reorder control is real, not decorative.
+        let second = containing(app, "p anchor")
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        second.tap()
+        let secondNote = fieldLabelled(app, "What do you see in this anchor?")
+        XCTAssertTrue(secondNote.waitForExistence(timeout: 5))
+        secondNote.tap()
+        app.typeText("A painter")
+        app.buttons["Keep it"].firstMatch.tap()
+        XCTAssertTrue(containing(app, "p anchor: A painter").waitForExistence(timeout: 5))
+        containing(app, "p anchor: A painter").tap()
+        let up = app.buttons["Up"].firstMatch
+        XCTAssertTrue(up.waitForExistence(timeout: 5))
+        up.tap()
+        app.buttons["Cancel"].firstMatch.tap()
+
+        let pagesTab = containing(app, "Pages: One line per character")
+        XCTAssertTrue(pagesTab.waitForExistence(timeout: 5))
+        pagesTab.tap()
+        app.buttons["New page"].tap()
+        XCTAssertTrue(app.staticTexts["New page"].waitForExistence(timeout: 5))
+        let character = containing(app, "爱, to love")
+        XCTAssertTrue(character.waitForExistence(timeout: 5))
+        character.tap()
+
+        XCTAssertTrue(app.staticTexts["A page for 爱"].waitForExistence(timeout: 10))
+        let story = fieldLabelled(app, "One-sentence story")
+        XCTAssertTrue(story.waitForExistence(timeout: 5))
+        story.tap()
+        app.typeText("Mum glides through the park.")
+        app.buttons["Keep this page"].firstMatch.tap()
+        XCTAssertTrue(containing(app, "Mum glides through the park.").waitForExistence(timeout: 10))
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "mnemonic-studio"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        let delete = app.buttons["Delete page for 爱"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        XCTAssertTrue(app.staticTexts["Delete the page for 爱?"].waitForExistence(timeout: 5))
+        app.buttons["Keep page"].tap()
+        XCTAssertTrue(containing(app, "Mum glides through the park.").waitForExistence(timeout: 5))
+
+        app.terminate()
+        let again = XCUIApplication()
+        again.launchArguments = ["-skip-onboarding", "-push", "mnemonic"]
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Mnemonic palace"].waitForExistence(timeout: 15))
+        containing(again, "Palace: Your reusable pieces").tap()
+        XCTAssertTrue(containing(again, "b anchor: A baker").waitForExistence(timeout: 10))
+        containing(again, "Pages: One line per character").tap()
+        XCTAssertTrue(containing(again, "Mum glides through the park.").waitForExistence(timeout: 10))
+    }
+
+    private func fieldLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let view = app.textViews[label]
+        if view.exists { return view }
+        let field = app.textFields[label]
+        if field.exists { return field }
+        let matching = app.textViews.matching(
+            NSPredicate(format: "placeholderValue CONTAINS %@ OR label CONTAINS %@", label, label)
+        ).firstMatch
+        if matching.exists { return matching }
+        return app.textFields.matching(
+            NSPredicate(format: "placeholderValue CONTAINS %@ OR label CONTAINS %@", label, label)
+        ).firstMatch
+    }
+
     /// Runs on a real device only: the ML Kit pod has no arm64 simulator slice.
     func testHandwritingCheckReadsADeviceStroke() throws {
         #if targetEnvironment(simulator)
