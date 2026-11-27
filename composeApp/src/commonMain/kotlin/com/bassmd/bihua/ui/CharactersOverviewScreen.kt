@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,8 +32,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -62,9 +65,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
@@ -74,6 +81,7 @@ import com.bassmd.bihua.content.WordContext
 import com.bassmd.bihua.learn.MnemonicEditDialog
 import com.bassmd.bihua.progress.MnemonicEntry
 import com.bassmd.bihua.progress.PalacePeg
+import com.bassmd.bihua.ui.components.Dot
 import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.content.CharacterSearch
@@ -110,6 +118,7 @@ fun CharactersOverviewScreen(
     var frequencyLimit by rememberSaveable { mutableStateOf<Int?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showDrawSearch by rememberSaveable { mutableStateOf(false) }
+    val floatingChrome = appFloatingChromeBottomInset()
     val levels = remember(characters) {
         characters.map { it.levelLabel.ifBlank { "Level ${it.level}" } }.distinct()
     }
@@ -178,29 +187,20 @@ fun CharactersOverviewScreen(
                     }
                 }
             }
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(end = 8.dp),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(CharacterStatusFilter.entries) { item ->
-                    val selected = filter == item
-                    Surface(
+                CharacterStatusFilter.entries.forEach { item ->
+                    FilterPill(
+                        label = item.label,
+                        selected = filter == item,
+                        accent = Mint,
+                        selectedFill = Mint.copy(alpha = 0.28f),
+                        horizontalPadding = 12.dp,
                         onClick = { filter = item },
-                        shape = RoundedCornerShape(50),
-                        color = if (selected) Mint.copy(alpha = 0.28f) else PaperWarm,
-                        border = BorderStroke(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) Mint else InkSoft.copy(alpha = 0.16f),
-                        ),
-                        modifier = Modifier.heightIn(min = 44.dp),
-                    ) {
-                        Text(
-                            item.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = InkDark,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        )
-                    }
+                    )
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -252,7 +252,12 @@ fun CharactersOverviewScreen(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(88.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 8.dp,
+                bottom = 28.dp + floatingChrome,
+            ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -334,23 +339,13 @@ fun CharactersOverviewScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     levels.forEach { level ->
                         val selected = levelFilter == level
-                        Surface(
+                        FilterPill(
+                            label = level,
+                            selected = selected,
+                            accent = Sky,
+                            selectedFill = Sky.copy(alpha = 0.24f),
                             onClick = { levelFilter = if (selected) null else level },
-                            shape = RoundedCornerShape(50),
-                            color = if (selected) Sky.copy(alpha = 0.24f) else PaperWarm,
-                            border = BorderStroke(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) Sky else InkSoft.copy(alpha = 0.14f),
-                            ),
-                            modifier = Modifier.heightIn(min = 44.dp),
-                        ) {
-                            Text(
-                                level,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = InkDark,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
-                        }
+                        )
                     }
                 }
                 if (characters.any { it.frequency != null }) {
@@ -358,43 +353,23 @@ fun CharactersOverviewScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(500, 1000, 2000).forEach { limit ->
                             val selected = frequencyLimit == limit
-                            Surface(
+                            FilterPill(
+                                label = "Top $limit",
+                                selected = selected,
+                                accent = Butter,
+                                selectedFill = Butter.copy(alpha = 0.35f),
                                 onClick = { frequencyLimit = if (selected) null else limit },
-                                shape = RoundedCornerShape(50),
-                                color = if (selected) Butter.copy(alpha = 0.35f) else PaperWarm,
-                                border = BorderStroke(
-                                    width = if (selected) 2.dp else 1.dp,
-                                    color = if (selected) Butter else InkSoft.copy(alpha = 0.14f),
-                                ),
-                                modifier = Modifier.heightIn(min = 44.dp),
-                            ) {
-                                Text(
-                                    "Top $limit",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = InkDark,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                )
-                            }
+                            )
                         }
                     }
                 }
-                Surface(
+                FilterPill(
+                    label = "Writing set only",
+                    selected = writingOnly,
+                    accent = Mint,
+                    selectedFill = Mint.copy(alpha = 0.24f),
                     onClick = { writingOnly = !writingOnly },
-                    shape = RoundedCornerShape(50),
-                    color = if (writingOnly) Mint.copy(alpha = 0.24f) else PaperWarm,
-                    border = BorderStroke(
-                        width = if (writingOnly) 2.dp else 1.dp,
-                        color = if (writingOnly) Mint else InkSoft.copy(alpha = 0.14f),
-                    ),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text(
-                        "Writing set only",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = InkDark,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    )
-                }
+                )
             }
         }
     }
@@ -573,6 +548,7 @@ fun CharacterDetailOverviewScreen(
     }
     val hasMatureWords = remember(entry.words) { entry.words.any { it.mature } }
     val known = entry.status == StudyStatus.KNOWN
+    val floatingChrome = appFloatingChromeBottomInset()
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (showMnemonic) {
@@ -593,114 +569,170 @@ fun CharacterDetailOverviewScreen(
         )
     }
 
-    LazyColumn(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
+        val compactHeight = maxHeight < 500.dp
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 18.dp,
+                end = 18.dp,
+                top = 16.dp,
+                bottom = 28.dp + floatingChrome,
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         item {
-            SoftCard(Modifier.fillMaxWidth()) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(entry.character, fontSize = 88.sp, color = InkDark)
-                    Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
-                    Spacer(Modifier.height(8.dp))
-                    Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
-                    CopyMenuButton(
-                        choices = listOf(
-                            CopyChoice("Copy character", ClipboardText.character(entry)),
-                            CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
-                            CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
-                            CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
-                        ),
-                        onCopy = onCopyText,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(entry.levelLabel.ifBlank { "Level ${entry.level}" }, Sky.copy(alpha = 0.40f))
-                        Pill(entry.status.label, Mint.copy(alpha = 0.30f))
-                        if (entry.strokeCount > 0) Pill("${entry.strokeCount} strokes", PaperWarm)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            entry.character,
+                            fontSize = if (compactHeight) 56.sp else 76.sp,
+                            color = InkDark,
+                        )
+                        Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
+                        Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
+                        CopyMenuButton(
+                            choices = listOf(
+                                CopyChoice("Copy character", ClipboardText.character(entry)),
+                                CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                                CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                                CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                            ),
+                            onCopy = onCopyText,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (onPractice != null) {
-                            androidx.compose.material3.Button(
-                                onClick = onPractice,
-                                shape = RoundedCornerShape(50),
-                            ) { Text("Practice this character") }
-                        }
-                        if (onStrokeOrder != null) {
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = onStrokeOrder,
-                                shape = RoundedCornerShape(50),
-                            ) { Text("Stroke order") }
-                        }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (onCompare != null) {
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = onCompare,
-                                shape = RoundedCornerShape(50),
-                            ) { Text("Compare") }
-                        }
-                        if (onPaper != null) {
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = onPaper,
-                                shape = RoundedCornerShape(50),
-                            ) { Text("Practice sheet") }
-                        }
-                        if (onDrill != null) {
-                            androidx.compose.material3.OutlinedButton(
-                                onClick = onDrill,
-                                shape = RoundedCornerShape(50),
-                            ) { Text("Character drill") }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { onSetStatus(if (known) StudyStatus.LEARNING else StudyStatus.KNOWN) },
-                            shape = RoundedCornerShape(50),
-                        ) { Text(if (known) "Mark learning" else "Mark known") }
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = onToggleStudyList,
-                            shape = RoundedCornerShape(50),
-                        ) { Text(if (inStudyList) "In study list" else "Add to list") }
-                    }
-                    if (onTogglePin != null || onSkip != null || onSuspend != null) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Pill(entry.status.label, statusColor(entry.status).copy(alpha = 0.55f))
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            onTogglePin?.let { toggle ->
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = toggle,
-                                    shape = RoundedCornerShape(50),
-                                ) { Text(if (pinned) "Unpin" else "Pin") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            repeat(2) { index ->
+                                Dot(
+                                    if (index < entry.knownDots) Mint
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    9.dp,
+                                )
                             }
-                            onSkip?.let { skip ->
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = skip,
-                                    shape = RoundedCornerShape(50),
-                                ) { Text(if (skipped) "Resume today" else "Skip today") }
-                            }
-                            onSuspend?.let { suspend ->
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = suspend,
-                                    shape = RoundedCornerShape(50),
-                                ) { Text(if (suspended) "Resume always" else "Suspend") }
-                            }
+                        }
+                        Text(
+                            "${entry.knownDots} of 2 known",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                        )
+                    }
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onPractice != null) {
+                        androidx.compose.material3.Button(
+                            onClick = onPractice,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Brush,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Practice this character", textAlign = TextAlign.Center)
                         }
                     }
-                    if (onReview != null) {
-                        Spacer(Modifier.height(6.dp))
-                        androidx.compose.material3.TextButton(onClick = onReview) {
-                            Text("Review this character")
+                    if (onStrokeOrder != null) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onStrokeOrder,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) { Text("Stroke order", textAlign = TextAlign.Center) }
+                    }
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onCompare != null) {
+                        DetailAction(
+                            icon = Icons.Rounded.Compare,
+                            label = "Compare",
+                            onClick = onCompare,
+                        )
+                    }
+                    if (onPaper != null) {
+                        DetailAction(
+                            icon = Icons.Rounded.Brush,
+                            label = "Practice sheet",
+                            onClick = onPaper,
+                        )
+                    }
+                    if (onDrill != null) {
+                        DetailAction(
+                            icon = Icons.Rounded.Edit,
+                            label = "Character drill",
+                            onClick = onDrill,
+                        )
+                    }
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DetailButton(
+                        label = if (known) "Mark learning" else "Mark known",
+                        onClick = { onSetStatus(if (known) StudyStatus.LEARNING else StudyStatus.KNOWN) },
+                    )
+                    DetailButton(
+                        label = if (inStudyList) "In study list" else "Add to list",
+                        onClick = onToggleStudyList,
+                    )
+                }
+                if (onTogglePin != null || onSkip != null || onSuspend != null) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        onTogglePin?.let { toggle ->
+                            DetailButton(
+                                label = if (pinned) "Unpin" else "Pin",
+                                onClick = toggle,
+                            )
                         }
+                        onSkip?.let { skip ->
+                            DetailButton(
+                                label = if (skipped) "Resume today" else "Skip today",
+                                onClick = skip,
+                            )
+                        }
+                        onSuspend?.let { suspend ->
+                            DetailButton(
+                                label = if (suspended) "Resume always" else "Suspend",
+                                onClick = suspend,
+                            )
+                        }
+                    }
+                }
+                if (onReview != null) {
+                    androidx.compose.material3.TextButton(
+                        onClick = onReview,
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Text("Review this character")
                     }
                 }
             }
@@ -745,28 +777,24 @@ fun CharacterDetailOverviewScreen(
                 }
             }
         }
-        if (meta != null && listOfNotNull(meta.radical, meta.decomposition, meta.etymology)
-                .any { it.isNotBlank() }) {
-            item {
-                SoftCard(Modifier.fillMaxWidth()) {
-                    Column {
-                        Text("Structure", style = MaterialTheme.typography.titleMedium, color = InkDark)
-                        Spacer(Modifier.height(6.dp))
-                        if (meta.radical.isNotBlank()) {
-                            Text("Radical · ${meta.radical}", style = MaterialTheme.typography.bodyMedium, color = InkSoft)
-                        }
-                        if (meta.decomposition.isNotBlank()) {
-                            Text(
-                                "Parts · ${structureText(meta.decomposition)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = InkSoft,
-                            )
+        item {
+            SoftCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                    Spacer(Modifier.height(6.dp))
+                    DetailRow("Level", entry.levelLabel.ifBlank { "Level ${entry.level}" })
+                    if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
+                    entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
+                    if (meta != null) {
+                        if (meta.radical.isNotBlank()) DetailRow("Radical", meta.radical)
+                        if (meta.decomposition.isNotBlank() && structureText(meta.decomposition) != "—") {
+                            DetailRow("Structure", structureText(meta.decomposition))
                             if (onOpenComponent != null) {
                                 val components = structureComponents(meta.decomposition)
                                     .filter { it != entry.character && it in availableComponents }
                                 if (components.isNotEmpty()) {
-                                    Spacer(Modifier.height(6.dp))
                                     FlowRow(
+                                        modifier = Modifier.padding(start = 110.dp, top = 2.dp, bottom = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
@@ -783,7 +811,7 @@ fun CharacterDetailOverviewScreen(
                             }
                         }
                         if (meta.etymology.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(6.dp))
                             Text(meta.etymology, style = MaterialTheme.typography.bodyMedium, color = InkDark)
                         }
                     }
@@ -967,6 +995,7 @@ fun CharacterDetailOverviewScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -998,4 +1027,112 @@ private fun structureText(decomposition: String): String {
     val parts = structureParts(decomposition)
     if (parts.isEmpty()) return "—"
     return parts.joinToString(" ")
+}
+
+@Composable
+private fun FilterPill(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    selectedFill: Color,
+    onClick: () -> Unit,
+    horizontalPadding: Dp = 14.dp,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) selectedFill else PaperWarm,
+        border = BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) accent else InkSoft.copy(alpha = 0.16f),
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = 44.dp)
+                .padding(horizontal = horizontalPadding, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = InkDark,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        modifier = modifier.heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(label, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun DetailAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = PaperWarm,
+        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.16f)),
+        modifier = modifier.heightIn(min = 48.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(17.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = InkDark,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = InkSoft,
+            modifier = Modifier.width(110.dp),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkDark,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
