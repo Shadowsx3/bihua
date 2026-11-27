@@ -144,6 +144,9 @@ Bihua server.
   the grimoire use their wide spreads.”
 - Title, short description, full description, and screenshots match the
   current build. Do not claim features that are not in 1.1.2.
+- Canonical copy is `store/listing.md`; paste `store/short-description.txt`
+  (71 characters) and `store/full-description.txt` (2,877 characters). The
+  tracked record and five tags are in `docs/play-listing.md`.
 - The screenshot set is in `store/play-assets/upload-1.1.2/` (local, gitignored):
   eight phone cards, six captioned 7-inch and six captioned 10-inch tablet
   cards, seven fold cards, the feature graphic, and the icon. Progress and the
