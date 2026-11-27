@@ -46,7 +46,7 @@ class IosContentRepository {
         query: String,
         limit: Int = 20,
         includeMature: Boolean = false,
-    ): List<WordContext> = withContext(Dispatchers.Default) {
+    ): List<WordResult> = withContext(Dispatchers.Default) {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return@withContext emptyList()
         runCatching { load(mode).words }.getOrDefault(emptyList())
@@ -63,17 +63,48 @@ class IosContentRepository {
                     (mode == StudyMode.KOREAN &&
                         Hangul.romanise(it.reading).lowercase().contains(needle))
             }
+            // The same order as the Android dictionary: common first, then a
+            // known frequency, shorter words, and finally the authored id.
+            .sortedWith(
+                compareByDescending<ContentWord> { it.common }
+                    .thenBy { it.frequency == null }
+                    .thenBy { it.frequency ?: Int.MAX_VALUE }
+                    .thenBy { it.word.length }
+                    .thenBy { it.id },
+            )
             .take(limit)
             .map { word ->
-                WordContext(
+                WordResult(
                     word = word.word,
                     reading = word.reading,
                     meaning = word.meaning,
-                    level = word.level ?: 1,
+                    characterId = word.characters.firstOrNull(),
                     mature = word.mature,
                 )
             }
             .toList()
+    }
+
+    suspend fun words(
+        mode: StudyMode,
+        characterId: String,
+        includeMature: Boolean = false,
+    ): List<WordContext> = withContext(Dispatchers.Default) {
+        runCatching { load(mode).wordsByCharacter[characterId] }.getOrNull()
+            ?.asSequence()
+            ?.filter { includeMature || !it.mature }
+            ?.sortedWith(
+                compareByDescending<ContentWord> { it.common }
+                    .thenBy { it.frequency == null }
+                    .thenBy { it.frequency ?: Int.MAX_VALUE }
+                    .thenBy { it.level ?: Int.MAX_VALUE }
+                    .thenBy { it.word.length }
+                    .thenBy { it.id },
+            )
+            ?.take(10)
+            ?.map { it.toContext() }
+            ?.toList()
+            .orEmpty()
     }
 
     suspend fun featuredWord(
@@ -109,19 +140,12 @@ class IosContentRepository {
             error = null,
         ) ?: error("Could not read $path")
         val file = json.decodeFromString(ContentFile.serializer(), text)
-        val wordsByCharacter = mutableMapOf<String, MutableList<WordContext>>()
-        val words = file.words.map { word ->
-            val context = WordContext(
-                word = word.word,
-                reading = word.reading,
-                meaning = word.meaning,
-                level = word.level ?: 1,
-                mature = word.mature,
-            )
+        val wordsByCharacter = mutableMapOf<String, MutableList<ContentWord>>()
+        val words = file.words
+        words.forEach { word ->
             word.characters.forEach { characterId ->
-                wordsByCharacter.getOrPut(characterId) { mutableListOf() }.add(context)
+                wordsByCharacter.getOrPut(characterId) { mutableListOf() }.add(word)
             }
-            word
         }
         val characters = file.characters.map { entry ->
             CharacterEntry(
@@ -137,7 +161,7 @@ class IosContentRepository {
                 levelLabel = entry.levelLabel,
                 status = StudyStatus.NEW,
                 writingSet = entry.writingSet,
-                words = wordsByCharacter[entry.id].orEmpty(),
+                words = wordsByCharacter[entry.id].orEmpty().map { it.toContext() },
                 glyphGroupId = entry.glyphGroupId,
                 strokeCount = entry.strokeCount,
                 strokeSource = "",
@@ -147,6 +171,7 @@ class IosContentRepository {
         return LoadedContent(
             characters = characters,
             words = words,
+            wordsByCharacter = wordsByCharacter,
             meta = file.meta.mapValues { (_, value) ->
                 CharacterMeta(
                     radical = value.radical,
@@ -161,9 +186,19 @@ class IosContentRepository {
     }
 }
 
+private fun ContentWord.toContext() = WordContext(
+    word = word,
+    reading = reading,
+    meaning = meaning,
+    level = level ?: 1,
+    common = common,
+    mature = mature,
+)
+
 private data class LoadedContent(
     val characters: List<CharacterEntry>,
     val words: List<ContentWord>,
+    val wordsByCharacter: Map<String, List<ContentWord>> = emptyMap(),
     val meta: Map<String, CharacterMeta>,
 )
 

@@ -7,7 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.DayActivity
+import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.StudyStatus
+import com.bassmd.bihua.content.WordContext
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.FsrsGrade
 import com.bassmd.bihua.fsrs.FsrsMemory
@@ -63,6 +65,20 @@ private data class IosProgressFile(
     val palace: Map<String, List<PalacePeg>> = emptyMap(),
     val reasons: Map<String, String> = emptyMap(),
     val session: LearnSessionState? = null,
+    /** Free word practice is not a card, so it lives beside the schedule. */
+    val wordPractice: Map<String, IosWordPractice> = emptyMap(),
+)
+
+/** One practised dictionary word, newest write wins per word and script. */
+@Serializable
+private data class IosWordPractice(
+    val mode: String = "",
+    val word: String = "",
+    val reading: String = "",
+    val meaning: String = "",
+    val practicedAtMs: Long = 0L,
+    val completions: Int = 1,
+    val mature: Boolean = false,
 )
 
 /**
@@ -215,6 +231,46 @@ class IosProgressStore(
         revision += 1
         save()
     }
+
+    /** Records a completed free word practice. Never creates a card or XP. */
+    fun recordWordPractice(mode: StudyMode, word: WordContext) {
+        val key = "${mode.name}\u0000${word.word}"
+        val current = file.wordPractice[key]
+        val next = IosWordPractice(
+            mode = mode.name,
+            word = word.word,
+            reading = word.reading,
+            meaning = word.meaning,
+            practicedAtMs = nowMs(),
+            completions = (current?.completions ?: 0) + 1,
+            mature = word.mature,
+        )
+        file = file.copy(wordPractice = file.wordPractice + (key to next))
+        revision += 1
+        save()
+    }
+
+    /** Recent completed words for one script, newest first. */
+    fun recentWordPractice(
+        mode: StudyMode,
+        limit: Int = 6,
+        includeMature: Boolean = false,
+    ): List<WordPracticeEntry> = file.wordPractice.values
+        .asSequence()
+        .filter { it.mode == mode.name && (includeMature || !it.mature) }
+        .sortedByDescending { it.practicedAtMs }
+        .take(limit)
+        .map { entry ->
+            WordPracticeEntry(
+                word = entry.word,
+                reading = entry.reading,
+                meaning = entry.meaning,
+                practicedAtMs = entry.practicedAtMs,
+                completions = entry.completions,
+                mature = entry.mature,
+            )
+        }
+        .toList()
 
     /** Deletes the local progress document. Settings stay untouched. */
     fun clear() {

@@ -42,16 +42,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -63,11 +60,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.bassmd.bihua.content.CharacterEntry
-import com.bassmd.bihua.content.LocalContentRepository
+import com.bassmd.bihua.content.DictionarySource
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.WordContext
 import com.bassmd.bihua.content.WordResult
-import com.bassmd.bihua.progress.LocalProgressStore
 import com.bassmd.bihua.progress.WordPracticeEntry
 import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.PrimaryAction
@@ -81,9 +77,7 @@ import com.bassmd.bihua.ui.theme.Lilac
 import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /**
  * A calm place to look up words. Search accepts the word, its reading, or an
@@ -95,16 +89,18 @@ import kotlinx.coroutines.withContext
 fun DictionaryScreen(
     mode: StudyMode,
     includeMatureContent: Boolean,
+    source: DictionarySource,
     initialQuery: String = "",
     characters: List<CharacterEntry> = emptyList(),
     speechEnabled: Boolean = true,
     onSpeak: (String) -> Unit = {},
     onPracticeWord: (WordContext) -> Unit = {},
     onOpenCharacter: (String) -> Unit = {},
-    onClose: () -> Unit,
+    onClose: (() -> Unit)? = null,
+    showTitle: Boolean = true,
+    recentRevision: Any? = null,
+    modifier: Modifier = Modifier,
 ) {
-    val repository = LocalContentRepository.current
-    val progressStore = LocalProgressStore.current
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var loading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<WordResult>>(emptyList()) }
@@ -112,15 +108,13 @@ fun DictionaryScreen(
     var recent by remember { mutableStateOf<List<WordPracticeEntry>>(emptyList()) }
     var examples by remember { mutableStateOf<List<WordContext>>(emptyList()) }
 
-    LaunchedEffect(mode, progressStore, includeMatureContent) {
-        recent = withContext(Dispatchers.IO) {
-            runCatching {
-                progressStore?.recentWordPractice(mode, 8, includeMatureContent).orEmpty()
-            }.getOrDefault(emptyList())
-        }
+    LaunchedEffect(mode, source, includeMatureContent, recentRevision) {
+        recent = runCatching {
+            source.recentWordPractice(mode, 8, includeMatureContent)
+        }.getOrDefault(emptyList())
     }
 
-    LaunchedEffect(query, mode, repository, includeMatureContent) {
+    LaunchedEffect(query, mode, source, includeMatureContent) {
         val needle = query.trim()
         if (needle.isEmpty()) {
             results = emptyList()
@@ -131,11 +125,9 @@ fun DictionaryScreen(
         // A short pause keeps each keystroke from touching the database while
         // the learner is still typing a word.
         delay(220)
-        results = withContext(Dispatchers.IO) {
-            runCatching {
-                repository?.searchWords(mode, needle, 60, includeMatureContent).orEmpty()
-            }.getOrDefault(emptyList())
-        }
+        results = runCatching {
+            source.searchWords(mode, needle, 60, includeMatureContent)
+        }.getOrDefault(emptyList())
         loading = false
     }
 
@@ -151,173 +143,186 @@ fun DictionaryScreen(
                 )
             }
     }
-    BackHandler(enabled = detail != null) { selected = null }
-    LaunchedEffect(detail?.word, detail?.characterId, repository, includeMatureContent) {
+    PlatformBackHandler(enabled = detail != null) { selected = null }
+    LaunchedEffect(detail?.word, detail?.characterId, source, includeMatureContent) {
         val id = detail?.characterId
         examples = if (id == null) {
             emptyList()
         } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    repository?.words(id, includeMatureContent).orEmpty()
-                        .filterNot { !includeMatureContent && it.mature }
-                        .filter { it.word != detail?.word }
-                        .distinctBy { it.word }
-                        .take(6)
-                }.getOrDefault(emptyList())
-            }
+            runCatching {
+                source.words(id, includeMatureContent)
+                    .filterNot { !includeMatureContent && it.mature }
+                    .filter { it.word != detail?.word }
+                    .distinctBy { it.word }
+                    .take(6)
+            }.getOrDefault(emptyList())
         }
     }
 
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        if (detail != null) {
+            DictionaryDetail(
+                detail = detail,
+                mode = mode,
+                characters = characters,
+                speechEnabled = speechEnabled,
+                onSpeak = onSpeak,
+                onBack = { selected = null },
+                onPracticeWord = {
+                    onPracticeWord(
+                        WordContext(
+                            word = detail.word,
+                            reading = detail.reading,
+                            meaning = detail.meaning,
+                            mature = detail.mature,
+                        )
+                    )
+                    onClose?.invoke()
+                },
+                onOpenCharacter = { id ->
+                    onOpenCharacter(id)
+                    onClose?.invoke()
+                },
+                examples = examples,
+                onPracticeExample = { example ->
+                    onPracticeWord(example)
+                    onClose?.invoke()
+                },
+            )
+            return@Column
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onClose != null) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close dictionary")
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                if (showTitle) {
+                    Text(
+                        "Dictionary",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = InkDark,
+                    )
+                }
+                Text(
+                    "${modeName(mode)} · word, reading, or meaning",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
+                )
+            }
+            Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = InkSoft)
+        }
+
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = {
+                query = it
+                selected = null
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            placeholder = {
+                Text(
+                    when (mode) {
+                        StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL ->
+                            "学习, xuexi, or study"
+                        StudyMode.JAPANESE -> "勉強, benkyou, or study"
+                        StudyMode.KOREAN -> "공부, gongbu, or study"
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            leadingIcon = {
+                Icon(Icons.Rounded.Search, contentDescription = null)
+            },
+            trailingIcon = {
+                Row {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                        }
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        )
+
+        Spacer(Modifier.height(10.dp))
+        when {
+            query.isBlank() -> DictionaryLanding(
+                recent = recent,
+                mode = mode,
+                onRecent = { entry ->
+                    query = entry.word
+                    selected = entry.word
+                },
+                onPickCharacter = { character ->
+                    query = character
+                },
+            )
+            loading && results.isEmpty() -> Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = Mint)
+            }
+            results.isEmpty() -> DictionaryEmpty(query = query, mode = mode)
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                item {
+                    Text(
+                        "${results.size} ${if (results.size == 1) "word" else "words"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkSoft,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
+                items(results, key = { "${it.word}\u0000${it.reading}" }) { result ->
+                    WordRow(
+                        result = result,
+                        mode = mode,
+                        onClick = { selected = result.word },
+                    )
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
+        }
+    }
+}
+
+/**
+ * Android presents the dictionary as an overlay above Characters. iOS pushes
+ * the same content as a page inside its native navigation stack.
+ */
+@Composable
+fun DictionaryDialog(
+    onClose: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(color = PaperWarm, shape = RoundedCornerShape(24.dp)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .imePadding()
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-            ) {
-                if (detail != null) {
-                    DictionaryDetail(
-                        detail = detail,
-                        mode = mode,
-                        characters = characters,
-                        speechEnabled = speechEnabled,
-                        onSpeak = onSpeak,
-                        onBack = { selected = null },
-                        onPracticeWord = {
-                            onPracticeWord(
-                                WordContext(
-                                    word = detail.word,
-                                    reading = detail.reading,
-                                    meaning = detail.meaning,
-                                    mature = detail.mature,
-                                )
-                            )
-                            onClose()
-                        },
-                        onOpenCharacter = { id ->
-                            onOpenCharacter(id)
-                            onClose()
-                        },
-                        examples = examples,
-                        onPracticeExample = { example ->
-                            onPracticeWord(example)
-                            onClose()
-                        },
-                    )
-                    return@Column
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close dictionary")
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Dictionary",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = InkDark,
-                        )
-                        Text(
-                            "${modeName(mode)} · word, reading, or meaning",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkSoft,
-                        )
-                    }
-                    Icon(Icons.Rounded.MenuBook, contentDescription = null, tint = InkSoft)
-                }
-
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = {
-                        query = it
-                        selected = null
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    placeholder = {
-                        Text(
-                            when (mode) {
-                                StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL ->
-                                    "学习, xuexi, or study"
-                                StudyMode.JAPANESE -> "勉強, benkyou, or study"
-                                StudyMode.KOREAN -> "공부, gongbu, or study"
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.Search, contentDescription = null)
-                    },
-                    trailingIcon = {
-                        Row {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                                }
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                )
-
-                Spacer(Modifier.height(10.dp))
-                when {
-                    query.isBlank() -> DictionaryLanding(
-                        recent = recent,
-                        mode = mode,
-                        onRecent = { entry ->
-                            query = entry.word
-                            selected = entry.word
-                        },
-                        onPickCharacter = { character ->
-                            query = character
-                        },
-                    )
-                    loading && results.isEmpty() -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = Mint)
-                    }
-                    results.isEmpty() -> DictionaryEmpty(query = query, mode = mode)
-                    else -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        item {
-                            Text(
-                                "${results.size} ${if (results.size == 1) "word" else "words"}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkSoft,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
-                        items(results, key = { "${it.word}\u0000${it.reading}" }) { result ->
-                            WordRow(
-                                result = result,
-                                mode = mode,
-                                onClick = { selected = result.word },
-                            )
-                        }
-                        item { Spacer(Modifier.height(8.dp)) }
-                    }
-                }
-            }
+            content()
         }
     }
-
 }
 
 @Composable

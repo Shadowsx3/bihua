@@ -145,16 +145,6 @@ val LocalProgressStore = androidx.compose.runtime.staticCompositionLocalOf<Progr
 
 data class DueDay(val date: LocalDate, val due: Int)
 
-/** One word the learner has practised to completion, per script. */
-data class WordPracticeEntry(
-    val word: String,
-    val reading: String,
-    val meaning: String,
-    val practicedAtMs: Long,
-    val completions: Int,
-    val mature: Boolean = false,
-)
-
 /** One past review, for the per-character timeline. */
 /** How one review type is going over a window. */
 data class TaskStat(

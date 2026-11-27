@@ -18,7 +18,7 @@ design).
 | Characters grid and detail | Yes | shared | in progress | Real catalog, search, status filters, detail, example words, structure meta, and a sequential stroke-order guide; notes, synonyms, and review history UI follow |
 | Stroke-order guide | Yes | shared + content export | done | Sequential playback from the Android glyph data; points animate, KanjiVG/Make Me a Hanzi outlines reveal in order; entry from Characters and Practice |
 | Review loop | Yes | shared | done | Repeat-until-pass lesson queue, two ink steps, check and grade, session progress, reason capture, and a flowing session header |
-| Dictionary | Yes | shared | done | Real offline word search for the active course; mature examples opt-in |
+| Dictionary | Yes | shared | done | The same Android dictionary: offline word search in the active course, word detail with linked characters and example words, mature examples opt-in, speech, recent practice, and Write/Open character actions |
 | Practice canvas | Yes | shared | done | The same Android Practice screen: character picker, full guide/order/outline modes, brush and eraser, undo/redo, stroke playback, local shape and order evidence, and the ML Kit check |
 | Compare | Yes | shared | done | Up to four characters side by side, search to add, remove; entry from character detail |
 | Word practice | Yes | shared | done | The same Android whole-word screen: per-character and whole-word checks, cues, brush tray, guide playback, and next-word flow |

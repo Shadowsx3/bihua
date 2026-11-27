@@ -31,6 +31,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.stringWithContentsOfFile
 import com.bassmd.bihua.content.CharacterEntry
+import com.bassmd.bihua.content.DictionarySource
 import com.bassmd.bihua.content.IosContentRepository
 import com.bassmd.bihua.content.IosGuideRepository
 import com.bassmd.bihua.content.StudyMode
@@ -65,7 +66,7 @@ import com.bassmd.bihua.ui.CharacterDetailOverviewScreen
 import com.bassmd.bihua.ui.CharacterHistoryEntry
 import com.bassmd.bihua.ui.CompareOverviewScreen
 import com.bassmd.bihua.ui.CharactersOverviewScreen
-import com.bassmd.bihua.ui.DictionaryOverviewScreen
+import com.bassmd.bihua.ui.DictionaryScreen
 import com.bassmd.bihua.ui.GuidedTourOverlay
 import com.bassmd.bihua.ui.LocalHangulRomanization
 import com.bassmd.bihua.ui.LocalPinyinNumbers
@@ -427,6 +428,7 @@ fun IosRouteScreen(
                     onSpeak = { text -> IosDesk.speech.speak(text, mode) },
                     speechEnabled = settings.readAloud,
                     recognitionService = reader,
+                    onCompleted = { IosDesk.progress.recordWordPractice(mode, word) },
                     onBack = onPop,
                 )
             }
@@ -435,23 +437,48 @@ fun IosRouteScreen(
     }
     if (routeId == "dictionary") {
         Themed(settings.themeMode) {
-            DictionaryOverviewScreen(
-                modeLabel = mode.label,
-                includeMature = settings.includeMatureContent,
-                search = { query ->
-                    IosDesk.content.searchWords(
-                        mode = mode,
-                        query = query,
-                        limit = 30,
-                        includeMature = settings.includeMatureContent,
-                    )
-                },
-                onPracticeWord = { word ->
-                    IosDesk.pendingWord = word
-                    onPush("word-practice")
-                },
-                initialQuery = argumentValue("-dictionary-query").orEmpty(),
-            )
+            val loaded = decorated
+            if (loaded == null) {
+                Loading()
+            } else {
+                val source = remember(mode) {
+                    object : DictionarySource {
+                        override suspend fun searchWords(
+                            mode: StudyMode,
+                            query: String,
+                            limit: Int,
+                            includeMature: Boolean,
+                        ) = IosDesk.content.searchWords(mode, query, limit, includeMature)
+
+                        override suspend fun words(
+                            characterId: String,
+                            includeMature: Boolean,
+                        ) = IosDesk.content.words(mode, characterId, includeMature)
+
+                        override suspend fun recentWordPractice(
+                            mode: StudyMode,
+                            limit: Int,
+                            includeMature: Boolean,
+                        ) = IosDesk.progress.recentWordPractice(mode, limit, includeMature)
+                    }
+                }
+                DictionaryScreen(
+                    mode = mode,
+                    includeMatureContent = settings.includeMatureContent,
+                    source = source,
+                    initialQuery = argumentValue("-dictionary-query").orEmpty(),
+                    characters = loaded,
+                    speechEnabled = settings.readAloud,
+                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onPracticeWord = { word ->
+                        IosDesk.pendingWord = word
+                        onPush("word-practice")
+                    },
+                    onOpenCharacter = { id -> onPush("character/$id") },
+                    showTitle = false,
+                    recentRevision = revision,
+                )
+            }
         }
         return
     }

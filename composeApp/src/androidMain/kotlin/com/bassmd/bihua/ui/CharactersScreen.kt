@@ -95,14 +95,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
+import com.bassmd.bihua.content.DictionarySource
 import com.bassmd.bihua.content.hasHanCharacter
 import com.bassmd.bihua.content.Pinyin
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.WordContext
+import com.bassmd.bihua.content.WordResult
 import com.bassmd.bihua.content.visible
 import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.content.LocalContentRepository
 import com.bassmd.bihua.progress.LocalProgressStore
+import com.bassmd.bihua.progress.WordPracticeEntry
 import com.bassmd.bihua.learn.MnemonicEditDialog
 import com.bassmd.bihua.progress.MnemonicEntry
 import com.bassmd.bihua.progress.ReviewEntry
@@ -228,6 +231,32 @@ fun CharactersScreen(
     }
     val repository = LocalContentRepository.current
     val progressStore = LocalProgressStore.current
+    val dictionarySource = remember(repository, progressStore) {
+        if (repository == null || progressStore == null) {
+            null
+        } else {
+            object : DictionarySource {
+                override suspend fun searchWords(
+                    mode: StudyMode,
+                    query: String,
+                    limit: Int,
+                    includeMature: Boolean,
+                ): List<WordResult> = repository.searchWords(mode, query, limit, includeMature)
+
+                override suspend fun words(
+                    characterId: String,
+                    includeMature: Boolean,
+                ): List<WordContext> = repository.words(characterId, includeMature)
+
+                override suspend fun recentWordPractice(
+                    mode: StudyMode,
+                    limit: Int,
+                    includeMature: Boolean,
+                ): List<WordPracticeEntry> =
+                    progressStore.recentWordPractice(mode, limit, includeMature)
+            }
+        }
+    }
     LaunchedEffect(mode) {
         showDictionary = false
         // The same index is a different character in another script. Return to
@@ -518,24 +547,28 @@ fun CharactersScreen(
         )
     }
 
-    if (showDictionary) {
-        DictionaryScreen(
-            mode = mode,
-            includeMatureContent = includeMatureContent,
-            initialQuery = query,
-            characters = all,
-            speechEnabled = speechEnabled,
-            onSpeak = { text -> onSpeak(text) },
-            onPracticeWord = { word ->
-                showDictionary = false
-                onPracticeWord(word)
-            },
-            onOpenCharacter = { id ->
-                showDictionary = false
-                if (allById.containsKey(id)) selectedId = id
-            },
-            onClose = { showDictionary = false },
-        )
+    val source = dictionarySource
+    if (showDictionary && source != null) {
+        DictionaryDialog(onClose = { showDictionary = false }) {
+            DictionaryScreen(
+                mode = mode,
+                includeMatureContent = includeMatureContent,
+                source = source,
+                initialQuery = query,
+                characters = all,
+                speechEnabled = speechEnabled,
+                onSpeak = { text -> onSpeak(text) },
+                onPracticeWord = { word ->
+                    showDictionary = false
+                    onPracticeWord(word)
+                },
+                onOpenCharacter = { id ->
+                    showDictionary = false
+                    if (allById.containsKey(id)) selectedId = id
+                },
+                onClose = { showDictionary = false },
+            )
+        }
     }
     if (showDrawSearch) {
         DrawSearchDialog(

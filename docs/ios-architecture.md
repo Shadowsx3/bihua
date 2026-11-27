@@ -230,7 +230,7 @@ iOS, never iOS against Android: text metrics differ.
 | `settings` pure files | part | `MeaningSanitizer`, `MemoryModel`; `Models.kt` still needs the `LocalDate` boundary moved to `kotlinx-datetime` |
 | `progress` pure files | next | Ranges, queue, session filter, writing pace |
 | `backup` | P2 | Okio zip |
-| UI packages | P3 | Theme, components, Home, pet avatars, calendar, charts in `commonMain`; review, characters, dictionary, settings, progress follow. The iOS Home renders the real Home composable with a sample state until the data layer lands. |
+| UI packages | P3 | Theme, components, Home, review, Characters, Dictionary, Practice, word practice, spell quest, settings, and progress in `commonMain`; the iOS native shell hosts them with its own stores and seams. |
 
 ## Ground rules
 

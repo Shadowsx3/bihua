@@ -226,13 +226,32 @@ final class BihuaUITests: XCTestCase {
         let app = launch()
         tabButton(app, "Characters").tap()
         element(app, "Dictionary").tap()
-        XCTAssertTrue(app.staticTexts["Words in Simplified"].waitForExistence(timeout: 10))
-        let field = containing(app, "Search a word")
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        origin.withOffset(CGVector(dx: field.frame.midX, dy: field.frame.midY)).tap()
-        app.typeText("love")
-        XCTAssertTrue(element(app, "爱情").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Look up anything"].waitForExistence(timeout: 10))
+        let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("love")
+        XCTAssertTrue(containing(app, "爱情").waitForExistence(timeout: 10))
+    }
+
+    /// Search reaches the shared detail page, and "Practise writing" opens the
+    /// real word practice with the word hidden behind a cue.
+    func testDictionarySearchOpensWordPractice() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        element(app, "Dictionary").tap()
+        XCTAssertTrue(app.staticTexts["Look up anything"].waitForExistence(timeout: 10))
+        let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("love")
+        let result = containing(app, "爱情")
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        result.tap()
+        let practice = containing(app, "Practise writing")
+        XCTAssertTrue(practice.waitForExistence(timeout: 10))
+        practice.tap()
+        XCTAssertTrue(containing(app, "Write the word").waitForExistence(timeout: 10))
     }
 
     func testSpellQuestOpensTheRoad() {
