@@ -482,6 +482,9 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(family.waitForExistence(timeout: 5))
         let compare = app.buttons["Compare both"]
         XCTAssertTrue(compare.waitForExistence(timeout: 5))
+        // Give the LazyColumn fling time to settle. A tap sent while the
+        // scroll momentum is still alive is consumed instead of clicking.
+        usleep(1_000_000)
         compare.tap()
         XCTAssertTrue(containing(app, "Traces play together").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Write both"].waitForExistence(timeout: 5))
