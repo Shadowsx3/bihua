@@ -289,14 +289,9 @@ struct RootTabsView: UIViewControllerRepresentable {
         if route.hasPrefix("stroke/") { return "Stroke order" }
         if route.hasPrefix("compare/") { return "Compare" }
         if route.hasPrefix("character/") {
-            let id = route.split(separator: "/").last.map(String.init) ?? ""
-            let codepoint = id.split(separator: ":").last.map(String.init) ?? ""
-            if codepoint.hasPrefix("U+"),
-               let value = UInt32(codepoint.dropFirst(2), radix: 16),
-               let scalar = UnicodeScalar(value) {
-                return String(Character(scalar))
-            }
-            return "Character"
+            // One generic title for every detail page: the large glyph in the
+            // card is the character, so a mini duplicate in the bar is noise.
+            return "Details"
         }
         return route
     }
