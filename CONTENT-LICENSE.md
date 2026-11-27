@@ -15,7 +15,7 @@ data. Each portion remains under its source licence:
 - **Unicode License V3** for the Unihan data;
 - **MIT** for the ivankra/hsk30 cross-check list.
 
-The original selection, arrangement, and app code are © 2026 Shadowsx3. The
+The original selection, arrangement, and app code are © 2026 Jose Manuel Buslon. The
 compilation is not relicensed as a whole under the app's MIT licence, and the
 app as a whole is not relicensed under CC BY-SA.
 

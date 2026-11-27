@@ -75,6 +75,31 @@ targets:
           [ "$CONFIGURATION" = "Release" ] && CONFIG=release
           python3 scripts/patch-kotlin-header.py \
             "composeApp/build/bin/$ARCH/${CONFIG}Framework/BihuaKit.framework/Headers/BihuaKit.h"
+    postBuildScripts:
+      - name: Bundle licence notices
+        basedOnDependencyAnalysis: false
+        script: |
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Licenses"
+          mkdir -p "$DEST"
+          cp "$SRCROOT/../THIRD_PARTY_NOTICES.md" "$DEST/"
+          cp "$SRCROOT/../licenses/"*.txt "$DEST/"
+          cp "$SRCROOT/../licenses/"*.md "$DEST/"
+          # CocoaPods writes the aggregated pod acknowledgements for the ML Kit
+          # device build. Copy it and each pod's own licence/notice file when
+          # the pods are installed; simulator builds without pods simply skip.
+          PODS="$SRCROOT/Pods"
+          if [ -f "$PODS/Target Support Files/Pods-Bihua/Pods-Bihua-acknowledgements.markdown" ]; then
+            cp "$PODS/Target Support Files/Pods-Bihua/Pods-Bihua-acknowledgements.markdown" \
+              "$DEST/Pods-acknowledgements.markdown"
+          fi
+          if [ -d "$PODS" ]; then
+            find "$PODS" -type f \( -name 'LICENSE*' -o -name 'LICENCE*' -o -name 'NOTICE*' \) \
+              -not -path '*/Headers/*' -print0 | while IFS= read -r -d '' file; do
+                rel="${file#$PODS/}"
+                mkdir -p "$DEST/Pods/$(dirname "$rel")"
+                cp "$file" "$DEST/Pods/$rel"
+              done
+          fi
 
   BihuaUITests:
     type: bundle.ui-testing

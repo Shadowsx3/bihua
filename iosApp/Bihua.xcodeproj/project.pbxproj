@@ -218,6 +218,7 @@
 				0186B68DFF496E1CC4CFF994 /* Build BihuaKit */,
 				5B5074DF831DFBEE29D73CF5 /* Sources */,
 				68EC76D79A745ACFE57D50BF /* Resources */,
+				95A6F1FB7632DF4DB3459B0A /* Bundle licence notices */,
 			);
 			buildRules = (
 			);
@@ -351,6 +352,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "cd \"$SRCROOT/..\"\n# Xcode GUI does not inherit the shell that has JDK 17 on PATH.\n. scripts/env.sh\nscripts/ios-framework.sh\ncase \"$SDK_NAME\" in\n  iphoneos*) ARCH=iosArm64 ;;\n  *) ARCH=iosSimulatorArm64 ;;\nesac\nCONFIG=debug\n[ \"$CONFIGURATION\" = \"Release\" ] && CONFIG=release\npython3 scripts/patch-kotlin-header.py \\\n  \"composeApp/build/bin/$ARCH/${CONFIG}Framework/BihuaKit.framework/Headers/BihuaKit.h\"\n";
+		};
+		95A6F1FB7632DF4DB3459B0A /* Bundle licence notices */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle licence notices";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "DEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Licenses\"\nmkdir -p \"$DEST\"\ncp \"$SRCROOT/../THIRD_PARTY_NOTICES.md\" \"$DEST/\"\ncp \"$SRCROOT/../licenses/\"*.txt \"$DEST/\"\ncp \"$SRCROOT/../licenses/\"*.md \"$DEST/\"\n# CocoaPods writes the aggregated pod acknowledgements for the ML Kit\n# device build. Copy it and each pod's own licence/notice file when\n# the pods are installed; simulator builds without pods simply skip.\nPODS=\"$SRCROOT/Pods\"\nif [ -f \"$PODS/Target Support Files/Pods-Bihua/Pods-Bihua-acknowledgements.markdown\" ]; then\n  cp \"$PODS/Target Support Files/Pods-Bihua/Pods-Bihua-acknowledgements.markdown\" \\\n    \"$DEST/Pods-acknowledgements.markdown\"\nfi\nif [ -d \"$PODS\" ]; then\n  find \"$PODS\" -type f \\( -name 'LICENSE*' -o -name 'LICENCE*' -o -name 'NOTICE*' \\) \\\n    -not -path '*/Headers/*' -print0 | while IFS= read -r -d '' file; do\n      rel=\"${file#$PODS/}\"\n      mkdir -p \"$DEST/Pods/$(dirname \"$rel\")\"\n      cp \"$file\" \"$DEST/Pods/$rel\"\n    done\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

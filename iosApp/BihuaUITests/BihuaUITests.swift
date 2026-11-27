@@ -773,6 +773,42 @@ final class BihuaUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Need a hand?"].exists)
     }
 
+    /// The shipping iOS app carries its own notice texts. This proves the About
+    /// screen opens the real acknowledgements page and reads a bundled licence
+    /// from `Bihua.app/Licenses/`, not just a hard-coded summary.
+    func testAboutOpensAcknowledgementsAndReadsABundledLicence() {
+        let app = launch()
+        openSettingsSection(app, "About")
+
+        let open = app.buttons["Acknowledgements and licences"]
+        for _ in 0..<10 where !open.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Third-party licences and sources"].waitForExistence(timeout: 10)
+        )
+        XCTAssertTrue(containing(app, "Jose Manuel Buslon").exists)
+
+        let full = app.buttons["Full texts"]
+        for _ in 0..<24 where !full.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(full.waitForExistence(timeout: 5))
+        full.tap()
+
+        XCTAssertTrue(app.staticTexts["Full licence texts"].waitForExistence(timeout: 10))
+        let gpl = app.buttons["GPL-3.0"].firstMatch
+        for _ in 0..<10 where !gpl.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(gpl.waitForExistence(timeout: 5))
+        gpl.tap()
+        XCTAssertTrue(containing(app, "GNU GENERAL PUBLIC LICENSE").waitForExistence(timeout: 10))
+    }
+
     /// Runs on a real device only: the ML Kit pod has no arm64 simulator slice.
     func testHandwritingCheckReadsADeviceStroke() throws {
         #if targetEnvironment(simulator)

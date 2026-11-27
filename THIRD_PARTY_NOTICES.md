@@ -11,7 +11,7 @@ missing notices, and the release checklist are in
 
 Each source below keeps its own licence. The generated `bihua_content.db` is a
 compilation; the original selection, arrangement, and app code are
-© 2026 Shadowsx3. The database as a whole is not relicensed under the app's MIT
+© 2026 Jose Manuel Buslon. The database as a whole is not relicensed under the app's MIT
 licence.
 
 ### HSK 3.0 character and word lists
@@ -119,14 +119,17 @@ licence.
   1.4.0; Material Icons Core and Extended 1.7.6 — Apache License 2.0.
 - OkHttp and okhttp-tls 4.12.0; Okio 3.6.0 — Apache License 2.0.
 - The Public Suffix List bundled in OkHttp — Mozilla Public License 2.0. The
-  OkHttp NOTICE is included in the APK.
+  OkHttp NOTICE and the MPL-2.0 text are included in the APK.
 - Google ML Kit Digital Ink Recognition 19.0.0, ML Kit common 18.11.0, and
   digital-ink-common 16.0.0 — Google ML Kit Terms of Service, incorporating the
   Google APIs Terms of Service.
 - Google Play services base 18.5.0, tasks 18.2.0, and basement 18.4.0; Firebase
   components 16.1.0, encoders 16.1.0, encoders-json 17.1.0, and annotations
   16.0.0; Google DataTransport API 2.2.1, runtime 2.2.6, and CCT backend 2.3.3
-  — Google SDK terms, with the open-source notices supplied in the AARs.
+  — Google SDK terms, with the open-source notices supplied in the AARs. The
+  build extracts every non-empty `third_party_licenses.txt` and
+  `third_party_licenses.json` from those AARs into the APK/AAB and the in-app
+  notice viewer.
 - Android TextToSpeech reads aloud with the device's installed voices. Bihua
   does not use a cloud speech service and does not bundle voice data.
 
@@ -136,7 +139,8 @@ licence.
 - Compose Multiplatform runtime, foundation, and UI 1.9.3; Material3 1.9.0;
   Material Icons Extended 1.7.3 — Apache License 2.0.
 - Skiko 0.9.22.2 — Apache License 2.0. Skiko embeds Skia, which is
-  BSD-3-Clause; the Skia notice must be included with the iOS app.
+  BSD-3-Clause; the Skia notice is included with the iOS app bundle and the
+  in-app licence screen.
 - GoogleMLKit 9.0.0 (umbrella) pulls MLKitDigitalInkRecognition 8.0.0,
   MLKitCommon 14.0.0, and MLKitMDD 10.0.0 — Google ML Kit Terms of Service.
 - GoogleDataTransport 10.1.1, GoogleToolboxForMac 4.2.1, GoogleUtilities 8.1.5,
@@ -147,11 +151,10 @@ licence.
 ### Scheduling research
 
 - FSRS / FSRS-7 — algorithm by Jarrett Ye and the open-spaced-repetition
-  contributors. The awesome-fsrs formulae are CC0; `py-fsrs` is MIT;
-  `fsrs-rs` is BSD-3-Clause. Bihua's Kotlin implementation is original and
-  uses the published FSRS-7 default parameters. See
-  `docs/third-party-licenses.md` for the licence mapping that still needs to be
-  confirmed.
+  contributors. Bihua's Kotlin implementation is original. It follows the
+  awesome-fsrs wiki formulae, which are CC0, and pins the fsrs-rs FSRS-7
+  default parameters, which are BSD-3-Clause. The fsrs-rs BSD text is included
+  in `licenses/`; the source offer note is in `licenses/SOURCE-OFFERS.md`.
 - SBD memory model — A. Schill, *Interpretable Memory Models for Spaced
   Repetition* (2026), <https://doi.org/10.5281/zenodo.22727105>. The paper is
   cited, not bundled; Bihua's implementation is original.
@@ -160,7 +163,7 @@ licence.
 
 - The Bihua app icon, mascot, twelve pet looks, widget art, and interface
   illustrations are original works drawn in vector or Compose. They are
-  © 2026 Shadowsx3 and are not part of the MIT licence.
+  © 2026 Jose Manuel Buslon and are not part of the MIT licence.
 - No third-party font files are bundled. Android uses the platform's system
   fonts and iOS uses the system font. No font is redistributed by Bihua.
 - Material Icons Core and Extended are Apache License 2.0. They are used as
@@ -193,54 +196,60 @@ which incorporate the Google APIs Terms of Service.
 
 ## Where the notices are available
 
-- **Android:** the licence texts and a copy of this notice are bundled under
-  `assets/licenses/`. The app shows **Settings → About → Licences and sources**.
-  That dialog covers the content sources; the runtime sections in this file are
-  the authoritative list for libraries. The bundled copy is older than this
-  repository copy and must be synced before release.
-- **iOS 1.0:** there is currently no in-app licences screen and no `licenses/`
-  directory in the app bundle. This repository notice is the authoritative
-  copy, but it is not reachable from the shipped iOS app. This is a release
-  blocker tracked in `docs/third-party-licenses.md`.
+- **Android:** the licence texts, this notice, and the Google SDK
+  `third_party_licenses.txt`/`.json` files are bundled under `assets/licenses/`.
+  The release build generates that directory from `licenses/` and the resolved
+  Google AARs, so the APK/AAB cannot drift from the repository copy. The app
+  shows **Settings → About → Licences and sources**, with the full runtime list
+  and a **Full texts** viewer.
+- **iOS 1.0:** **Settings → About → Acknowledgements and licences** opens the
+  same notice list and text viewer. The app bundle's `Licenses/` directory is
+  filled by an Xcode post-build step from `licenses/`, this notice, the
+  CocoaPods acknowledgements, and each installed pod's own licence file.
+- Both in-app screens list the content datasets, shared Kotlin, Android, and
+  iOS runtimes, Skia, ML Kit, the ML Kit terms link, and the app copyright.
+
+## Source offers and modification notes
+
+`licenses/SOURCE-OFFERS.md` records the Arphic change statement and source
+offer, the LGPL-3.0 preferred-form and replacement note, the GFDL attribution
+and source locations, the MPL source location, and the confirmed FSRS source
+mapping. The modified data is distributed in the app; the original downloads
+and build scripts are public in the project repository, and the preferred form
+for modification is available on request at
+<https://github.com/Shadowsx3/bihua/issues>.
 
 ## Full licence texts
 
-Available in `licenses/`:
+Included in `licenses/` and in both app bundles:
 
 - `licenses/Apache-2.0.txt`
 - `licenses/Arphic-Public-License.txt`
 - `licenses/CC-BY-SA-3.0.txt`
 - `licenses/CC-BY-SA-4.0.txt`
 - `licenses/LGPL-3.0.txt`
+- `licenses/GPL-3.0.txt`
+- `licenses/GFDL-1.3.txt`
+- `licenses/MPL-2.0.txt`
+- `licenses/BSD-3-Clause-Skia.txt`
+- `licenses/BSD-3-Clause-fsrs-rs.txt`
+- `licenses/Zlib-nanopb.txt`
 - `licenses/MIT-Bihua.txt`
 - `licenses/MIT-ivankra-hsk30.txt`
+- `licenses/MIT-SSZipArchive.txt`
 - `licenses/Unicode-License.txt`
+- `licenses/SOURCE-OFFERS.md`
 
-Required but not yet in `licenses/`:
-
-- GPL-3.0, required with LGPL-3.0:
-  <https://www.gnu.org/licenses/gpl-3.0.txt>
-- GFDL-1.3, required by the Korean Wiktionary extract:
-  <https://www.gnu.org/licenses/fdl-1.3.txt>
-- MPL-2.0, required by the OkHttp Public Suffix List:
-  <https://www.mozilla.org/MPL/2.0/>
-- BSD-3-Clause, required by Skia and possibly fsrs-rs:
-  <https://github.com/google/skia/blob/main/LICENSE>
-- zlib, required by nanopb: <https://opensource.org/license/zlib>
-- MIT for SSZipArchive: <https://github.com/ZipArchive/ZipArchive/blob/master/LICENSE.txt>
-- The MIT or BSD text that applies to the FSRS parameters actually used:
-  <https://github.com/open-spaced-repetition/py-fsrs/blob/main/LICENSE> and
-  <https://github.com/open-spaced-repetition/fsrs-rs/blob/main/LICENSE>
-
-The ML Kit Android AAR also ships `third_party_licenses.txt` and
-`third_party_licenses.json` covering the open-source code inside ML Kit. Those
-files are not currently in the APK/AAB; they must be added to the in-app notices
-before release.
+The ML Kit terms are linked, not copied as a file:
+<https://developers.google.com/ml-kit/terms>. The Android build adds each
+Google AAR's own `third_party_licenses.txt` and `.json` under
+`assets/licenses/google/`, and the iOS bundle adds the CocoaPods
+acknowledgements and pod licence files under `Licenses/Pods/`.
 
 ## Copyright
 
-The Bihua application code is MIT-licensed, copyright © 2026 Shadowsx3. The
-original artwork, selection, and arrangement are also © 2026 Shadowsx3. The
+The Bihua application code is MIT-licensed, copyright © 2026 Jose Manuel Buslon. The
+original artwork, selection, and arrangement are also © 2026 Jose Manuel Buslon. The
 third-party content and libraries remain © their respective authors and are
 used under the licences above. Nothing in this notice transfers ownership of
 that third-party material.
