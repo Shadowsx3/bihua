@@ -4,6 +4,7 @@ package com.bassmd.bihua.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -153,7 +155,12 @@ fun CharactersOverviewScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     placeholder = {
-                        Text("Search characters", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val compactSearch = LocalDensity.current.fontScale > 1.3f
+                        Text(
+                            if (compactSearch) "Search" else "Search characters",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
@@ -473,8 +480,11 @@ private fun CharacterCard(
                 } else {
                     Box(
                         Modifier
-                            .size(5.dp)
-                            .background(statusColor(entry.status), RoundedCornerShape(50)),
+                            .size(6.dp)
+                            .background(statusColor(entry.status), RoundedCornerShape(50))
+                            // The colour alone is below 3:1 on light cards, so
+                            // the ring keeps the status visible without colour.
+                            .border(1.dp, InkSoft.copy(alpha = 0.65f), RoundedCornerShape(50)),
                     )
                 }
                 if (showLevel) {
@@ -1257,6 +1267,14 @@ private fun DetailAction(
 
 @Composable
 private fun DetailRow(label: String, value: String) {
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    if (stacked) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = InkSoft)
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = InkDark)
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
