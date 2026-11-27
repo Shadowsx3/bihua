@@ -159,7 +159,8 @@ class IosProgressStore(
     /**
      * The Android session rules on iOS: skipped and suspended characters stay
      * out, pinned characters lead, and a list-scoped session keeps every list
-     * character regardless of the new-card limit.
+     * character regardless of the new-card limit. The ordering itself comes
+     * from the shared [SessionPlanner].
      */
     fun sessionItems(
         characters: List<CharacterEntry>,
@@ -168,87 +169,70 @@ class IosProgressStore(
         onlyIds: Set<String>? = null,
     ): List<CharacterEntry> {
         val now = nowMs()
-        val skipped = settings.skippedIdsToday(settings.today())
         val pool = characters.filter { scriptIncluded(it, settings) }
-        val eligible = SessionFilter.eligible(pool, onlyIds, skipped)
-        val due = eligible.filter { entry ->
-            val state = file.cards[entry.id]
-            state != null &&
-                state.status != StudyStatus.KNOWN &&
-                state.status != StudyStatus.LEECH &&
-                state.dueAtMs <= now
-        }.let { orderDue(it, settings.reviewOrder) }
-            .let { SessionFilter.prioritize(it, settings.priorityIds) }
-        if (onlyIds != null) {
-            return SessionFilter.prioritize(eligible, settings.priorityIds)
-                .sortedBy { character ->
-                    file.cards[character.id]?.dueAtMs?.takeIf { it <= now } ?: Long.MAX_VALUE
-                }
-                .take(limit)
-        }
-        val learnedToday = learnedOn(currentLocalDate().toEpochDays().toInt())
-        val newAllowance = (settings.dailyNewGoal - learnedToday).coerceAtLeast(0)
-        val fresh = eligible
-            .asSequence()
-            .filter { file.cards[it.id] == null }
-            .toList()
-            .let { entries ->
-                when (settings.characterOrder) {
-                    com.bassmd.bihua.content.CharacterOrder.FREQUENCY ->
-                        entries.sortedBy { it.frequency ?: Int.MAX_VALUE }
-                    com.bassmd.bihua.content.CharacterOrder.CURRICULUM -> entries
-                }
+        val facts = pool.mapNotNull { entry ->
+            cardFor(entry, settings)?.let { card ->
+                entry.id to SessionCardFact(
+                    dueAtMs = card.dueAtMs,
+                    lastReviewAtMs = card.lastAtMs,
+                    sLong = card.sLong,
+                    sShort = card.sShort,
+                    known = card.status == StudyStatus.KNOWN,
+                    leech = card.status == StudyStatus.LEECH,
+                )
             }
-            .let { SessionFilter.prioritize(it, settings.priorityIds) }
-            .take(newAllowance)
-        val ordered = when (settings.sessionOrder) {
-            com.bassmd.bihua.settings.SessionOrder.REVIEWS_FIRST -> due + fresh
-            com.bassmd.bihua.settings.SessionOrder.LESSONS_FIRST -> fresh + due
-            com.bassmd.bihua.settings.SessionOrder.MIXED ->
-                mix(due, fresh, settings.mixInterval)
-        }
-        val sessionLimit = if (
-            com.bassmd.bihua.settings.EaseBack.isActive(
-                settings.easeBackUntilMs,
-                now,
+        }.toMap()
+        val byId = pool.associateBy { it.id }
+        val learnedToday = newLearnedToday(pool, settings, now)
+        return SessionPlanner.order(
+            characters = pool,
+            cards = facts,
+            settings = settings,
+            learnedNewToday = learnedToday,
+            size = limit,
+            nowMs = now,
+            onlyIds = onlyIds,
+        ).mapNotNull { byId[it] }
+    }
+
+    /**
+     * The card the learner actually sees for a character. Native iOS cards use
+     * the bare character id; shared glyph and legacy prefixed keys resolve
+     * through the same fallback list as Android.
+     */
+    private fun cardFor(entry: CharacterEntry, settings: AppSettings): IosCardState? {
+        val preferred = CardKey.preferred(entry, settings)
+        file.cards[preferred]?.let { return it }
+        file.cards[entry.id]?.let { return it }
+        return file.cards["glyph:${entry.glyphGroupId}"]
+    }
+
+    /**
+     * Cards introduced in the current study day. This honours [AppSettings.dayStartHour]
+     * and counts a shared glyph once, matching Android's daily new allowance.
+     */
+    fun newLearnedToday(
+        characters: List<CharacterEntry>,
+        settings: AppSettings,
+        nowMs: Long = nowMs(),
+    ): Int {
+        val learned = characters.mapNotNull { entry ->
+            val card = cardFor(entry, settings) ?: return@mapNotNull null
+            val shared = settings.effectiveSharing(entry.glyphGroupId)
+            LearnedCard(
+                cardId = if (shared) "glyph:${entry.glyphGroupId}" else "char:${entry.id}",
+                mode = entry.mode,
+                introducedAtMs = card.firstAtMs,
+                shared = shared,
             )
-        ) {
-            com.bassmd.bihua.settings.EaseBack.sessionLimit(ordered.size)
-        } else {
-            ordered.size
         }
-        return ordered.take(minOf(limit, sessionLimit))
-    }
-
-    private fun orderDue(
-        due: List<CharacterEntry>,
-        order: com.bassmd.bihua.settings.ReviewOrder,
-    ): List<CharacterEntry> = when (order) {
-        com.bassmd.bihua.settings.ReviewOrder.RANDOM -> due.shuffled()
-        com.bassmd.bihua.settings.ReviewOrder.WEAKEST_FIRST ->
-            due.sortedBy { file.cards[it.id]?.sLong ?: 0f }
-        com.bassmd.bihua.settings.ReviewOrder.STRONGEST_FIRST ->
-            due.sortedByDescending { file.cards[it.id]?.sLong ?: 0f }
-        com.bassmd.bihua.settings.ReviewOrder.OLDEST_FIRST ->
-            due.sortedBy { file.cards[it.id]?.lastAtMs ?: 0L }
-        com.bassmd.bihua.settings.ReviewOrder.NEWEST_FIRST ->
-            due.sortedByDescending { file.cards[it.id]?.lastAtMs ?: 0L }
-    }
-
-    private fun <T> mix(reviews: List<T>, lessons: List<T>, every: Int): List<T> {
-        if (reviews.isEmpty()) return lessons
-        if (lessons.isEmpty()) return reviews
-        val block = every.coerceIn(1, 20)
-        val out = ArrayList<T>(reviews.size + lessons.size)
-        var reviewIndex = 0
-        var lessonIndex = 0
-        while (reviewIndex < reviews.size || lessonIndex < lessons.size) {
-            repeat(block) {
-                if (reviewIndex < reviews.size) out += reviews[reviewIndex++]
-            }
-            if (lessonIndex < lessons.size) out += lessons[lessonIndex++]
-        }
-        return out
+        return LearnedToday.count(
+            cards = learned,
+            nowMs = nowMs,
+            dayStartHour = settings.dayStartHour,
+            mode = characters.firstOrNull()?.mode,
+            includeSharedGlyphs = settings.shareIdenticalGlyphs,
+        )
     }
 
     /** Mirrors Android's script filters; kanji and Hanja always stay in the queue. */
