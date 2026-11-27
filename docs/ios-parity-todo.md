@@ -161,3 +161,14 @@ Conditional fixes to verify on device, not assume old:
 - “Send feedback”/about links.
 - Notification permission rationale.
 - Release logging and `allowBackup=false`.
+
+## Testers Community report decisions
+
+- [ ] Surface the guided tour in onboarding, not only as a dismissible Home
+      card; provide “Take the tour” and “Skip”. The full tour must use real
+      anchors and include the Android stops that exist on iOS.
+- [ ] Add a one-line “Send feedback” path to the support page/email.
+- [ ] Keep a regular update cadence; no in-app community or analytics SDK.
+- [ ] Community forums, social features, and analytics are deliberate
+      non-goals because they require accounts/moderation/tracking.
+- [ ] Accessibility remains an ongoing gate for every new screen.
