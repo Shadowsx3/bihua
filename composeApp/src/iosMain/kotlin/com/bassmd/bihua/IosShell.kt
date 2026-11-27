@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import platform.Foundation.NSHomeDirectory
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.stringWithContentsOfFile
@@ -73,15 +75,22 @@ import com.bassmd.bihua.practice.DrillScreen
 import com.bassmd.bihua.practice.PaperDrillScreen
 import com.bassmd.bihua.practice.SpellQuestScreen
 import com.bassmd.bihua.spellbook.IosQuestRepository
+import com.bassmd.bihua.backup.BackupException
+import com.bassmd.bihua.backup.BackupCodec
+import com.bassmd.bihua.backup.IosBackupFiles
+import com.bassmd.bihua.backup.IosBackupImport
+import com.bassmd.bihua.backup.IosBackupSource
 import com.bassmd.bihua.settings.IosSettingsStore
 import com.bassmd.bihua.settings.IosStudyListStore
 import com.bassmd.bihua.settings.StudyList
 import com.bassmd.bihua.settings.StudyListImport
+import com.bassmd.bihua.settings.StudyListImportResult
 import com.bassmd.bihua.settings.StudyListPresets
 import com.bassmd.bihua.settings.StudyTools
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.settings.currentLocalDate
 import com.bassmd.bihua.ui.StudyListDetailScreen
+import com.bassmd.bihua.ui.StudyListImportDialog
 import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.components.StudyToolsSheet
 import com.bassmd.bihua.platform.IosFileImport
@@ -233,6 +242,8 @@ internal object IosDesk {
     var pendingReviewIds: List<String>? = null
     /** A short notice for list import/export results. */
     var listNotice by mutableStateOf<String?>(null)
+    /** A parsed list import waiting for the learner to confirm its name. */
+    var pendingListImport by mutableStateOf<StudyListImportResult?>(null)
     /** Settings can request the Home tour; Home consumes the request. */
     var tourRequest by mutableStateOf(0)
     /** Which stop the native overlay is showing. */
@@ -295,6 +306,13 @@ fun IosRouteScreen(
     var progressStartIso by rememberSaveable { mutableStateOf<String?>(null) }
     var progressEndIso by rememberSaveable { mutableStateOf<String?>(null) }
     var showAcknowledgements by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        debugBackupPath()?.let { path ->
+            val message = importBackupFile(path)
+            if (message != null) IosDesk.listNotice = message
+        }
+    }
 
     LaunchedEffect(settings.onboarded) {
         onOnboardingChanged(!settings.onboarded)
@@ -397,11 +415,11 @@ fun IosRouteScreen(
                 } else {
                     val fileName = path.substringAfterLast('/')
                     val parsed = StudyListImport.parse(text, fileName, loaded)
-                    val list = IosDesk.studyLists.importParsed(parsed)
-                    IosDesk.listNotice = if (list == null) {
-                        "No characters or words from ${mode.label} were found in that file."
+                    if (parsed.found.isEmpty() && parsed.words.isEmpty()) {
+                        IosDesk.listNotice =
+                            "No characters or words from ${mode.label} were found in that file."
                     } else {
-                        "${list.name} is ready."
+                        IosDesk.pendingListImport = parsed
                     }
                 }
             }
@@ -1584,10 +1602,14 @@ fun IosRouteScreen(
                             SettingsBackupScope.EVERYTHING -> IosDesk.store.exportBackup(
                                 progressJson = IosDesk.progress.exportJson(),
                                 exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                                studyLists = IosDesk.studyLists.lists,
+                                activeStudyListId = IosDesk.studyLists.activeId,
                             )
                             SettingsBackupScope.SETTINGS -> IosDesk.store.exportBackup(
                                 progressJson = "",
                                 exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                                studyLists = IosDesk.studyLists.lists,
+                                activeStudyListId = IosDesk.studyLists.activeId,
                             )
                             SettingsBackupScope.PROGRESS -> IosDesk.progress.exportJson()
                         }
@@ -1604,30 +1626,7 @@ fun IosRouteScreen(
                             if (path == null) {
                                 report("No backup chosen.")
                             } else {
-                                val text = platform.Foundation.NSString.stringWithContentsOfFile(
-                                    path = path,
-                                    encoding = NSUTF8StringEncoding,
-                                    error = null,
-                                )
-                                if (text == null) {
-                                    report("Could not read that file.")
-                                } else {
-                                    val restored = IosDesk.store.importBackupResult(text)
-                                    if (restored != null) {
-                                        val progressJson = restored.progressJson
-                                        if (progressJson == null) {
-                                            report("Settings and profile restored.")
-                                        } else if (IosDesk.progress.importJson(progressJson)) {
-                                            report("Backup restored.")
-                                        } else {
-                                            report("Settings were restored, but the progress document was not.")
-                                        }
-                                    } else if (IosDesk.progress.importJson(text)) {
-                                        report("Progress and review history restored.")
-                                    } else {
-                                        report("That file is not a Bihua backup.")
-                                    }
-                                }
+                                report(importBackupFile(path) ?: "That file is not a Bihua backup.")
                             }
                         }
                         onRequestFilePicker()
@@ -1701,6 +1700,93 @@ fun IosRouteScreen(
                 }
             }
             IosRoute.HOME -> Unit
+        }
+        IosDesk.pendingListImport?.let { preview ->
+            StudyListImportDialog(
+                preview = preview,
+                onName = { name ->
+                    IosDesk.pendingListImport = preview.copy(name = name)
+                },
+                onDismiss = { IosDesk.pendingListImport = null },
+                onConfirm = {
+                    IosDesk.pendingListImport = null
+                    val list = IosDesk.studyLists.importParsed(preview)
+                    IosDesk.listNotice = if (list == null) {
+                        "No characters or words from ${mode.label} were found in that file."
+                    } else {
+                        "${list.name} is ready."
+                    }
+                },
+            )
+        }
+    }
+}
+
+private fun debugBackupPath(): String? {
+    if (!Services.current.info.isDebug) return null
+    val args = NSProcessInfo.processInfo.arguments
+    val index = args.indexOf("-import-backup")
+    if (index < 0) return null
+    val chosen = args.getOrNull(index + 1) as? String
+    return chosen ?: "${NSHomeDirectory()}/Documents/bihua-android-backup.zip"
+}
+
+/**
+ * Validates the whole file before writing, then applies progress first so a bad
+ * progress document cannot leave settings half-restored. Returns null when the
+ * bytes are not a Bihua backup.
+ */
+private fun importBackupFile(path: String): String? {
+    val bytes = IosBackupFiles.readBytes(path)
+        ?: return "Could not read that file."
+    val imported: IosBackupImport = try {
+        IosBackupFiles.decode(bytes)
+    } catch (error: BackupException) {
+        return error.message ?: BackupCodec.NOT_A_BACKUP
+    } catch (error: Exception) {
+        return "That file is not a Bihua backup."
+    }
+    val progressJson = imported.progressJson
+    if (progressJson == null && imported.settings == null) return null
+    if (progressJson != null && !IosDesk.progress.validateJson(progressJson)) {
+        return "That backup's progress could not be read. Nothing was changed."
+    }
+    if (progressJson != null && !IosDesk.progress.importJson(progressJson)) {
+        return "That backup's progress could not be read. Nothing was changed."
+    }
+    if (imported.settings != null && imported.profile != null) {
+        IosDesk.store.applyImported(imported.settings, imported.profile)
+        IosDesk.studyLists.replaceAll(
+            imported.settings.studyLists,
+            imported.settings.activeStudyListId,
+        )
+    }
+    val parts = buildList {
+        if (imported.settings != null) add("settings and profile")
+        if (imported.cardCount > 0) add("${imported.cardCount} cards")
+        if (imported.reviewCount > 0) add("${imported.reviewCount} reviews")
+        if (imported.listCount > 0) add("${imported.listCount} lists")
+        if (progressJson != null && imported.cardCount == 0) add("progress")
+    }
+    val prefix = when (imported.source) {
+        IosBackupSource.ANDROID_ARCHIVE, IosBackupSource.ANDROID_JSON -> "Android backup restored"
+        IosBackupSource.IOS -> "Backup restored"
+        IosBackupSource.PROGRESS -> "Progress and review history restored"
+    }
+    val ignored = imported.unsupported
+        .distinct()
+        .sorted()
+        .take(6)
+        .joinToString(", ")
+    val more = (imported.unsupported.distinct().size - 6).coerceAtLeast(0)
+    return buildString {
+        append(prefix)
+        if (parts.isNotEmpty()) append(": ").append(parts.joinToString(", "))
+        append('.')
+        if (ignored.isNotBlank()) {
+            append(" Ignored: ").append(ignored)
+            if (more > 0) append(" and $more more")
+            append('.')
         }
     }
 }

@@ -80,7 +80,7 @@ data class IosCardState(
 }
 
 @Serializable
-private data class IosProgressFile(
+internal data class IosProgressFile(
     val version: Int = 1,
     val cards: Map<String, IosCardState> = emptyMap(),
     val questMet: Map<String, List<String>> = emptyMap(),
@@ -97,7 +97,7 @@ private data class IosProgressFile(
 
 /** One practised dictionary word, newest write wins per word and script. */
 @Serializable
-private data class IosWordPractice(
+internal data class IosWordPractice(
     val mode: String = "",
     val word: String = "",
     val reading: String = "",
@@ -550,6 +550,11 @@ class IosProgressStore(
     }
 
     fun exportJson(): String = json.encodeToString(IosProgressFile.serializer(), file)
+
+    fun validateJson(text: String): Boolean = runCatching {
+        json.decodeFromString(IosProgressFile.serializer(), text)
+        true
+    }.getOrDefault(false)
 
     fun importJson(text: String): Boolean = runCatching {
         val next = json.decodeFromString(IosProgressFile.serializer(), text)

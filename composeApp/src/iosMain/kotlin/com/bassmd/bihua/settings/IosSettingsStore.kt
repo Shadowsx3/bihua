@@ -5,7 +5,8 @@ package com.bassmd.bihua.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.serialization.Serializable
+import com.bassmd.bihua.backup.IosBackupDocument
+import com.bassmd.bihua.backup.IosBackupFiles
 import kotlinx.serialization.json.Json
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSUserDefaults
@@ -45,6 +46,26 @@ class IosSettingsStore {
     }
 
     /**
+     * Applies an already validated Android or iOS backup snapshot. Imported
+     * values keep every Android field, including shared-glyph flags the iOS
+     * picker hides, so a later export does not silently drop them.
+     */
+    fun applyImported(settings: AppSettings, profile: UserProfile) {
+        val nextSettings = settings.sanitized()
+        val nextProfile = profile.sanitized()
+        this.settings = nextSettings
+        this.profile = nextProfile
+        defaults.setObject(
+            json.encodeToString(AppSettings.serializer(), nextSettings),
+            forKey = SETTINGS_KEY,
+        )
+        defaults.setObject(
+            json.encodeToString(UserProfile.serializer(), nextProfile),
+            forKey = PROFILE_KEY,
+        )
+    }
+
+    /**
      * Screenshot and QA helper, Debug only. It changes the real stored values so
      * a relaunch can prove persistence; it never runs in Release.
      */
@@ -68,16 +89,32 @@ class IosSettingsStore {
     private val isDebugBinary: Boolean
         get() = kotlin.native.Platform.isDebugBinary
 
-    fun exportBackup(progressJson: String, exportedAtEpochMs: Long): String =
-        json.encodeToString(
-            IosBackup.serializer(),
-            IosBackup(
+    /**
+     * Exports the current settings with the named lists that live in their own
+     * file. Without this merge a list made on iOS would not reach the backup.
+     */
+    fun exportBackup(
+        progressJson: String,
+        exportedAtEpochMs: Long,
+        studyLists: List<StudyList> = settings.studyLists,
+        activeStudyListId: String? = settings.activeStudyListId,
+    ): String {
+        val active = studyLists.firstOrNull { it.id == activeStudyListId }
+        val snapshot = settings.copy(
+            studyLists = studyLists,
+            activeStudyListId = activeStudyListId,
+            studyList = active?.characterIds.orEmpty(),
+        )
+        return json.encodeToString(
+            IosBackupDocument.serializer(),
+            IosBackupDocument(
                 exportedAtEpochMs = exportedAtEpochMs,
-                settings = settings,
+                settings = snapshot,
                 profile = profile,
                 progressJson = progressJson,
             ),
         )
+    }
 
     /**
      * Applies the settings/profile and returns the progress document, or null
@@ -88,9 +125,14 @@ class IosSettingsStore {
 
     /** A successful import with the optional progress document. */
     fun importBackupResult(text: String): IosBackupResult? = runCatching {
-        val backup = json.decodeFromString(IosBackup.serializer(), text)
-        updateSettings { backup.settings }
-        updateProfile { backup.profile }
+        val root = Json.parseToJsonElement(text)
+        val format = (root as? kotlinx.serialization.json.JsonObject)
+            ?.get("format")
+            ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        if (format != IosBackupFiles.IOS_FORMAT) return null
+        val backup = json.decodeFromString(IosBackupDocument.serializer(), text)
+        if (backup.version !in 1..IosBackupFiles.IOS_VERSION) return null
+        applyImported(backup.settings, backup.profile)
         IosBackupResult(
             progressJson = backup.progressJson.takeIf { it.isNotBlank() },
             exportedAtEpochMs = backup.exportedAtEpochMs,
@@ -106,15 +148,11 @@ class IosSettingsStore {
     }
 
     /**
-     * iOS progress cards are keyed by character, not by shared glyph group.
-     * Normalizing the flag keeps a backup from another platform honest: the
-     * Schedule profile picker is not stranded on a sharing mode iOS cannot use.
+     * iOS schedules cards per character, but an imported Android setting stays
+     * in place so the Data page can export it again unchanged. The sharing
+     * picker is hidden, so this flag is inert on iOS.
      */
-    private fun iosSanitized(settings: AppSettings): AppSettings =
-        settings.sanitized().copy(
-            shareIdenticalGlyphs = false,
-            sharingOverrides = emptyMap(),
-        )
+    private fun iosSanitized(settings: AppSettings): AppSettings = settings.sanitized()
 
     private fun loadProfile(): UserProfile {
         val text = defaults.stringForKey(PROFILE_KEY) ?: return UserProfile().sanitized()
@@ -128,16 +166,6 @@ class IosSettingsStore {
         const val PROFILE_KEY = "profile_json"
     }
 }
-
-@Serializable
-private data class IosBackup(
-    val format: String = "bihua-ios-backup",
-    val version: Int = 1,
-    val exportedAtEpochMs: Long,
-    val settings: AppSettings,
-    val profile: UserProfile,
-    val progressJson: String,
-)
 
 /** What a successful backup import applied. */
 data class IosBackupResult(
