@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -2851,7 +2852,7 @@ private fun GlobalHeader(
 }
 
 @Composable
-private fun ModeSwitch(mode: StudyMode, onModeChange: (StudyMode) -> Unit, compact: Boolean) {
+internal fun ModeSwitch(mode: StudyMode, onModeChange: (StudyMode) -> Unit, compact: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
         StudyMode.entries.forEach { item ->
             val active = item == mode
@@ -2861,23 +2862,31 @@ private fun ModeSwitch(mode: StudyMode, onModeChange: (StudyMode) -> Unit, compa
                 StudyMode.JAPANESE -> "Japanese"
                 StudyMode.KOREAN -> "Korean"
             }
+            val shortCode = when (item) {
+                StudyMode.SIMPLIFIED -> "SC"
+                StudyMode.TRADITIONAL -> "TC"
+                StudyMode.JAPANESE -> "JP"
+                StudyMode.KOREAN -> "KR"
+            }
             Surface(
                 onClick = { onModeChange(item) },
                 shape = CircleShape,
                 color = if (active) modeColor(item.ordinal).copy(alpha = 0.95f) else PaperWarm,
-                modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = label
-                    role = Role.Button
-                    selected = active
-                    onClick(label = label) {
-                        onModeChange(item)
-                        true
-                    }
-                },
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        role = Role.Button
+                        selected = active
+                        onClick(label = label) {
+                            onModeChange(item)
+                            true
+                        }
+                    },
             ) {
                 Row(
                     modifier = Modifier.padding(
-                        horizontal = if (compact) 8.dp else 10.dp,
+                        horizontal = if (compact) 6.dp else 10.dp,
                         vertical = 6.dp,
                     ),
                     verticalAlignment = Alignment.CenterVertically,
@@ -2892,19 +2901,12 @@ private fun ModeSwitch(mode: StudyMode, onModeChange: (StudyMode) -> Unit, compa
                         style = MaterialTheme.typography.labelLarge,
                         color = InkDark,
                     )
-                    if (!compact) {
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            when (item) {
-                                StudyMode.SIMPLIFIED -> "Simplified"
-                                StudyMode.TRADITIONAL -> "Traditional"
-                                StudyMode.JAPANESE -> "Japanese"
-                                StudyMode.KOREAN -> "Korean"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = InkDark,
-                        )
-                    }
+                    Spacer(Modifier.width(if (compact) 2.dp else 5.dp))
+                    Text(
+                        if (compact) shortCode else label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkDark,
+                    )
                 }
             }
         }

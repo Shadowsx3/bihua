@@ -265,7 +265,7 @@ private enum class SettingsSection(
         "About",
         "Version, privacy, support",
         SettingsGroup.ABOUT,
-        "version privacy support feedback acknowledgements about",
+        "version privacy terms conditions support feedback acknowledgements about",
     ),
 }
 
@@ -284,6 +284,7 @@ fun SettingsScreen(
     onProfileChange: (UserProfile) -> Unit,
     onOpenStudyLists: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onOpenSupport: () -> Unit,
     onStartOver: () -> Unit,
     onExportBackup: (SettingsBackupScope, (String) -> Unit) -> Unit,
@@ -490,6 +491,7 @@ fun SettingsScreen(
                     onTogglePractice = ::togglePractice,
                     onOpenStudyLists = onOpenStudyLists,
                     onOpenPrivacy = onOpenPrivacy,
+                    onOpenTerms = onOpenTerms,
                     onOpenSupport = onOpenSupport,
                     onBackupScope = {
                         backupScopeName = it.name
@@ -796,6 +798,7 @@ private fun SectionContent(
     onTogglePractice: (String, Boolean) -> Unit,
     onOpenStudyLists: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onOpenSupport: () -> Unit,
     onBackupScope: (SettingsBackupScope) -> Unit,
     backupScope: SettingsBackupScope,
@@ -877,6 +880,7 @@ private fun SectionContent(
             SettingsSection.ABOUT -> AboutSection(
                 versionLabel = versionLabel,
                 onOpenPrivacy = onOpenPrivacy,
+                onOpenTerms = onOpenTerms,
                 onOpenSupport = onOpenSupport,
             )
         }
@@ -2242,6 +2246,7 @@ private fun HelpSection(
 private fun AboutSection(
     versionLabel: String,
     onOpenPrivacy: () -> Unit,
+    onOpenTerms: () -> Unit,
     onOpenSupport: () -> Unit,
 ) {
     SoftCard(Modifier.fillMaxWidth()) {
@@ -2285,6 +2290,7 @@ private fun AboutSection(
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onOpenPrivacy) { Text("Privacy policy") }
+                TextButton(onClick = onOpenTerms) { Text("Terms of service") }
                 TextButton(onClick = onOpenSupport) { Text("Support") }
             }
         }

@@ -1048,6 +1048,9 @@ fun IosRouteScreen(
                     onOpenPrivacy = {
                         Services.current.links.open("https://shadowsx3.github.io/bihua/privacy.html")
                     },
+                    onOpenTerms = {
+                        Services.current.links.open("https://shadowsx3.github.io/bihua/terms.html")
+                    },
                     onOpenSupport = {
                         Services.current.links.open("https://shadowsx3.github.io/bihua/support.html")
                     },

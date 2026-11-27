@@ -58,7 +58,15 @@ class IosPlatformServices : PlatformServices {
 
     override val links = LinkOpener { url ->
         val target = NSURL.URLWithString(url) ?: return@LinkOpener false
-        UIApplication.sharedApplication.openURL(target)
+        if (!UIApplication.sharedApplication.canOpenURL(target)) return@LinkOpener false
+        // iOS 26 refuses the deprecated one-argument openURL; use the options
+        // form so About links (Privacy, Terms, Support) still leave the app.
+        UIApplication.sharedApplication.openURL(
+            target,
+            options = mapOf<Any?, Any>(),
+            completionHandler = null,
+        )
+        true
     }
 }
 

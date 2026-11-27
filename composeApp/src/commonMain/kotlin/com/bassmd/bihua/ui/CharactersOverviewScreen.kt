@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -185,6 +187,7 @@ fun CharactersOverviewScreen(
                             width = if (selected) 2.dp else 1.dp,
                             color = if (selected) Mint else InkSoft.copy(alpha = 0.16f),
                         ),
+                        modifier = Modifier.heightIn(min = 44.dp),
                     ) {
                         Text(
                             item.label,
@@ -334,6 +337,7 @@ fun CharactersOverviewScreen(
                                 width = if (selected) 2.dp else 1.dp,
                                 color = if (selected) Sky else InkSoft.copy(alpha = 0.14f),
                             ),
+                            modifier = Modifier.heightIn(min = 44.dp),
                         ) {
                             Text(
                                 level,
@@ -357,6 +361,7 @@ fun CharactersOverviewScreen(
                                     width = if (selected) 2.dp else 1.dp,
                                     color = if (selected) Butter else InkSoft.copy(alpha = 0.14f),
                                 ),
+                                modifier = Modifier.heightIn(min = 44.dp),
                             ) {
                                 Text(
                                     "Top $limit",
@@ -376,6 +381,7 @@ fun CharactersOverviewScreen(
                         width = if (writingOnly) 2.dp else 1.dp,
                         color = if (writingOnly) Mint else InkSoft.copy(alpha = 0.14f),
                     ),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Text(
                         "Writing set only",
@@ -439,7 +445,13 @@ private fun CharacterCard(
     onClick: () -> Unit,
 ) {
     val reading = Pinyin.display(entry.reading, entry.mode, numbers = false)
-    val label = "${entry.character}, $reading, ${entry.meaning}, ${entry.status.label}"
+    val known = entry.status == StudyStatus.KNOWN
+    // Grouped grids hide the level label, but a completed card must still say
+    // so in the spoken label as well as showing the check or status dot.
+    val label = buildString {
+        append("${entry.character}, $reading, ${entry.meaning}, ${entry.status.label}")
+        if (known) append(", completed")
+    }
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -468,14 +480,23 @@ private fun CharacterCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (showLevel) {
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (known) {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Mint,
+                        modifier = Modifier.size(13.dp),
+                    )
+                } else {
                     Box(
                         Modifier
                             .size(5.dp)
                             .background(statusColor(entry.status), RoundedCornerShape(50)),
                     )
+                }
+                if (showLevel) {
                     Spacer(Modifier.width(4.dp))
                     Text(
                         entry.levelLabel.ifBlank { "Level ${entry.level}" },

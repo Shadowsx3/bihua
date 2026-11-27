@@ -3274,6 +3274,11 @@ fun SettingsScreen(
                                 Text("Privacy policy")
                             }
                             TextButton(onClick = {
+                                uriHandler.openUri("https://shadowsx3.github.io/bihua/terms.html")
+                            }) {
+                                Text("Terms of service")
+                            }
+                            TextButton(onClick = {
                                 uriHandler.openUri("https://github.com/Shadowsx3/bihua")
                             }) {
                                 Text("Source code")
@@ -4012,7 +4017,7 @@ private val SETTINGS_ENTRIES = listOf(
     SettingsEntry(
         "About", "About", "Version, licences, privacy, feedback",
         Icons.Rounded.Info, Peach, "ABOUT",
-        "version licence license privacy feedback source about",
+        "version licence license privacy terms conditions feedback source about",
     ),
 )
 

@@ -167,6 +167,29 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
     }
 
+    func testKnownCharacterKeepsACompletedMarkInTheGroupedGrid() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+
+        let mark = element(app, "Mark known")
+        for _ in 0..<4 where !mark.isHittable { app.swipeUp() }
+        XCTAssertTrue(mark.waitForExistence(timeout: 5))
+        mark.tap()
+
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+
+        // The level-grouped grid passes showLevel = false. The status marker
+        // must still be visible, and the spoken label says the card is done.
+        let known = element(app, "爱, ài, to love, Known, completed")
+        XCTAssertTrue(known.waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Collapse HSK 1").exists)
+    }
+
     func testCharactersSearchFiltersTheGrid() {
         let app = launch()
         tabButton(app, "Characters").tap()
@@ -485,6 +508,26 @@ final class BihuaUITests: XCTestCase {
         importButton.tap()
         XCTAssertTrue(app.staticTexts["Recents"].waitForExistence(timeout: 10))
         app.buttons["Cancel"].tap()
+    }
+
+    func testAboutOpensTermsAndKeepsPrivacy() {
+        let app = launch()
+        openSettingsSection(app, "About")
+
+        let privacy = app.buttons["Privacy policy"]
+        let terms = app.buttons["Terms of service"]
+        for _ in 0..<8 where !terms.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(privacy.exists)
+        XCTAssertTrue(terms.waitForExistence(timeout: 5))
+        XCTAssertTrue(terms.isHittable)
+        usleep(300_000)
+        terms.tap()
+
+        // The platform URL opener leaves the app for the real terms page.
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.activate()
     }
 
     func testSettingsShowsThePracticeControls() {
