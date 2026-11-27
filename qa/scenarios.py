@@ -1169,7 +1169,7 @@ def screen_pass(journey: Journey, state: ScenarioState) -> None:
         # covered by characters-scroll. Open the detail before the draw-search
         # detour so the grid is still on All and the tile target is stable.
         _tap_first_character_tile(journey)
-        journey.wait("of 2 to Known", timeout=8, exact=False)
+        journey.wait("of 2 known", timeout=8, exact=False)
         journey.screenshot("screen-character-detail")
         width, height = journey.d.window_size()
         if width <= height:
@@ -1397,7 +1397,7 @@ def characters_scroll(journey: Journey, state: ScenarioState) -> None:
         journey.wait("Character, meaning, or reading", timeout=8, exact=False)
     with journey.step("open a card"):
         _tap_first_character_tile(journey)
-        journey.wait("of 2 to Known", timeout=8, exact=False)
+        journey.wait("of 2 known", timeout=8, exact=False)
         journey.screenshot("characters-detail")
         width, height = journey.d.window_size()
         if width >= 1800:
@@ -1434,7 +1434,7 @@ def rotation(journey: Journey, state: ScenarioState) -> None:
         journey.device.shell("settings put system accelerometer_rotation 0")
         journey.device.shell("settings put system user_rotation 1")
         time.sleep(2.0)
-        journey.wait("Hello", timeout=10, exact=False)
+        journey.wait_home_greeting(timeout=10)
         journey.screenshot("rotation-home-b")
     with journey.step("the gate and grimoire reflow"):
         open_study_tools(journey)
@@ -1574,7 +1574,7 @@ def model_offline_switch(journey: Journey, state: ScenarioState) -> None:
         with journey.step("open the downloaded script online"):
             journey.device.shell("am force-stop com.bassmd.bihua")
             journey.device.shell("am start -n com.bassmd.bihua/.MainActivity")
-            journey.wait("Hello", timeout=15, exact=False)
+            journey.wait_home_greeting(timeout=15)
             journey.device.shell("cmd connectivity airplane-mode enable")
             time.sleep(1.0)
             journey.device.shell("am force-stop com.bassmd.bihua")
@@ -1582,7 +1582,7 @@ def model_offline_switch(journey: Journey, state: ScenarioState) -> None:
                 "am start -n com.bassmd.bihua/.MainActivity " +
                 "--es qa_missing_mode KOREAN"
             )
-            journey.wait("Hello", timeout=15, exact=False)
+            journey.wait_home_greeting(timeout=15)
         with journey.step("switch offline to the missing script"):
             journey.tap("Korean")
             journey.wait("Korean", timeout=8, exact=False)
@@ -1661,7 +1661,7 @@ def model_notice(journey: Journey, state: ScenarioState) -> None:
             "am start -n com.bassmd.bihua/.MainActivity " +
             "--ez qa_no_ink_model true --el qa_download_notice_ms 14000"
         )
-        journey.wait("Hello", timeout=15, exact=False)
+        journey.wait_home_greeting(timeout=15)
         # The Home button is greyed with its normal label; the floating notice
         # is the one place that says the reader is being prepared.
         if not journey.exists("Start studying", timeout=5) and not journey.exists("Learn", timeout=2, exact=False):
@@ -1696,7 +1696,7 @@ def spell_offline(journey: Journey, state: ScenarioState) -> None:
         journey.device.shell(
             "am start -n com.bassmd.bihua/.MainActivity --ez qa_no_ink_model true"
         )
-        journey.wait("Hello", timeout=15, exact=False)
+        journey.wait_home_greeting(timeout=15)
         journey.assert_home()
     with journey.step("the gate offers the book"):
         journey.tap_visible("Extra practice · Spell quest", max_scrolls=8)
@@ -1738,7 +1738,7 @@ def spell_offline(journey: Journey, state: ScenarioState) -> None:
     with journey.step("restore the normal app"):
         journey.device.shell("am force-stop com.bassmd.bihua")
         journey.device.shell("am start -n com.bassmd.bihua/.MainActivity")
-        journey.wait("Hello", timeout=12, exact=False)
+        journey.wait_home_greeting(timeout=12)
     journey.assert_no_crash()
 
 
@@ -1749,7 +1749,7 @@ def practice_slow(journey: Journey, state: ScenarioState) -> None:
         journey.device.shell(
             "am start -n com.bassmd.bihua/.MainActivity --el qa_slow_ink_ms 60000"
         )
-        journey.wait("Hello", timeout=15, exact=False)
+        journey.wait_home_greeting(timeout=15)
         journey.open_tab("Practice")
         journey.wait("Draw freely", timeout=8, exact=False)
     with journey.step("stop the check and carry on"):
@@ -2179,7 +2179,7 @@ def word_audio(journey: Journey, state: ScenarioState) -> None:
 
 
 SETTINGS_MARKERS = [
-    ("Profile", "Your name"),
+    ("Profile", "Your pet"),
     ("Practice", "Practice modes"),
     ("Study", "Day starts at"),
     ("Reminders", "Study reminders"),
@@ -2803,7 +2803,7 @@ def settings_writing_model(journey: Journey, state: ScenarioState) -> None:
         journey.device.shell(
             "am start -n com.bassmd.bihua/.MainActivity --el qa_slow_ink_ms 3000"
         )
-        journey.wait("Hello", timeout=15, exact=False)
+        journey.wait_home_greeting(timeout=15)
         journey.assert_home()
         _settings_section(journey, "Writing")
         button = journey.ensure_visible("Download all", max_scrolls=16)
@@ -3165,7 +3165,7 @@ def progress_pdf_rich(journey: Journey, state: ScenarioState) -> None:
         journey.device.shell(
             "am start -n com.bassmd.bihua/.MainActivity --ez qa_report true"
         )
-        journey.wait("Hello", timeout=15, exact=False)
+        journey.wait_home_greeting(timeout=15)
         journey.assert_home()
         journey.open_tab("Progress")
         journey.wait("Level progress", timeout=10)
@@ -3267,7 +3267,7 @@ def script_switch_loading(journey: Journey, state: ScenarioState) -> None:
         journey.device.shell(
             "am start -n com.bassmd.bihua/.MainActivity --el qa_content_delay_ms 4000"
         )
-        journey.wait("Hello", timeout=15, exact=False)
+        journey.wait_home_greeting(timeout=15)
         journey.assert_home()
         journey.tap("Japanese")
         # The course query is held for four seconds. Opening Characters now must

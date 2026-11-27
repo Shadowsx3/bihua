@@ -306,9 +306,27 @@ class Journey:
             return
         raise JourneyFailure(f"missing text: {needle}\ntexts={self.texts()}")
 
+    HOME_GREETINGS = (
+        "Good morning",
+        "Good afternoon",
+        "Good evening",
+        "Hi there",
+        "Hello",
+    )
+
+    def wait_home_greeting(self, timeout: float = 12.0) -> None:
+        """Wait for whichever name-free, time-aware greeting Home renders."""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            text = " | ".join(self.texts())
+            if any(greeting in text for greeting in self.HOME_GREETINGS):
+                return
+            time.sleep(0.2)
+        raise JourneyFailure(f"home greeting missing\ntexts={self.texts()}")
+
     def assert_home(self) -> None:
         self.wait("Home", timeout=12)
-        self.wait("Hello", timeout=12, exact=False)
+        self.wait_home_greeting(timeout=12)
 
     def home_counts(self) -> tuple[int, int]:
         text = " | ".join(self.texts())
@@ -438,39 +456,48 @@ class Journey:
         self.tap(name)
         time.sleep(0.4)
 
-    def start_session(self) -> None:
-        try:
-            label = self.tap_any(
-                [
-                    "Start studying",
-                    "Practice instead",
-                    "Learn ",
-                ],
-                timeout=10,
-            )
-        except JourneyFailure:
-            if self.exists("Review 1 of", timeout=0.5, exact=False):
-                return
-            if self.exists("Lesson 1 of", timeout=0.5, exact=False):
-                return
-            self.scroll_to_top()
-            label = self.tap_any(
-                ["Start studying", "Practice instead", "Learn "],
-                timeout=8,
-            )
-            if label == "Practice instead":
-                raise JourneyFailure("Home offered Practice instead, no study queue")
-        if label == "Practice instead":
-            raise JourneyFailure("Home offered Practice instead, no study queue")
-        deadline = time.time() + 12
+    def _session_started(self, timeout: float = 0.5) -> bool:
+        deadline = time.time() + timeout
         while time.time() < deadline:
             if self.exists("Review 1 of", timeout=0.1, exact=False):
-                return
+                return True
             if self.exists("Lesson 1 of", timeout=0.1, exact=False):
-                return
+                return True
             if self.exists("Session complete", timeout=0.1):
+                return True
+            time.sleep(0.2)
+        return False
+
+    def start_session(self) -> None:
+        # A cold app can swallow the first tap while the ink reader finishes
+        # preparing and the Compose window is still settling. Retry the same
+        # primary action instead of failing the journey.
+        for attempt in range(3):
+            if self._session_started():
                 return
-            time.sleep(0.25)
+            try:
+                label = self.tap_any(
+                    [
+                        "Start studying",
+                        "Practice instead",
+                        "Learn ",
+                    ],
+                    timeout=10,
+                )
+            except JourneyFailure:
+                if self._session_started(timeout=0.5):
+                    return
+                self.scroll_to_top()
+                label = self.tap_any(
+                    ["Start studying", "Practice instead", "Learn "],
+                    timeout=8,
+                )
+            if label == "Practice instead":
+                raise JourneyFailure("Home offered Practice instead, no study queue")
+            if self._session_started(timeout=12):
+                return
+            if attempt < 2:
+                time.sleep(1.0)
         raise JourneyFailure("session did not start")
 
     def session_counts(self) -> tuple[int, int] | None:

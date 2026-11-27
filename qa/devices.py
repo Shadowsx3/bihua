@@ -144,10 +144,17 @@ class Device:
         if "Broadcast completed" not in (result.stdout + result.stderr) and result.returncode != 0:
             raise RuntimeError(f"QA settings broadcast failed: {result.stdout} {result.stderr}")
         marker = f"files/qa/{'applied.txt'}"
-        for _ in range(40):
+        # The first explicit broadcast can cold-start the debug app while the
+        # emulator is still JIT-ing the APK; four seconds was not enough.
+        for _ in range(200):
             if self.run_as(f"cat {marker}").returncode == 0:
                 self.run_as(f"rm -f {marker}")
                 return
+            failed = self.run_as("cat files/qa/failed.txt")
+            if failed.returncode == 0:
+                message = failed.stdout.strip()
+                self.run_as("rm -f files/qa/failed.txt")
+                raise RuntimeError(f"QA settings bridge failed: {message}")
             time.sleep(0.1)
         failed = self.run_as("cat files/qa/failed.txt")
         message = failed.stdout.strip() if failed.returncode == 0 else ""
