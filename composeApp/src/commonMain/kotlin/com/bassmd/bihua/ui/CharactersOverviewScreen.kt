@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
+import com.bassmd.bihua.content.CharacterFamily
 import com.bassmd.bihua.content.CharacterMeta
 import com.bassmd.bihua.content.WordContext
 import com.bassmd.bihua.learn.MnemonicEditDialog
@@ -545,14 +547,22 @@ fun CharacterDetailOverviewScreen(
     onMatureChange: (Boolean) -> Unit = {},
     onOpenWord: (WordContext) -> Unit = {},
     onLoadMeta: suspend (String) -> CharacterMeta? = { null },
+    onLoadFamily: suspend (String) -> CharacterFamily? = { null },
     onSaveMnemonic: suspend (MnemonicEntry) -> Unit = {},
+    availableComponents: Set<String> = emptySet(),
+    onOpenComponent: ((String) -> Unit)? = null,
+    onCompareFamily: ((List<CharacterEntry>) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val reading = Pinyin.display(entry.reading, entry.mode, numbers = false)
     var noteDraft by remember(entry.id, note) { mutableStateOf(note) }
     var editingNote by remember(entry.id) { mutableStateOf(false) }
     var showMnemonic by remember(entry.id) { mutableStateOf(false) }
+    var family by remember(entry.id) { mutableStateOf<CharacterFamily?>(null) }
     val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+    androidx.compose.runtime.LaunchedEffect(entry.character) {
+        family = onLoadFamily(entry.character)
+    }
     val visibleWords = remember(entry.words, includeMature) {
         entry.words.filter { includeMature || !it.mature }
     }
@@ -731,11 +741,96 @@ fun CharacterDetailOverviewScreen(
                             Text("Radical · ${meta.radical}", style = MaterialTheme.typography.bodyMedium, color = InkSoft)
                         }
                         if (meta.decomposition.isNotBlank()) {
-                            Text("Parts · ${meta.decomposition}", style = MaterialTheme.typography.bodyMedium, color = InkSoft)
+                            Text(
+                                "Parts · ${structureText(meta.decomposition)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = InkSoft,
+                            )
+                            if (onOpenComponent != null) {
+                                val components = structureComponents(meta.decomposition)
+                                    .filter { it != entry.character && it in availableComponents }
+                                if (components.isNotEmpty()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        components.forEach { component ->
+                                            FilterChip(
+                                                selected = false,
+                                                onClick = { onOpenComponent(component) },
+                                                label = { Text(component) },
+                                                shape = CircleShape,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                         if (meta.etymology.isNotBlank()) {
                             Spacer(Modifier.height(4.dp))
                             Text(meta.etymology, style = MaterialTheme.typography.bodyMedium, color = InkDark)
+                        }
+                    }
+                }
+            }
+        }
+        family?.let { group ->
+            val members = group.members.filter { it.character != entry.character }
+            if (members.isNotEmpty()) {
+                item {
+                    SoftCard(Modifier.fillMaxWidth(), color = Mint.copy(alpha = 0.12f)) {
+                        Column {
+                            Text(
+                                "Related by structure",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = InkDark,
+                            )
+                            Text(
+                                "${group.role.replaceFirstChar { it.uppercase() }} ${group.part} · " +
+                                    "${members.size} characters",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSoft,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(members.take(12), key = { it.id }) { member ->
+                                    Surface(
+                                        onClick = { onOpenComponent?.invoke(member.character) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = PaperWarm,
+                                        enabled = onOpenComponent != null,
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Text(member.character, fontSize = 26.sp, color = InkDark)
+                                            Text(
+                                                Pinyin.display(member.reading, member.mode, numbers = false),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = InkSoft,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (members.size >= 2 && onCompareFamily != null) {
+                                val shown = members.take(4)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    androidx.compose.material3.TextButton(
+                                        onClick = { onCompareFamily(shown) },
+                                    ) {
+                                        Text(
+                                            when (shown.size) {
+                                                2 -> "Compare both"
+                                                3 -> "Compare these three"
+                                                else -> "Compare four"
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -857,4 +952,26 @@ internal enum class CharacterStatusFilter(val label: String, val status: StudySt
     LEARNING("Learning", StudyStatus.LEARNING),
     REVIEW("Review", StudyStatus.REVIEW),
     KNOWN("Known", StudyStatus.KNOWN),
+}
+
+private val ideographicDescriptionChars = setOf(
+    '⿰', '⿱', '⿲', '⿳', '⿴', '⿵', '⿶', '⿷', '⿸', '⿹', '⿺', '⿻', '？',
+)
+
+private fun structureParts(decomposition: String): List<String> {
+    if (decomposition.any { it in ideographicDescriptionChars }) {
+        return decomposition.filterNot { it in ideographicDescriptionChars }
+            .map { it.toString() }
+            .filter { it.isNotBlank() }
+    }
+    return decomposition.split(Regex("\\s+")).filter { it.isNotBlank() }
+}
+
+private fun structureComponents(decomposition: String): List<String> =
+    structureParts(decomposition).distinct()
+
+private fun structureText(decomposition: String): String {
+    val parts = structureParts(decomposition)
+    if (parts.isEmpty()) return "—"
+    return parts.joinToString(" ")
 }

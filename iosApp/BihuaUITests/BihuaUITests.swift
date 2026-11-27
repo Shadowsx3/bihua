@@ -435,10 +435,56 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Grimoire").waitForExistence(timeout: 10))
     }
 
-    func testCompareShowsTheInitialCharacter() {
+    func testCompareAddsASecondCharacterAndWritesBoth() {
         let app = launch(["-push", "compare/SIMPLIFIED:U+7231"])
         XCTAssertTrue(app.staticTexts["爱"].waitForExistence(timeout: 15))
-        XCTAssertTrue(containing(app, "Up to four characters").exists)
+        XCTAssertTrue(containing(app, "Traces play together").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Add"].firstMatch.waitForExistence(timeout: 5))
+
+        app.buttons["Add"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Add a character"].waitForExistence(timeout: 5))
+        let field = app.textViews.firstMatch.exists
+            ? app.textViews.firstMatch
+            : app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("学")
+        let candidate = app.staticTexts["学"].firstMatch
+        XCTAssertTrue(candidate.waitForExistence(timeout: 5))
+        candidate.tap()
+        app.buttons["Done"].firstMatch.tap()
+
+        let writeBoth = app.buttons["Write both"].firstMatch
+        XCTAssertTrue(writeBoth.waitForExistence(timeout: 5))
+        writeBoth.tap()
+        XCTAssertTrue(app.staticTexts["Write both"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Faint"].exists)
+        XCTAssertTrue(app.buttons["Strokes"].exists)
+
+        let canvas = containing(app, "Write 爱 from the comparison")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.05)
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(containing(app, "Character 1 of 2").exists)
+    }
+
+    func testCharacterFamilyOpensCompare() {
+        let app = launch(["-push", "character/SIMPLIFIED:U+7231"])
+        XCTAssertTrue(app.staticTexts["爱"].waitForExistence(timeout: 15))
+        let family = containing(app, "Related by structure")
+        for _ in 0..<10 where !family.exists {
+            app.swipeUp()
+            usleep(300_000)
+        }
+        XCTAssertTrue(family.waitForExistence(timeout: 5))
+        let compare = app.buttons["Compare both"]
+        XCTAssertTrue(compare.waitForExistence(timeout: 5))
+        compare.tap()
+        XCTAssertTrue(containing(app, "Traces play together").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Write both"].waitForExistence(timeout: 5))
     }
 
     func testStrokeOrderGuidePlays() {

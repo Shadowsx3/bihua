@@ -38,6 +38,23 @@ class IosContentRepository {
     suspend fun characters(mode: StudyMode): List<CharacterEntry> =
         withContext(Dispatchers.Default) { runCatching { load(mode).characters }.getOrDefault(emptyList()) }
 
+    /**
+     * Characters that share the current character's sound, meaning, or radical
+     * part. This mirrors the Android content query, using the bundled meta map
+     * instead of SQLite.
+     */
+    suspend fun family(
+        mode: StudyMode,
+        character: String,
+        limit: Int = 24,
+    ): CharacterFamily? = withContext(Dispatchers.Default) {
+        val loaded = load(mode)
+        val meta = loaded.meta[character] ?: return@withContext null
+        val byCharacter = loaded.meta
+        val candidates = loaded.characters.filter { it.character != character }
+        buildCharacterFamily(meta, candidates, { byCharacter[it.character] }, limit)
+    }
+
     suspend fun find(mode: StudyMode, id: String): CharacterEntry? =
         withContext(Dispatchers.Default) { load(mode).characters.firstOrNull { it.id == id } }
 
