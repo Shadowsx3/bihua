@@ -72,6 +72,31 @@ raise SystemExit(f"no paired {kind} with Developer Mode enabled")
 ' "$json" "$kind"
 }
 
+
+# CocoaPods compares Podfile.lock with Pods/Manifest.lock. Do not hand-copy or
+# revert one without the other; run pod install so both the lockfile and the
+# generated project agree.
+pods_match() {
+  [ -f iosApp/Pods/Manifest.lock ] && cmp -s iosApp/Podfile.lock iosApp/Pods/Manifest.lock
+}
+ensure_project() {
+  if [ ! -f iosApp/Bihua.xcodeproj/project.pbxproj ] || [ iosApp/project.yml -nt iosApp/Bihua.xcodeproj/project.pbxproj ]; then
+    (cd iosApp && xcodegen generate >/dev/null)
+  fi
+}
+ensure_pods() {
+  ensure_project
+  if [ "${1:-sim}" = "device" ]; then
+    if [ ! -d iosApp/Pods/MLKitDigitalInkRecognition ] || ! pods_match; then
+      (cd iosApp && BIHUA_MLKIT=1 pod install >/dev/null)
+    fi
+  else
+    if [ -d iosApp/Pods/MLKitDigitalInkRecognition ] || ! pods_match; then
+      (cd iosApp && pod install >/dev/null)
+    fi
+  fi
+}
+
 framework() {
   local task
   case "$1" in
@@ -93,10 +118,7 @@ ui_test() {
 }
 
 build() {
-  if [ -d iosApp/Pods/MLKitDigitalInkRecognition ]; then
-    echo "ML Kit is installed for a device build. Run 'make ios-pods' before a simulator build." >&2
-    exit 2
-  fi
+  ensure_pods sim
   framework simulator
   local project=(-project iosApp/Bihua.xcodeproj)
   if [ -d iosApp/Bihua.xcworkspace ]; then
@@ -115,9 +137,7 @@ build() {
 
 device_build() {
   local kind="${1:-}"
-  if [ ! -d iosApp/Pods/MLKitDigitalInkRecognition ]; then
-    echo "warning: ML Kit is not installed; run 'make ios-mlkit-pods' for the device reader" >&2
-  fi
+  ensure_pods device
   framework device
   xcodebuild \
     -workspace iosApp/Bihua.xcworkspace \
