@@ -96,3 +96,27 @@ data class CharacterEntry(
 
     val knownDots: Int get() = knownProgress.coerceIn(0, 2)
 }
+
+/**
+ * Characters related to [meta] by sound, meaning, then radical. The current
+ * character is never included. Order follows the course order of [candidates].
+ */
+fun buildCharacterFamily(
+    meta: CharacterMeta,
+    candidates: List<CharacterEntry>,
+    metaFor: (CharacterEntry) -> CharacterMeta?,
+    limit: Int = 24,
+): CharacterFamily? {
+    val (part, role, selector) = when {
+        meta.phonetic.isNotBlank() -> Triple(meta.phonetic, "sound", { value: CharacterMeta -> value.phonetic })
+        meta.semantic.isNotBlank() -> Triple(meta.semantic, "meaning", { value: CharacterMeta -> value.semantic })
+        meta.radical.isNotBlank() -> Triple(meta.radical, "radical", { value: CharacterMeta -> value.radical })
+        else -> return null
+    }
+    val members = candidates.asSequence()
+        .filter { candidate -> metaFor(candidate)?.let(selector) == part }
+        .sortedBy { it.level }
+        .take(limit)
+        .toList()
+    return if (members.isEmpty()) null else CharacterFamily(part = part, role = role, members = members)
+}

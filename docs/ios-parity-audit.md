@@ -35,16 +35,16 @@ is simulator-side or code-only.
 
 | Status | Count |
 |---|---:|
-| Done | 7 |
-| Partial | 25 |
+| Done | 8 |
+| Partial | 24 |
 | Missing | 6 |
 | Platform-N/A | 1 |
 | **Total** | **39** |
 
 The six Missing rows are: study tools, mnemonic studio, known-list import,
-rate, Report a Problem/crash attachment, and clipboard copy. Seven Done rows
+rate, Report a Problem/crash attachment, and clipboard copy. Eight Done rows
 are: pronunciation review, practice, grimoire, mnemonic dialog, dictionary,
-stroke order, and draw search. The one N/A row is foldables. Every other row is
+stroke order, draw search, and compare. The one N/A row is foldables. Every other row is
 Partial.
 
 > The older `docs/ios-feature-parity.md` marks Compare, Word practice, Progress,
@@ -98,7 +98,7 @@ Partial.
 | 17 | Mnemonic dialog (per character) | Shared `commonMain/.../learn/MnemonicEditDialog.kt:64-120`; opened from Android detail | Shared dialog opened from `CharactersOverviewScreen.kt:536-552`; iOS passes `palacePegs`, `onLoadMeta`, `onSaveMnemonic` (`IosShell.kt:651-690`) | **Done** | Code: `CharactersOverviewScreen.kt:536-552`, `IosShell.kt:690`; test only asserts the “Memory hook” card exists (`testCharacterDetailOffersTheFullActions`) | Saving is wired but not tested. Verify the dialog’s palace suggestions and save on device. The separate studio/overview is missing (row 18). |
 | 18 | Mnemonic studio and palace browser | `composeApp/src/androidMain/kotlin/com/bassmd/bihua/learn/MnemonicStudioScreen.kt:220-360`; Android host `BihuaApp.kt:2382-2408`, opened from Home `HomeScreen.kt:1412` | No route; Home callback is `{}` (`IosShell.kt:764`) | **Missing** | Code absence; `IosShell.kt:764`; no test | There is no screen to browse all mnemonics/palace pegs, toggle memory hooks, or edit a scene from Home. Only the per-character dialog (row 17) is reachable. |
 | 19 | Dictionary: offline word search, detail, examples, recent practice, speech, open character, practice word | Shared `commonMain/.../ui/DictionaryScreen.kt:89-104`; Android host `CharactersScreen.kt:548-570` | `IosShell.kt:467-513` (`dictionary` route); nav-bar button `RootTabs.swift:220-227`; shared `DictionaryScreen` | **Done** | Code: `IosShell.kt:494-509`; tests `testDictionarySearchesTheOfflineWords`, `testDictionarySearchOpensWordPractice` | The same shared screen is used with real content and recent practice. No draw-search inside Dictionary on either platform. Word detail is the shared detail; “Verify on device” for speech. |
-| 20 | Compare: up to four characters, add/remove, stroke playback, write-both canvas, family compare | `composeApp/src/androidMain/kotlin/com/bassmd/bihua/ui/CompareScreen.kt:106-340`, write view `533-746`; family entry `CharactersScreen.kt:1490-1535` | `IosShell.kt:282-293`; shared read-only `CompareOverviewScreen.kt:49-150` | **Partial** | Code: `CompareOverviewScreen.kt:49-150`; test `testCompareShowsTheInitialCharacter` (initial card + helper text only) | iOS comparison is read-only cards with search-to-add. Missing the Android “Write both” trace canvas, guide playback, brush/grid settings, and family compare actions. No test covers adding a second character, removing, or the four-character limit. |
+| 20 | Compare: up to four characters, add/remove, stroke playback, write-both canvas, family compare | `composeApp/src/commonMain/kotlin/com/bassmd/bihua/ui/CompareScreen.kt` (moved from Android); family entry `CharactersScreen.kt:1490-1535` | `IosShell.kt` compare route; shared `CompareScreen`; family strip in `CharacterDetailOverviewScreen` | **Done** | Tests `testCompareAddsASecondCharacterAndWritesBoth`, `testCharacterFamilyOpensCompare`; iPad simulator build | The same shared compare screen now covers add/remove, four-character limit, one-clock guide playback, the Write both canvas with per-character undo/redo/clear, and family compare. Native back and the iPad wide layout are preserved. |
 | 21 | Stroke order screen + playback | Android playback lives in Practice/Compare/Drill/Paper (`PracticeScreen.kt:613`, `CompareScreen.kt:628`, `DrillScreen.kt:211`, `PaperDrillScreen.kt:204`); no dedicated Android route | `IosShell.kt:294-321` (`stroke/<id>`); shared `commonMain/.../ui/StrokeOrderScreen.kt:56-120`; guide from `IosGuideRepository.kt:17-45` | **Done** | Code: `IosShell.kt:313-317`; test `testStrokeOrderGuidePlays` (Play again + Stroke text) | iOS actually adds a dedicated screen Android does not have as a route. Guide shards load from the bundle. Playback only tested at a coarse level; verify outline reveal and missing-guide copy. |
 
 ---
@@ -225,7 +225,6 @@ tests, noted in parentheses; the rest are code-only.
   select-across-script, dictionary button, study-list toggle, status toggle,
   note save, mature toggle, speech, memory-level actions.
 - Dictionary recent words, mature words, character handoff, speech.
-- Compare add/remove/limit, write-both canvas, guide playback, family compare.
 - Stroke-order completion, outline modes, missing guide.
 - Progress range/custom range, calendar/day sheet, confusions, writing pace,
   task stats, mode scoping, empty state, PDF contents.

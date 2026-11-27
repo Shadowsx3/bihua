@@ -91,7 +91,7 @@ import com.bassmd.bihua.ui.SettingsScreen
 import com.bassmd.bihua.ui.SettingsWeightHost
 import com.bassmd.bihua.ui.CharacterDetailOverviewScreen
 import com.bassmd.bihua.ui.CharacterHistoryEntry
-import com.bassmd.bihua.ui.CompareOverviewScreen
+import com.bassmd.bihua.ui.CompareScreen
 import com.bassmd.bihua.ui.CharactersOverviewScreen
 import com.bassmd.bihua.ui.DictionaryScreen
 import com.bassmd.bihua.ui.GuidedTourOverlay
@@ -173,6 +173,7 @@ internal object IosDesk {
     var pendingWords: List<WordContext>? = null
     var pendingWordIndex = 0
     var pendingDrillEntries: List<CharacterEntry> = emptyList()
+    var pendingCompareEntries: List<CharacterEntry> = emptyList()
     var pendingPaperEntries: List<CharacterEntry> = emptyList()
     var pendingReviewIds: List<String>? = null
     /** A short notice for list import/export results. */
@@ -387,12 +388,43 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("compare/") == true) {
         val id = routeId.removePrefix("compare/")
-        Themed(settings.themeMode, maxWidth = 900.dp) {
+        Themed(settings.themeMode, maxWidth = 1200.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
             if (entry == null) {
                 Loading()
             } else {
-                CompareOverviewScreen(initial = entry, allCharacters = decorated.orEmpty())
+                val seeded = remember(entry.id) {
+                    val pending = IosDesk.pendingCompareEntries
+                        .filter { it.mode == entry.mode && it.id != entry.id }
+                        .distinctBy { it.id }
+                    (listOf(entry) + pending).take(4)
+                }
+                var entries by remember(entry.id) { mutableStateOf(seeded) }
+                androidx.compose.runtime.LaunchedEffect(entry.id) {
+                    IosDesk.pendingCompareEntries = emptyList()
+                }
+                CompareScreen(
+                    entries = entries,
+                    pool = decorated.orEmpty().filter { it.mode == entry.mode },
+                    onAdd = { picked ->
+                        if (entries.size < 4 && entries.none { it.id == picked.id }) {
+                            entries = entries + picked
+                        }
+                    },
+                    onRemove = { removed ->
+                        val next = entries.filterNot { it.id == removed.id }
+                        if (next.isEmpty()) onPop() else entries = next
+                    },
+                    onBackToCharacter = { onPop() },
+                    onClose = onPop,
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    drawingTool = settings.drawingTool,
+                    brush = settings.brush,
+                    allowFinger = settings.allowFingerDrawing,
+                    showNavigationActions = false,
+                    applyWindowInsets = false,
+                )
             }
         }
         return
@@ -897,6 +929,9 @@ fun IosRouteScreen(
                         value = IosDesk.content.meta(mode, entry.character)
                     }
                     val mnemonic = IosDesk.progress.mnemonic(mode.name, entry.character)
+                    val characterSet = remember(decorated) {
+                        decorated.orEmpty().map { it.character }.toSet()
+                    }
                     CharacterDetailOverviewScreen(
                         entry = entry,
                         note = note,
@@ -961,7 +996,23 @@ fun IosRouteScreen(
                         },
                         onOpenWord = { word -> openWord(word) },
                         onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
+                        onLoadFamily = { character ->
+                            IosDesk.content.family(mode, character)
+                        },
                         onSaveMnemonic = { saved -> IosDesk.progress.saveMnemonic(saved) },
+                        availableComponents = characterSet,
+                        onOpenComponent = { component ->
+                            decorated.orEmpty()
+                                .firstOrNull { it.character == component && it.mode == mode }
+                                ?.let { onPush("character/${it.id}") }
+                        },
+                        onCompareFamily = { familyEntries ->
+                            val shown = familyEntries.take(4)
+                            if (shown.isNotEmpty()) {
+                                IosDesk.pendingCompareEntries = shown
+                                onPush("compare/${shown.first().id}")
+                            }
+                        },
                     )
                 }
                 else -> Text("That character is not in this course.")

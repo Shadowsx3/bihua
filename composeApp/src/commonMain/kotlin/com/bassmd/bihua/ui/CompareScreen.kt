@@ -3,13 +3,10 @@
 package com.bassmd.bihua.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -48,7 +45,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,17 +56,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -84,12 +80,9 @@ import com.bassmd.bihua.ink.rememberSharedGuidePlayer
 import com.bassmd.bihua.ui.components.OutlineGuide
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.components.writingSheet
-import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
-import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
-import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
 import com.bassmd.bihua.settings.BrushConfig
 import com.bassmd.bihua.settings.DrawingTool
@@ -115,6 +108,10 @@ fun CompareScreen(
     drawingTool: DrawingTool = DrawingTool.INK,
     brush: BrushConfig = BrushConfig(),
     allowFinger: Boolean = false,
+    /** The native iOS navigation bar already provides back and close. */
+    showNavigationActions: Boolean = true,
+    /** The iOS native shell already applies the safe area around this page. */
+    applyWindowInsets: Boolean = true,
 ) {
     var fraction by remember { mutableFloatStateOf(1f) }
     var playing by remember { mutableStateOf(false) }
@@ -146,19 +143,26 @@ fun CompareScreen(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .appStatusBarsPadding()
-            .appNavigationBarsPadding(),
+            .then(
+                if (applyWindowInsets) {
+                    Modifier.appStatusBarsPadding().appNavigationBarsPadding()
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                IconButton(onClick = { entries.firstOrNull()?.let(onBackToCharacter) }) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back to character details",
-                    )
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close comparison")
+                if (showNavigationActions) {
+                    IconButton(onClick = { entries.firstOrNull()?.let(onBackToCharacter) }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back to character details",
+                        )
+                    }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close comparison")
+                    }
                 }
                 Column(Modifier.weight(1f)) {
                     Text("Compare", style = MaterialTheme.typography.titleLarge, color = InkDark)
@@ -367,18 +371,18 @@ private fun ComparePane(
                         maxLines = 1,
                     )
                 }
-                IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Rounded.Close,
-                        contentDescription = "Remove ${entry.character}",
+                        contentDescription = "Remove ${entry.character} from comparison",
                         tint = InkSoft,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
             Spacer(Modifier.height(6.dp))
             val guidePlayer = rememberSharedGuidePlayer(
-                entry.id,
+                entry.glyphGroupId,
                 remember { mutableFloatStateOf(0f) },
                 remember { mutableStateOf(false) },
             )
@@ -403,7 +407,12 @@ private fun ComparePane(
                             progressOverride = fraction,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(10.dp),
+                                .padding(10.dp)
+                                .semantics {
+                                    contentDescription = "${entry.character}, " +
+                                        "${entry.strokeCount} strokes, " +
+                                        "${(fraction * 100).toInt()} percent of the shared trace"
+                                },
                             ghostCharacter = entry.character,
                         )
                     } else {
@@ -437,7 +446,7 @@ private fun ComparePicker(
     }
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = false),
+        properties = DialogProperties(),
     ) {
         Surface(color = PaperWarm, shape = RoundedCornerShape(24.dp)) {
             Column(
@@ -626,7 +635,7 @@ private fun CompareWriteDrill(
                 ) {
                     val side = minOf(maxWidth, maxHeight, 360.dp)
                     val guidePlayer = rememberStrokeOrderPlayer(
-                        if (guideMode == CompareGuide.STROKES) entry.id else null,
+                        if (guideMode == CompareGuide.STROKES) entry.glyphGroupId else null,
                     )
                     Box(
                         Modifier
@@ -701,36 +710,36 @@ private fun CompareWriteDrill(
                     IconButton(
                         onClick = { inks.getValue(entry.id).undo() },
                         enabled = inks.getValue(entry.id).canUndo,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.Undo,
                             contentDescription = "Undo",
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = if (inks.getValue(entry.id).canUndo) InkDark else InkSoft.copy(alpha = 0.35f),
                         )
                     }
                     IconButton(
                         onClick = { inks.getValue(entry.id).redo() },
                         enabled = inks.getValue(entry.id).canRedo,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.Redo,
                             contentDescription = "Redo",
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = if (inks.getValue(entry.id).canRedo) InkDark else InkSoft.copy(alpha = 0.35f),
                         )
                     }
                     IconButton(
                         onClick = { inks.getValue(entry.id).clear() },
                         enabled = inks.getValue(entry.id).canUndo,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             Icons.Rounded.Delete,
                             contentDescription = "Clear",
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = if (inks.getValue(entry.id).canUndo) InkDark else InkSoft.copy(alpha = 0.35f),
                         )
                     }
