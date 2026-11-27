@@ -43,14 +43,22 @@ debug app on iPhone 17 simulator, light and dark.
   after the shell-level tab-bar inset landed; regression test asserts Suspend
   ends above the bar.
 
+## Fixed — visual polish (`26a3e52`)
+
+- **VIS-13 P2 — iPad top tab selected label contrast.** Real `UITabBarAppearance`
+  for stacked/inline/compact layouts; hierarchy tint walk for the iPadOS 26 top
+  bar; dynamic AccentColor.
+- **VIS-15 P2 — landscape detail reachability.** Compact landscape header and a
+  single secondary `FlowRow`; all secondary rows visible above the bar at rest.
+- **VIS-16 P2 — dark inactive known dots.** Sage ring plus stronger fill.
+- **VIS-17 P2 — iPad detail gap.** Wide two-column header with the status panel
+  on the right.
+
 ## Remaining
 
-- **VIS-15 P2 — iPhone landscape detail still needs scrolling** to reach the
-  tool/status rows. No clipping when scrolled.
-- **VIS-16 P2 — dark inactive known dots are nearly invisible.** Increase the
-  inactive dot contrast.
-- **VIS-17 P2 — iPad detail header leaves a wide gap** between the character
-  block and the right status pill; a two-column header would use the space.
+- iPad split view / Stage Manager under 700pt intentionally uses the phone
+  header.
+- AX3 portrait scrolls naturally; not clipped.
 
 ## Notes
 
