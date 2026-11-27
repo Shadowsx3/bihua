@@ -402,6 +402,100 @@ final class BihuaUITests: XCTestCase {
         if close.waitForExistence(timeout: 2) { close.tap() }
     }
 
+    /// The floating tab bar on iOS 26+ sits over the content. The shell adds
+    /// its height to the child safe area, so the last Settings rows stay above
+    /// the pill instead of scrolling underneath it.
+    func testSettingsRowsClearTheFloatingTabBar() {
+        assertSettingsRowsClearTheFloatingTabBar(theme: "dark", name: "settings-bottom-dark")
+    }
+
+    func testSettingsRowsClearTheFloatingTabBarInLight() {
+        assertSettingsRowsClearTheFloatingTabBar(theme: "light", name: "settings-bottom-light")
+    }
+
+    private func assertSettingsRowsClearTheFloatingTabBar(theme: String, name: String) {
+        let app = launch(["-theme-\(theme)"])
+        tabButton(app, "Settings").tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+
+        let about = app.scrollViews.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "About")
+        ).firstMatch
+        for _ in 0..<10 where !about.isHittable { app.swipeUp() }
+        XCTAssertTrue(about.waitForExistence(timeout: 5))
+
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(
+            about.frame.maxY,
+            bar.frame.minY + 1,
+            "Settings rows must end above the floating tab bar"
+        )
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Progress draws its own header, so the native large title must stay
+    /// hidden, and its last cards must end above the floating tab bar.
+    func testProgressTitleAndCardsClearTheFloatingTabBar() {
+        let app = launch(["-theme-dark"])
+        tabButton(app, "Progress").tap()
+        XCTAssertTrue(app.staticTexts["Progress"].waitForExistence(timeout: 10))
+        XCTAssertFalse(
+            app.navigationBars["Progress"].exists,
+            "the native Progress title must not duplicate the shared header"
+        )
+
+        let last = element(app, "Export progress PDF")
+        for _ in 0..<30 where !last.isHittable { app.swipeUp() }
+        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(
+            last.frame.maxY,
+            bar.frame.minY + 1,
+            "the last Progress card must sit above the floating tab bar"
+        )
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "progress-bottom-dark"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Character detail keeps its native back bar and sits above the tab bar
+    /// when scrolled to the end.
+    func testCharacterDetailBottomClearsTheFloatingTabBar() {
+        let app = launch(["-theme-dark"])
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5))
+
+        let bottom = app.staticTexts.containing(
+            NSPredicate(format: "label BEGINSWITH %@", "Turn the parts into a small story")
+        ).firstMatch
+        for _ in 0..<14 where !bottom.isHittable { app.swipeUp() }
+        XCTAssertTrue(bottom.waitForExistence(timeout: 5))
+        let bar = app.tabBars.firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(
+            bottom.frame.maxY,
+            bar.frame.minY + 1,
+            "the character detail end must sit above the floating tab bar"
+        )
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "character-detail-bottom-dark"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Onboarding, the quest, and review own the screen; the native tab chrome
     /// must return on exit without losing the selected tab.
     func testQuestHidesTabChromeAndRestoresIt() {
@@ -421,6 +515,20 @@ final class BihuaUITests: XCTestCase {
         let restored = tabButton(app, "Home")
         XCTAssertTrue(restored.waitForExistence(timeout: 10))
         XCTAssertTrue(restored.isHittable)
+    }
+
+    func testReviewKeepsFullBleedChrome() {
+        let app = launch(["-theme-dark"])
+        let learn = element(app, "Learn 5 new")
+        XCTAssertTrue(learn.waitForExistence(timeout: 15))
+        learn.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        XCTAssertFalse(tabChromeVisible(app), "review should hide the native tab chrome")
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "review-full-bleed-dark"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testReviewHidesTabChromeAndRestoresIt() {

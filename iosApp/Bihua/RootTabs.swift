@@ -3,6 +3,26 @@ import UIKit
 import UniformTypeIdentifiers
 import BihuaKit
 
+/// Native chrome colours for the tab bar, navigation bars, and their bar-button
+/// items. The tint is dynamic so an initial dark launch already gets light
+/// glyphs before the shared theme reports back through `applyTheme`.
+private enum BihuaChrome {
+    static let ink = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
+    static let darkInk = UIColor(red: 0.96, green: 0.95, blue: 0.90, alpha: 1)
+    static let paper = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
+    static let night = UIColor(red: 0.078, green: 0.106, blue: 0.165, alpha: 1)
+
+    static let tint = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? darkInk : ink
+    }
+
+    static let unselectedTint = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.72, green: 0.78, blue: 0.74, alpha: 1)
+            : UIColor(red: 0.30, green: 0.37, blue: 0.32, alpha: 1)
+    }
+}
+
 /// The native iPhone/iPad shell. UITabBarController keeps the tab stacks and
 /// UINavigationController keeps the push history; each screen inside is the
 /// shared Compose content, never a second Compose tab bar.
@@ -107,27 +127,30 @@ struct RootTabsView: UIViewControllerRepresentable {
         let applyTheme: (KotlinBoolean) -> Void = { [weak controller] dark in
             let isDark = dark.boolValue
             let style: UIUserInterfaceStyle = isDark ? .dark : .light
-            let title: UIColor = isDark
-                ? .white
-                : UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
+            let title = isDark ? BihuaChrome.darkInk : BihuaChrome.ink
             controller?.overrideUserInterfaceStyle = style
-            controller?.tabBar.tintColor = isDark
-                ? UIColor(red: 0.96, green: 0.95, blue: 0.90, alpha: 1)
-                : UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
-            controller?.tabBar.unselectedItemTintColor = isDark
-                ? UIColor(red: 0.72, green: 0.78, blue: 0.74, alpha: 1)
-                : UIColor(red: 0.30, green: 0.37, blue: 0.32, alpha: 1)
+            controller?.tabBar.tintColor = BihuaChrome.tint
+            controller?.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
             controller?.viewControllers?.forEach { child in
                 child.overrideUserInterfaceStyle = style
                 guard let navigation = child as? UINavigationController else { return }
                 navigation.overrideUserInterfaceStyle = style
                 navigation.navigationBar.overrideUserInterfaceStyle = style
+                navigation.navigationBar.tintColor = BihuaChrome.tint
                 let appearance = UINavigationBarAppearance()
                 appearance.configureWithDefaultBackground()
                 appearance.largeTitleTextAttributes = [.foregroundColor: title]
                 appearance.titleTextAttributes = [.foregroundColor: title]
                 navigation.navigationBar.standardAppearance = appearance
                 navigation.navigationBar.scrollEdgeAppearance = appearance
+                // Custom bar-button items (for example the Characters
+                // Dictionary button) keep their own tint; the generated back
+                // chevron follows the navigation bar tint.
+                navigation.viewControllers.forEach { screen in
+                    screen.navigationItem.leftBarButtonItem?.tintColor = BihuaChrome.tint
+                    screen.navigationItem.rightBarButtonItem?.tintColor = BihuaChrome.tint
+                    screen.navigationItem.backBarButtonItem?.tintColor = BihuaChrome.tint
+                }
             }
         }
         let orientationSetting: (String) -> Void = { [weak controller] value in
@@ -163,7 +186,7 @@ struct RootTabsView: UIViewControllerRepresentable {
             controller.setImmersiveHidden(immersive)
             (navigation as? RootNavigationController)?.immersiveController = immersive ? screen : nil
             if route == "quest" {
-                let night = UIColor(red: 0.078, green: 0.106, blue: 0.165, alpha: 1)
+                let night = BihuaChrome.night
                 screen.overrideUserInterfaceStyle = .dark
                 screen.view.backgroundColor = night
                 navigation.view.backgroundColor = night
@@ -172,14 +195,21 @@ struct RootTabsView: UIViewControllerRepresentable {
             }
             (navigation as? RootNavigationController)?.register(screen, route: route)
             navigation.pushViewController(screen, animated: true)
+            if let coordinator = navigation.transitionCoordinator {
+                coordinator.animate(alongsideTransition: nil) { _ in
+                    controller.reassertChrome()
+                }
+            } else {
+                controller.reassertChrome()
+            }
             controller.applyOrientation()
         }
         controller.viewControllers = [
             tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
             tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
             tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour, onOrientationSetting: orientationSetting),
 
         ]
 
@@ -195,10 +225,9 @@ struct RootTabsView: UIViewControllerRepresentable {
             }
         }
 
-        let ink = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
-        controller.tabBar.tintColor = ink
-        controller.tabBar.unselectedItemTintColor = UIColor(red: 0.30, green: 0.37, blue: 0.32, alpha: 1)
-        controller.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
+        controller.tabBar.tintColor = BihuaChrome.tint
+        controller.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
+        controller.view.backgroundColor = BihuaChrome.paper
         #if DEBUG
         // Screenshot and QA helper: `-tab 2` opens that tab; `-push
         // character/SIMPLIFIED:爱` opens a detail route.
@@ -258,7 +287,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         screen.navigationItem.title = title
         navigation.setViewControllers([screen], animated: false)
         navigation.navigationBar.prefersLargeTitles = true
-        navigation.navigationBar.tintColor = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
+        navigation.navigationBar.tintColor = BihuaChrome.tint
         navigation.setNavigationBarHidden(hidesBar, animated: false)
         navigation.tabBarItem = UITabBarItem(
             title: title,
@@ -271,6 +300,7 @@ struct RootTabsView: UIViewControllerRepresentable {
                 primaryAction: UIAction { _ in onPush("dictionary") }
             )
             dictionary.accessibilityLabel = "Dictionary"
+            dictionary.tintColor = BihuaChrome.tint
             screen.navigationItem.rightBarButtonItem = dictionary
         }
         return navigation
@@ -320,8 +350,9 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // Rotation, split view, and Stage Manager resizes can recompute the tab
-        // bar. Reapply the current intent without animating, so it cannot flash.
-        applyChrome(animated: false)
+        // bar. Reassert the current intent without animating, so it cannot
+        // flash and an iOS 26 floating pill cannot reappear on a hidden screen.
+        applyChrome(animated: false, force: true)
     }
 
     func setOnboardingHidden(_ hidden: Bool) {
@@ -331,26 +362,83 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
     }
 
     func setImmersiveHidden(_ hidden: Bool) {
-        guard immersiveHidden != hidden else { return }
         immersiveHidden = hidden
-        applyChrome(animated: false)
+        // Reassert even when the intent is unchanged: a push or pop can reset
+        // the platform flag while our own state stays the same.
+        applyChrome(animated: false, force: true)
     }
 
-    private func applyChrome(animated: Bool) {
+    /// Reapply after a push or pop animation has settled; used by the shell and
+    /// the navigation controller delegate.
+    func reassertChrome() {
+        applyChrome(animated: false, force: true)
+    }
+
+    private func applyChrome(animated: Bool, force: Bool = false) {
         let hidden = onboardingHidden || immersiveHidden
-        // Track our own intent instead of trusting `isTabBarHidden`: an
-        // interactive pop can reset the platform flag while leaving the bar
-        // off screen, so compare with what we last asked for.
-        guard lastAppliedHidden != hidden else { return }
+        let changed = lastAppliedHidden != hidden
+        guard changed || force else { return }
         lastAppliedHidden = hidden
-        if #available(iOS 18.0, *) {
+        if changed, #available(iOS 18.0, *) {
             setTabBarHidden(hidden, animated: animated)
-        } else {
+        }
+        // iOS 26's floating glass tab bar can survive the controller flag on a
+        // real device. Hide the view itself as well, and restore every bit of
+        // it on pop, rotation, and tab return. Only touch a property that is
+        // actually wrong, so reasserting during layout cannot start a loop.
+        if tabBar.isHidden != hidden {
             tabBar.isHidden = hidden
         }
-        // iOS 26's floating tab bar can survive the controller flag on a real
-        // device. The direct flag keeps the glass pill off the quest surface.
-        tabBar.isHidden = hidden
+        let alpha: CGFloat = hidden ? 0 : 1
+        if tabBar.alpha != alpha {
+            tabBar.alpha = alpha
+        }
+        if tabBar.isUserInteractionEnabled != !hidden {
+            tabBar.isUserInteractionEnabled = !hidden
+        }
+        applyContentClearance(hidden: hidden)
+    }
+
+    /// The iOS 26 floating tab bar sits over the content and does not always
+    /// contribute its height to the child safe area. Reserve that height on the
+    /// child navigation controllers so scroll views end above the pill. The
+    /// background stays full-bleed; only the safe area grows. Immersive screens
+    /// (quest, review) and a top iPad tab bar keep zero clearance.
+    private func applyContentClearance(hidden: Bool) {
+        guard !hidden, #available(iOS 26.0, *) else {
+            setBottomClearance(0)
+            return
+        }
+        let barFrame = tabBar.frame
+        let bounds = view.bounds
+        guard barFrame.height > 0,
+              barFrame.minY > bounds.midY,
+              bounds.maxY > barFrame.minY else {
+            setBottomClearance(0)
+            return
+        }
+        let clearance = bounds.maxY - barFrame.minY
+        for child in viewControllers ?? [] {
+            let base: CGFloat
+            if child.isViewLoaded {
+                base = max(
+                    0,
+                    child.view.safeAreaInsets.bottom - child.additionalSafeAreaInsets.bottom
+                )
+            } else {
+                base = max(0, view.safeAreaInsets.bottom)
+            }
+            let extra = max(0, clearance - base)
+            if abs(child.additionalSafeAreaInsets.bottom - extra) > 0.5 {
+                child.additionalSafeAreaInsets.bottom = extra
+            }
+        }
+    }
+
+    private func setBottomClearance(_ value: CGFloat) {
+        for child in viewControllers ?? [] where child.additionalSafeAreaInsets.bottom != value {
+            child.additionalSafeAreaInsets.bottom = value
+        }
     }
 
     /// The writing flow may ask for portrait or landscape; Auto leaves the
