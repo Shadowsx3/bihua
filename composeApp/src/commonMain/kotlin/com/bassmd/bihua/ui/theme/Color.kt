@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import kotlin.math.pow
 
 /** The paper-and-forest palette, with a light and a dark reading set. */
 @Immutable
@@ -114,6 +115,15 @@ val SkyInk: Color
 val ButterInk: Color
     @Composable @ReadOnlyComposable get() =
         if (LocalBihuaPalette.current.isDark) Butter else ButterDeep
+
+/** WCAG relative luminance, used to keep tinted fills readable in both themes. */
+fun Color.relativeLuminance(): Double {
+    fun channel(value: Float): Double {
+        val c = value.toDouble()
+        return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+}
 
 /** Dark text and icons that sit on a pastel accent in either theme. */
 val AccentInk = Color(0xFF15221A)

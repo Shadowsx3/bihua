@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1005,7 +1006,8 @@ private fun RangeStatTile(
                 style = MaterialTheme.typography.headlineSmall,
                 color = InkDark,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Text(label, style = MaterialTheme.typography.labelSmall, color = InkSoft)
         }
@@ -1060,18 +1062,26 @@ private fun ReviewQualityCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 labels.forEachIndexed { index, label ->
+                    val rowScale = LocalDensity.current.fontScale.coerceIn(1f, 2.4f)
                     Row(
                         modifier = Modifier.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Dot(colors[index], 8.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(label, style = MaterialTheme.typography.bodySmall, color = InkDark, modifier = Modifier.width(52.dp))
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkDark,
+                            maxLines = 1,
+                            modifier = Modifier.width((52 * rowScale).dp),
+                        )
                         Text(
                             "${counts[index]}",
                             style = MaterialTheme.typography.bodySmall,
                             color = InkSoft,
-                            modifier = Modifier.width(44.dp),
+                            maxLines = 1,
+                            modifier = Modifier.width((44 * rowScale).dp),
                         )
                         Text(
                             "${counts[index] * 100 / mix.total}%",
@@ -1313,6 +1323,7 @@ private fun ForecastCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onDayClick(day) }
+                        .heightIn(min = 48.dp)
                         .padding(vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1402,6 +1413,7 @@ internal fun CharacterStrip(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = InkSoft,
                                     maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             }
                         }

@@ -5,14 +5,17 @@ package com.bassmd.bihua.ui.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -432,29 +435,57 @@ private fun MemoryLevelRow(
     level: MemoryLevel?,
     onSet: (MemoryLevel?) -> Unit,
 ) {
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = Paper,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(entry.character, fontSize = 22.sp, color = InkDark)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                displayReading(entry.reading, entry.mode).ifBlank { entry.meaning },
-                style = MaterialTheme.typography.labelMedium,
-                color = InkSoft,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+        val chips: @Composable () -> Unit = {
             LevelChip("Auto", selected = level == null, onClick = { onSet(null) })
             MemoryLevel.entries.forEach { option ->
                 Spacer(Modifier.width(4.dp))
                 LevelChip(option.label, selected = level == option, onClick = { onSet(option) })
+            }
+        }
+        if (largeText) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(entry.character, fontSize = 22.sp, color = InkDark)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        displayReading(entry.reading, entry.mode).ifBlank { entry.meaning },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = InkSoft,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    chips()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(entry.character, fontSize = 22.sp, color = InkDark)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    displayReading(entry.reading, entry.mode).ifBlank { entry.meaning },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = InkSoft,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                chips()
             }
         }
     }
@@ -462,21 +493,32 @@ private fun MemoryLevelRow(
 
 @Composable
 private fun LevelChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val dark = com.bassmd.bihua.ui.theme.LocalBihuaPalette.current.isDark
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(9.dp),
-        color = if (selected) Mint.copy(alpha = 0.55f) else PaperWarm,
-        modifier = Modifier.size(width = 44.dp, height = 30.dp),
+        color = if (selected) {
+            Mint.copy(alpha = if (dark) 0.35f else 0.55f)
+        } else {
+            PaperWarm
+        },
+        modifier = Modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .selectable(
+                selected = selected,
+                role = androidx.compose.ui.semantics.Role.RadioButton,
+                onClick = onClick,
+            ),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                label.take(4),
+                label,
                 fontSize = 10.sp,
                 color = InkDark,
                 maxLines = 1,
+                modifier = Modifier.padding(horizontal = 6.dp),
             )
         }
     }

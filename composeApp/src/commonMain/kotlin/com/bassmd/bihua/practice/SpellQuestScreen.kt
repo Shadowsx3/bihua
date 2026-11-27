@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -83,6 +84,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -824,7 +827,11 @@ private fun SpellQuestContent(
             }
             BoxWithConstraints(
                 modifier = modifier.semantics {
-                    if (stageDescription != null) contentDescription = stageDescription
+                    if (stageDescription != null) {
+                        contentDescription = stageDescription
+                        // Announce the cast/result without moving focus.
+                        liveRegion = LiveRegionMode.Polite
+                    }
                 },
                 contentAlignment = Alignment.Center,
             ) {
@@ -1889,7 +1896,7 @@ private fun NotePopup(
                     color = PlumSoft,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onClose) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = "Close note",
@@ -1930,7 +1937,7 @@ private fun NotePopup(
                 )
             }
             if (newPage) {
-                Text("A new page in your book.", style = MaterialTheme.typography.labelSmall, color = Mint)
+                Text("A new page in your book.", style = MaterialTheme.typography.labelSmall, color = QuestMoss)
             }
             if (milestone > 0) {
                 Text("$milestone spells met.", style = MaterialTheme.typography.labelSmall, color = PlumSoft)
@@ -2268,6 +2275,7 @@ private fun CastOverlay(
                                     if (onPaper) Color(0x143A332A) else Color.White.copy(alpha = 0.10f),
                                 )
                                 .clickable { onClose() }
+                                .heightIn(min = 48.dp)
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -2393,6 +2401,7 @@ private fun CastOverlay(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(Color(0x143A332A))
                                 .clickable { onClose() }
+                                .heightIn(min = 48.dp)
                                 .padding(horizontal = 16.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -3533,7 +3542,7 @@ private fun BrushPicker(
                 .semantics { contentDescription = "${tool.label} brush" }
             if (compact) {
                 Row(
-                    modifier = chip.height(38.dp).padding(horizontal = 4.dp),
+                    modifier = chip.heightIn(min = 48.dp).padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -3603,7 +3612,7 @@ private fun InkControl(
         .semantics { contentDescription = label }
     if (compact) {
         Box(
-            modifier = body.size(42.dp),
+            modifier = body.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.material3.Icon(

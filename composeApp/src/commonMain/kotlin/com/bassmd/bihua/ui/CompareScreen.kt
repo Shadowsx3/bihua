@@ -587,7 +587,7 @@ private fun CompareWriteDrill(
                 Surface(
                     onClick = { index = itemIndex },
                     shape = CircleShape,
-                    color = if (active) Sky.copy(alpha = 0.55f) else PaperWarm,
+                    color = if (active) Sky.copy(alpha = 0.45f) else PaperWarm,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -598,7 +598,7 @@ private fun CompareWriteDrill(
                         Text(
                             displayReading(item.reading, item.mode),
                             style = MaterialTheme.typography.labelSmall,
-                            color = InkSoft,
+                            color = if (active) InkDark else InkSoft,
                         )
                     }
                 }

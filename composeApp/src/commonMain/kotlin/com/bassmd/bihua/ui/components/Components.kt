@@ -2,6 +2,7 @@ package com.bassmd.bihua.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.Coral
 import com.bassmd.bihua.ui.theme.Gem
@@ -50,6 +52,7 @@ import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Peach
 import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
+import com.bassmd.bihua.ui.theme.relativeLuminance
 
 /** The app background: warm paper with two soft color washes. */
 @Composable
@@ -154,28 +157,53 @@ fun Pill(
     text: String,
     color: Color,
     modifier: Modifier = Modifier,
-    textColor: Color = InkDark,
+    textColor: Color? = null,
 ) {
+    val dark = LocalBihuaPalette.current.isDark
+    // A tinted pill must keep its label readable in both themes. In dark mode a
+    // translucent pastel is capped so light ink keeps ~4.5:1, and a solid
+    // pastel switches to the dark accent ink.
+    val fill = if (dark && color.alpha < 0.99f) {
+        color.copy(alpha = color.alpha.coerceAtMost(0.40f))
+    } else {
+        color
+    }
+    val ink = textColor ?: when {
+        dark && color.alpha >= 0.99f && color.relativeLuminance() > 0.35 -> AccentInk
+        else -> InkDark
+    }
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = color,
+        color = fill,
     ) {
         Text(
             text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             style = MaterialTheme.typography.labelMedium,
-            color = textColor,
+            color = ink,
         )
     }
 }
 
 @Composable
-fun Dot(color: Color, size: Dp = 8.dp) {
+fun Dot(
+    color: Color,
+    size: Dp = 8.dp,
+    border: Color? = null,
+    borderWidth: Dp = 1.5.dp,
+) {
     Box(
         Modifier
             .size(size)
             .clip(CircleShape)
+            .then(
+                if (border != null) {
+                    Modifier.border(borderWidth, border, CircleShape)
+                } else {
+                    Modifier
+                }
+            )
             .background(color)
     )
 }

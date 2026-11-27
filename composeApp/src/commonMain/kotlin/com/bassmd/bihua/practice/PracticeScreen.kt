@@ -603,10 +603,8 @@ private fun CharacterSummary(
     onChange: () -> Unit,
     onWorksheetPdf: (() -> Unit)? = null,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val heading: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Text(
             entry?.character ?: "字",
             fontSize = 34.sp,
@@ -632,10 +630,12 @@ private fun CharacterSummary(
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = InkSoft,
-                maxLines = 1,
+                maxLines = 3,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
+    }
+    val actions: @Composable () -> Unit = {
         onWorksheetPdf?.let { export ->
             TextButton(onClick = export) {
                 Icon(
@@ -651,6 +651,29 @@ private fun CharacterSummary(
             Icon(Icons.Rounded.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text("Change")
+        }
+    }
+    if (largeText) {
+        // At AX sizes the two actions starve the reading column, so give them
+        // their own row instead of squeezing the label.
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                heading()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                actions()
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            heading()
+            actions()
         }
     }
 }
@@ -670,6 +693,7 @@ private fun PracticeTools(
     onCheck: () -> Unit,
 ) {
     val hasInk = ink.strokes.isNotEmpty()
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!orderAvailable) {
             Text(
@@ -678,38 +702,76 @@ private fun PracticeTools(
                 color = InkSoft,
             )
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = {
-                    onToggleReference(true)
-                    player.play()
-                },
-                enabled = player.strokeCount > 0,
+        if (largeText) {
+            // Two full-width rows keep Guide and Order from breaking mid-word
+            // when the system text size is AX3 or larger.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = "Play stroke order",
-                    tint = if (player.strokeCount > 0) InkDark else InkSoft.copy(alpha = 0.35f),
+                IconButton(
+                    onClick = {
+                        onToggleReference(true)
+                        player.play()
+                    },
+                    enabled = player.strokeCount > 0,
+                ) {
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = "Play stroke order",
+                        tint = if (player.strokeCount > 0) InkDark else InkSoft.copy(alpha = 0.35f),
+                    )
+                }
+                com.bassmd.bihua.ui.components.TonalAction(
+                    text = "Guide",
+                    onClick = { onToggleReference(!showReference) },
+                    modifier = Modifier.weight(1f),
+                    icon = if (showReference) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                    accent = if (showReference) Mint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant,
                 )
             }
-            com.bassmd.bihua.ui.components.TonalAction(
-                text = "Guide",
-                onClick = { onToggleReference(!showReference) },
-                modifier = Modifier.weight(1f),
-                icon = if (showReference) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                accent = if (showReference) Mint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant,
-            )
             com.bassmd.bihua.ui.components.TonalAction(
                 text = "Order",
                 onClick = { onToggleOrder(!showOrder) },
                 enabled = showReference && orderAvailable,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Rounded.FormatListNumbered,
                 accent = if (showOrder && showReference) Lilac.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant,
             )
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = {
+                        onToggleReference(true)
+                        player.play()
+                    },
+                    enabled = player.strokeCount > 0,
+                ) {
+                    Icon(
+                        Icons.Rounded.PlayArrow,
+                        contentDescription = "Play stroke order",
+                        tint = if (player.strokeCount > 0) InkDark else InkSoft.copy(alpha = 0.35f),
+                    )
+                }
+                com.bassmd.bihua.ui.components.TonalAction(
+                    text = "Guide",
+                    onClick = { onToggleReference(!showReference) },
+                    modifier = Modifier.weight(1f),
+                    icon = if (showReference) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                    accent = if (showReference) Mint.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant,
+                )
+                com.bassmd.bihua.ui.components.TonalAction(
+                    text = "Order",
+                    onClick = { onToggleOrder(!showOrder) },
+                    enabled = showReference && orderAvailable,
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.FormatListNumbered,
+                    accent = if (showOrder && showReference) Lilac.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant,
+                )
+            }
         }
         InkHistoryPlaybackBar(
             ink = ink,
@@ -853,7 +915,11 @@ private fun CharacterPicker(
                         Surface(
                             onClick = { onSelect(entry) },
                             shape = RoundedCornerShape(16.dp),
-                            color = if (entry.id == selectedId) Sky.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (entry.id == selectedId) {
+                                Sky.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
                         ) {
                             Column(
                                 modifier = Modifier.padding(8.dp),
@@ -865,6 +931,7 @@ private fun CharacterPicker(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = InkSoft,
                                     maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             }
                         }

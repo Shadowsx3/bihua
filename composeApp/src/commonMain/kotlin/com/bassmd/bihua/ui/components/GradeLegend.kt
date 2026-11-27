@@ -85,7 +85,7 @@ private fun GradeLegendLine(label: String, body: String, accent: Color) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(shape = CircleShape, color = accent.copy(alpha = 0.45f)) {
+        Surface(shape = CircleShape, color = accent.copy(alpha = 0.40f)) {
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -341,7 +342,9 @@ private fun PresetChip(label: String, count: Int, accent: androidx.compose.ui.gr
         border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.08f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, style = MaterialTheme.typography.labelLarge, color = InkDark)
@@ -734,7 +737,6 @@ fun StudyListDetailScreen(
                                 Spacer(Modifier.width(4.dp))
                                 IconButton(
                                     onClick = { onRemoveWord(word) },
-                                    modifier = Modifier.size(22.dp),
                                 ) {
                                     Icon(
                                         Icons.Rounded.Close,

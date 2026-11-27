@@ -149,6 +149,7 @@ import com.bassmd.bihua.ui.components.BusyDialog
 import com.bassmd.bihua.ui.components.InkMascot
 import com.bassmd.bihua.ui.components.StudyToolsSheet
 import com.bassmd.bihua.ui.components.modeColor
+import com.bassmd.bihua.ui.theme.InkBlack
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.LightPalette
@@ -3212,7 +3213,7 @@ private fun BihuaBottomBar(
                         Text(
                             if (fontScale > 1.15f) item.shortLabel else item.label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (active) InkDark else InkSoft,
+                            color = if (active) InkBlack else InkSoft,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
