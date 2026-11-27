@@ -1123,8 +1123,14 @@ When the iOS app reaches feature and polish parity, do this in the same change:
 - During iteration: compile the touched target, run only the affected
   unit/UI tests, and manually verify the screen on the simulator or a real
   device. Capture a screenshot for visual changes.
+- **Read every screenshot back.** A capture that is not inspected is not
+  verification. Check `docs/visual-qa-checklist.md` for the clipping,
+  alignment, centering, duplicate-title, safe-area, contrast, and large-text
+  checks. Fix or log what you find before committing.
 - At a feature/batch boundary: run `make check`, `make lint`, and
-  `make compliance`, plus the affected iPhone journeys.
+  `make compliance`, plus the affected iPhone journeys, and take a light/dark
+  iPhone + iPad screenshot pass of the changed screens. Record confirmed issues
+  in `docs/ios-visual-issues.md`.
 - Before release/nightly: run the full iPhone + iPad UI suite, Android full
   unit suite, `make play-audit`, content checks, screenshots, and archive.
 - Shared-code changes still need Android compile + targeted Android tests;
