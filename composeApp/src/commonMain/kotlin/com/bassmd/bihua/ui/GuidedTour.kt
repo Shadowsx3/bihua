@@ -5,9 +5,6 @@
 
 package com.bassmd.bihua.ui
 
-import android.content.Context
-import android.view.accessibility.AccessibilityManager
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -15,9 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,7 +59,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,7 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.bassmd.bihua.audio.Sfx
+import com.bassmd.bihua.audio.LocalQuestSound
+import com.bassmd.bihua.audio.QuestSound
 import com.bassmd.bihua.ui.components.ConfettiBurst
 import com.bassmd.bihua.ui.components.InkMascot
 import com.bassmd.bihua.ui.components.MascotMood
@@ -323,9 +318,11 @@ fun GuidedTourOverlay(
     onNext: () -> Unit,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    steps: List<TourStep> = TOUR_STEPS,
+    touchExploration: Boolean = false,
 ) {
-    val step = TOUR_STEPS.getOrNull(stepIndex) ?: return
-    val last = stepIndex == TOUR_STEPS.lastIndex
+    val step = steps.getOrNull(stepIndex) ?: return
+    val last = stepIndex == steps.lastIndex
     val anchor = TourAnchors.bounds[step.anchor]
     // The destination may still be navigating or scrolling when the step
     // starts. Ask the target to reveal itself once, then let the learner keep
@@ -343,12 +340,8 @@ fun GuidedTourOverlay(
     val density = LocalDensity.current
     val largeText = density.fontScale > 1.25f
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val talkBack = remember(context) {
-        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-        manager?.isEnabled == true && manager.isTouchExplorationEnabled
-    }
-    val instantText = reduceMotion || talkBack
+    val cue = LocalQuestSound.current
+    val instantText = reduceMotion || touchExploration
     // One finite beat per stop, then the screen rests. Perpetual motion fights
     // TalkBack, uiautomator idle detection, and the learner's attention.
     val beat = remember { Animatable(0f) }
@@ -387,7 +380,7 @@ fun GuidedTourOverlay(
         }
     }
     LaunchedEffect(stepIndex) {
-        Sfx.play(Sfx.Effect.TOUR_TALK)
+        cue(QuestSound.TOUR_TALK)
     }
 
     val entry = remember { Animatable(0f) }
@@ -403,12 +396,12 @@ fun GuidedTourOverlay(
 
     val finishTour: () -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        Sfx.play(Sfx.Effect.TOUR_DONE)
+        cue(QuestSound.TOUR_DONE)
         onClose()
     }
     val goNext: () -> Unit = {
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        Sfx.play(Sfx.Effect.TOUR_NEXT)
+        cue(QuestSound.TOUR_NEXT)
         if (last) finishTour() else onNext()
     }
     val tapAdvance: () -> Unit = {
@@ -419,7 +412,7 @@ fun GuidedTourOverlay(
         }
     }
 
-    BackHandler(enabled = true) {
+    PlatformBackHandler(enabled = true) {
         if (stepIndex > 0) onBack() else onClose()
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -612,11 +605,9 @@ fun GuidedTourOverlay(
                             alpha = entry.value
                             translationY = (1f - entry.value) * 26.dp.toPx()
                         }
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = tapAdvance,
-                        ),
+                        .pointerInput(stepIndex, typing) {
+                            detectTapGestures(onTap = { tapAdvance() })
+                        },
                 ) {
                     Column(
                         Modifier
@@ -647,7 +638,7 @@ fun GuidedTourOverlay(
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
                                     onClick = {
-                                        Sfx.play(Sfx.Effect.TICK)
+                                        cue(QuestSound.TICK)
                                         onClose()
                                     },
                                 ) { Text("Skip") }
@@ -664,7 +655,7 @@ fun GuidedTourOverlay(
                                 Spacer(Modifier.weight(1f))
                                 TextButton(
                                     onClick = {
-                                        Sfx.play(Sfx.Effect.TICK)
+                                        cue(QuestSound.TICK)
                                         onClose()
                                     },
                                 ) { Text("Skip") }
@@ -763,7 +754,7 @@ fun GuidedTourOverlay(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (!largeText) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    repeat(TOUR_STEPS.size) { index ->
+                                    repeat(steps.size) { index ->
                                         Box(
                                             Modifier
                                                 .size(if (index == stepIndex) 18.dp else 6.dp, 6.dp)
@@ -781,7 +772,7 @@ fun GuidedTourOverlay(
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text(
-                                "${stepIndex + 1}/${TOUR_STEPS.size}",
+                                "${stepIndex + 1}/${steps.size}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = InkSoft,
                             )
@@ -793,7 +784,7 @@ fun GuidedTourOverlay(
                             if (stepIndex > 0) {
                                 TextButton(
                                     onClick = {
-                                        Sfx.play(Sfx.Effect.TICK)
+                                        cue(QuestSound.TICK)
                                         onBack()
                                     },
                                 ) { Text("Back") }
@@ -806,7 +797,7 @@ fun GuidedTourOverlay(
                                         finishTour()
                                     } else {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        Sfx.play(Sfx.Effect.TOUR_NEXT)
+                                        cue(QuestSound.TOUR_NEXT)
                                         onNext()
                                     }
                                 },

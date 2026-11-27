@@ -479,6 +479,41 @@ final class BihuaUITests: XCTestCase {
         add(shot)
     }
 
+    /// The iOS tour is real behavior: it walks the four desk stops, leaves out
+    /// the Android sync and Google Play copy, and stays dismissed after a
+    /// relaunch.
+    func testHomeTourWalksTheDeskStopsAndStaysDismissed() {
+        let app = launch()
+        XCTAssertTrue(app.staticTexts["Need a hand?"].waitForExistence(timeout: 15))
+        app.buttons["Show me"].tap()
+
+        XCTAssertTrue(containing(app, "Hi, I").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["A new character"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["Why things come back"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["A quiet spell road"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Phone and tablet, together"].exists)
+        XCTAssertFalse(containing(app, "Google Play").exists)
+
+        let finish = app.buttons["Back to app"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        finish.tap()
+        XCTAssertFalse(app.staticTexts["Need a hand?"].waitForExistence(timeout: 3))
+
+        // Dismissal is persisted, not just hidden in this composition.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts["Need a hand?"].exists)
+    }
+
     /// Runs on a real device only: the ML Kit pod has no arm64 simulator slice.
     func testHandwritingCheckReadsADeviceStroke() throws {
         #if targetEnvironment(simulator)

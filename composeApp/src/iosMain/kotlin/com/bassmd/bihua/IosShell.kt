@@ -18,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,9 +66,12 @@ import com.bassmd.bihua.ui.CharacterHistoryEntry
 import com.bassmd.bihua.ui.CompareOverviewScreen
 import com.bassmd.bihua.ui.CharactersOverviewScreen
 import com.bassmd.bihua.ui.DictionaryOverviewScreen
+import com.bassmd.bihua.ui.GuidedTourOverlay
 import com.bassmd.bihua.ui.LocalHangulRomanization
 import com.bassmd.bihua.ui.LocalPinyinNumbers
 import com.bassmd.bihua.ui.IosOnboardingScreen
+import com.bassmd.bihua.ui.TOUR_STEPS
+import com.bassmd.bihua.ui.TourInviteCard
 import com.bassmd.bihua.practice.PracticeScreen
 import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressOverviewScreen
@@ -95,6 +101,13 @@ enum class IosRoute(val id: String) {
     }
 }
 
+/**
+ * iOS has no peer sync and is not distributed on Google Play, so the tour
+ * stops at the four desk stops: welcome, a new character, the return schedule,
+ * and the spell quest. The later Android steps stay on Android.
+ */
+private val IOS_TOUR_STEPS = TOUR_STEPS.take(4)
+
 internal object IosDesk {
     val store = IosSettingsStore()
     val content = IosContentRepository()
@@ -115,6 +128,8 @@ internal object IosDesk {
             QuestSound.WALK -> IosSfx.Effect.TICK
             QuestSound.CHAPTER -> IosSfx.Effect.SESSION
             QuestSound.TOUR_TALK -> IosSfx.Effect.TICK
+            QuestSound.TOUR_NEXT -> IosSfx.Effect.TOUR_NEXT
+            QuestSound.TOUR_DONE -> IosSfx.Effect.TOUR_DONE
             QuestSound.CHECK -> IosSfx.Effect.CHECK
             QuestSound.GRADE -> IosSfx.Effect.GRADE
             QuestSound.SESSION -> IosSfx.Effect.SESSION
@@ -624,38 +639,77 @@ fun IosRouteScreen(
             Themed(settings.themeMode) { Loading() }
             return
         }
-        Themed(settings.themeMode, maxWidth = 1100.dp) {
-            com.bassmd.bihua.ui.HomeScreen(
-                profile = profile,
-                mode = mode,
-                characters = loaded,
-                playerStats = PlayerStats.forXp(IosDesk.progress.totalReviews * 10),
-                studyDays = activity.count { it.reviewed + it.learned > 0 },
-                newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount())
-                    .coerceAtLeast(0)
-                    .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
-                dueNow = IosDesk.progress.dueCount(raw),
-                activity = activity,
-                today = today,
-                onOpenSettings = { onSelectTab(IosRoute.SETTINGS.id) },
-                onStudy = { onPush("review") },
-                onBrowse = { onSelectTab(IosRoute.CHARACTERS.id) },
-                onStudyList = { onPush("lists") },
-                onPractice = { onSelectTab(IosRoute.PRACTICE.id) },
-                onOpenCharacter = { entry -> onPush("character/${entry.id}") },
-                onPracticeWord = { word ->
-                    IosDesk.pendingWord = word
-                    onPush("word-practice")
-                },
-                featuredWord = featured,
-                speechEnabled = settings.readAloud,
-                reduceMotion = settings.reduceMotion,
-                onSpeak = { text -> IosDesk.speech.speak(text, mode) },
-                onOpenQuest = { onPush("quest") },
-                onOpenMnemonicPalace = {},
-                showStudyTools = false,
-                showSpellQuest = true,
-            )
+        var showTour by rememberSaveable { mutableStateOf(false) }
+        var tourStep by rememberSaveable { mutableIntStateOf(0) }
+        val dismissTourInvite: () -> Unit = {
+            IosDesk.store.updateSettings { it.copy(tourInviteDismissed = true) }
+        }
+        // The overlay is a sibling of the themed page so its window-space
+        // spotlight lines up with the anchors HomeScreen reports.
+        Box(Modifier.fillMaxSize()) {
+            Themed(settings.themeMode, maxWidth = 1100.dp) {
+                com.bassmd.bihua.ui.HomeScreen(
+                    profile = profile,
+                    mode = mode,
+                    characters = loaded,
+                    playerStats = PlayerStats.forXp(IosDesk.progress.totalReviews * 10),
+                    studyDays = activity.count { it.reviewed + it.learned > 0 },
+                    newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount())
+                        .coerceAtLeast(0)
+                        .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
+                    dueNow = IosDesk.progress.dueCount(raw),
+                    activity = activity,
+                    today = today,
+                    onOpenSettings = { onSelectTab(IosRoute.SETTINGS.id) },
+                    onStudy = { onPush("review") },
+                    onBrowse = { onSelectTab(IosRoute.CHARACTERS.id) },
+                    onStudyList = { onPush("lists") },
+                    onPractice = { onSelectTab(IosRoute.PRACTICE.id) },
+                    onOpenCharacter = { entry -> onPush("character/${entry.id}") },
+                    onPracticeWord = { word ->
+                        IosDesk.pendingWord = word
+                        onPush("word-practice")
+                    },
+                    featuredWord = featured,
+                    speechEnabled = settings.readAloud,
+                    reduceMotion = settings.reduceMotion,
+                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onOpenQuest = { onPush("quest") },
+                    onOpenMnemonicPalace = {},
+                    showStudyTools = false,
+                    showSpellQuest = true,
+                    showTourInvite = !settings.tourInviteDismissed,
+                    tourInvite = { compact ->
+                        TourInviteCard(
+                            onStart = {
+                                tourStep = 0
+                                showTour = true
+                            },
+                            onDismiss = dismissTourInvite,
+                            reduceMotion = settings.reduceMotion,
+                            compact = compact,
+                        )
+                    },
+                )
+            }
+            if (showTour) {
+                GuidedTourOverlay(
+                    stepIndex = tourStep,
+                    reduceMotion = settings.reduceMotion,
+                    steps = IOS_TOUR_STEPS,
+                    onNext = {
+                        if (tourStep < IOS_TOUR_STEPS.lastIndex) tourStep++
+                    },
+                    onBack = {
+                        if (tourStep > 0) tourStep--
+                    },
+                    onClose = {
+                        showTour = false
+                        tourStep = 0
+                        dismissTourInvite()
+                    },
+                )
+            }
         }
         return
     }

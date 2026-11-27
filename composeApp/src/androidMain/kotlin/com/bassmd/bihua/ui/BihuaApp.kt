@@ -12,9 +12,11 @@ import com.bassmd.bihua.spellbook.load
 import com.bassmd.bihua.settings.DayBoundaryJava
 import android.app.Activity
 import android.widget.Toast
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -552,6 +554,12 @@ fun BihuaApp(
     val reportKindState = rememberSaveable { mutableStateOf("PROBLEM") }
     var showTour by rememberSaveable { mutableStateOf(false) }
     var tourStep by rememberSaveable { mutableIntStateOf(0) }
+    // TalkBack can interrupt a typing reveal, so the tour skips it exactly as
+    // it does when reduce-motion is on.
+    val touchExploration = remember(context) {
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        manager?.isEnabled == true && manager.isTouchExplorationEnabled
+    }
     var requestedSettingsSection by remember { mutableStateOf<String?>(null) }
     // One notice for the whole app. It floats above the quest and the special
     // practice pages too; onboarding is already behind us here. A failure is
@@ -2454,23 +2462,31 @@ fun BihuaApp(
     }
     if (startingSession) BusyDialog("Preparing your session…")
     if (showTour) {
-        GuidedTourOverlay(
-            stepIndex = tourStep,
-            reduceMotion = settings.reduceMotion,
-            onNext = {
-                if (tourStep < TOUR_STEPS.lastIndex) tourStep++
-            },
-            onBack = {
-                if (tourStep > 0) tourStep--
-            },
-            onClose = {
-                showTour = false
-                tourStep = 0
-                requestedSettingsSection = null
-                tab = Tab.HOME
-                dismissTourInvite()
-            },
-        )
+        // The overlay sits outside the screen composition locals, so give it
+        // the same real cue sink those screens use.
+        CompositionLocalProvider(
+            com.bassmd.bihua.audio.LocalQuestSound provides ::playCue,
+        ) {
+            GuidedTourOverlay(
+                stepIndex = tourStep,
+                reduceMotion = settings.reduceMotion,
+                touchExploration = touchExploration,
+                steps = TOUR_STEPS,
+                onNext = {
+                    if (tourStep < TOUR_STEPS.lastIndex) tourStep++
+                },
+                onBack = {
+                    if (tourStep > 0) tourStep--
+                },
+                onClose = {
+                    showTour = false
+                    tourStep = 0
+                    requestedSettingsSection = null
+                    tab = Tab.HOME
+                    dismissTourInvite()
+                },
+            )
+        }
     }
 }
 
@@ -2774,6 +2790,8 @@ private fun playCue(cue: QuestSound) {
             QuestSound.WALK -> Sfx.Effect.WALK
             QuestSound.CHAPTER -> Sfx.Effect.CHAPTER
             QuestSound.TOUR_TALK -> Sfx.Effect.TOUR_TALK
+            QuestSound.TOUR_NEXT -> Sfx.Effect.TOUR_NEXT
+            QuestSound.TOUR_DONE -> Sfx.Effect.TOUR_DONE
             QuestSound.CHECK -> Sfx.Effect.CHECK
             QuestSound.GRADE -> Sfx.Effect.GRADE
             QuestSound.SESSION -> Sfx.Effect.SESSION

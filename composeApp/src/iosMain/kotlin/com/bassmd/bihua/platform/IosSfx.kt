@@ -16,7 +16,7 @@ import platform.Foundation.dataWithBytes
  * through AVAudioPlayer. No audio assets, no network, no licensing.
  */
 class IosSfx {
-    enum class Effect { TICK, POP, ADD, CHECK, GRADE, SESSION, REVEAL, WRONG }
+    enum class Effect { TICK, POP, ADD, CHECK, GRADE, SESSION, REVEAL, WRONG, TOUR_NEXT, TOUR_DONE }
 
     var enabled: Boolean = true
     private var player: AVAudioPlayer? = null
@@ -47,6 +47,8 @@ class IosSfx {
         Effect.SESSION -> arpeggio(listOf(660f, 880f, 1100f), 95, 0.22f)
         Effect.REVEAL -> bell(659.25f, 360, 0.11f)
         Effect.WRONG -> softChord(listOf(220f, 277.18f), 260, 0.085f)
+        Effect.TOUR_NEXT -> sweep(460f, 760f, 140, 0.15f)
+        Effect.TOUR_DONE -> arpeggio(listOf(523f, 659f, 784f, 1047f), 105, 0.18f)
     }
 
     private fun wav(samples: ShortArray): ByteArray {
