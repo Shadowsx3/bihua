@@ -18,5 +18,12 @@ actual fun Modifier.appStatusBarsPadding(): Modifier =
 actual fun Modifier.appNavigationBarsPadding(trim: Dp): Modifier =
     windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
 
+/**
+ * The floating tab bar is drawn over the Compose view and is not part of the
+ * safe area, so scroll content needs its own allowance to end above it.
+ */
+@Composable
+actual fun appFloatingChromeBottomInset(): Dp = 40.dp
+
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
