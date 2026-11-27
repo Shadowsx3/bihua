@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class BihuaUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -928,6 +929,49 @@ final class BihuaUITests: XCTestCase {
     /// The shipping iOS app carries its own notice texts. This proves the About
     /// screen opens the real acknowledgements page and reads a bundled licence
     /// from `Bihua.app/Licenses/`, not just a hard-coded summary.
+    func testKnownListImportPreviewsAndMarksCharacters() {
+        // The system Files picker cannot be driven from XCUITest, so the debug
+        // harness returns this text where the picker would. Parsing, preview,
+        // and the progress write are the real paths.
+        let app = launch(["-known-list-text", "爱\n好\n今天天气很好"])
+        openSettingsSection(app, "Data")
+
+        let importKnown = app.buttons["Import a known list (.txt)"]
+        for _ in 0..<8 where !importKnown.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(importKnown.isHittable)
+        usleep(500_000)
+        importKnown.tap()
+
+        XCTAssertTrue(app.staticTexts["Mark characters as known?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["This file marks 2 characters as known."].exists)
+        XCTAssertTrue(
+            app.staticTexts["Skipped 1 line(s) that looked like prose, not a list."].exists
+        )
+        usleep(300_000)
+        app.buttons["Mark as known"].tap()
+        XCTAssertTrue(
+            containing(app, "Marked 2 characters as known across 10–45 days.")
+                .waitForExistence(timeout: 10)
+        )
+    }
+
+    func testCharacterCopyPutsTextOnTheClipboard() {
+        let app = launch(["-push", "character/SIMPLIFIED:U+7231"])
+        XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 15))
+
+        let copy = app.buttons["Copy"].firstMatch
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.tap()
+        let copyCharacter = app.buttons["Copy character"]
+        XCTAssertTrue(copyCharacter.waitForExistence(timeout: 5))
+        copyCharacter.tap()
+
+        XCTAssertTrue(app.staticTexts["Copied"].waitForExistence(timeout: 5))
+        XCTAssertEqual(UIPasteboard.general.string, "爱")
+    }
+
     func testAboutOpensAcknowledgementsAndReadsABundledLicence() {
         let app = launch()
         openSettingsSection(app, "About")

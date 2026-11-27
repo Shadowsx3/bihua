@@ -40,6 +40,11 @@ fun interface LinkOpener {
     fun open(url: String): Boolean
 }
 
+/** A plain-text clipboard, so the shared screens own no platform API. */
+fun interface Clipboard {
+    fun copy(text: String): Boolean
+}
+
 /**
  * The platform seams the shared code is allowed to see. The full catalogue for
  * later phases (recognition, speech, sounds, share, picker, PDF, reminders,
@@ -51,6 +56,7 @@ interface PlatformServices {
     val files: AppFiles
     val capabilities: Capabilities
     val links: LinkOpener
+    val clipboard: Clipboard
 }
 
 /**

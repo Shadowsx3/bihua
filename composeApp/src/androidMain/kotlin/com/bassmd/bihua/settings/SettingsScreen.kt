@@ -351,9 +351,10 @@ fun SettingsScreen(
             val entries = withContext(Dispatchers.IO) {
                 repository?.characters(settings.studyMode).orEmpty()
             }
-            val byChar = entries.associateBy { it.character }
-            val ids = parsed.characters.mapNotNull { byChar[it]?.id }.toSet()
-            if (ids.isEmpty()) {
+            val preview = withContext(Dispatchers.IO) {
+                com.bassmd.bihua.content.KnownList.preview(text, entries)
+            }
+            if (preview.ids.isEmpty()) {
                 message = if (parsed.characters.isEmpty()) {
                     "No character list was found. Use one character per line, or characters separated by commas."
                 } else {
@@ -362,11 +363,11 @@ fun SettingsScreen(
                 return@launch
             }
             pendingKnownImport = KnownImportPreview(
-                entries = entries.filter { it.id in ids },
-                ids = ids,
-                missing = parsed.characters.size - ids.size,
-                skippedLines = parsed.skippedLines,
-                sample = parsed.characters.filter { it in byChar }.take(24),
+                entries = preview.entries,
+                ids = preview.ids,
+                missing = preview.missing,
+                skippedLines = preview.skippedLines,
+                sample = preview.sample,
             )
         }
     }

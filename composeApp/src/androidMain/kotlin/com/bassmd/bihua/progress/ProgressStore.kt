@@ -1389,9 +1389,9 @@ class ProgressStore(private val context: Context) :
     companion object {
         const val SCHEMA_VERSION = 19
 
-        private const val KNOWN_IMPORT_MIN_DAY = 10
-        private const val KNOWN_IMPORT_MAX_DAY = 45
-        private const val KNOWN_IMPORT_DAYS = KNOWN_IMPORT_MAX_DAY - KNOWN_IMPORT_MIN_DAY + 1
+        private const val KNOWN_IMPORT_MIN_DAY = KnownImport.MIN_DAY
+        private const val KNOWN_IMPORT_MAX_DAY = KnownImport.MAX_DAY
+        private const val KNOWN_IMPORT_DAYS = KnownImport.DAYS
 
         fun cardKey(character: CharacterEntry, settings: AppSettings): String =
             if (settings.effectiveSharing(character.glyphGroupId)) {
@@ -1693,36 +1693,15 @@ class ProgressStore(private val context: Context) :
     ) = withContext(Dispatchers.IO) {
         val targets = characters.filter { it.id in ids }
         if (targets.isEmpty()) return@withContext
-        // A bulk import must not turn into a single 800-card day a month later.
-        // Assign each card a stable day in 10..45, cap the day, and shift the
-        // overflow. The cap is generous enough to keep the order natural but
-        // low enough to prevent a cliff.
-        val counts = IntArray(KNOWN_IMPORT_DAYS)
-        val cap = ((targets.size + KNOWN_IMPORT_DAYS - 1) / KNOWN_IMPORT_DAYS) + 2
-        val offsets = HashMap<String, Int>(targets.size)
-        targets.forEach { character ->
-            var offset = stableKnownDay(character)
-            var guard = 0
-            while (counts[offset - KNOWN_IMPORT_MIN_DAY] >= cap && guard < KNOWN_IMPORT_DAYS) {
-                offset = if (offset >= KNOWN_IMPORT_MAX_DAY) {
-                    KNOWN_IMPORT_MIN_DAY
-                } else {
-                    offset + 1
-                }
-                guard++
-            }
-            counts[offset - KNOWN_IMPORT_MIN_DAY]++
-            offsets[character.id] = offset
-        }
+        val offsets = KnownImport.assignDays(targets)
         val database = writableDatabase
         database.beginTransaction()
         try {
             targets.forEach { character ->
                 val key = cardKey(character, settings)
                 val offset = offsets.getValue(character.id)
-                val levelBump = (character.level.coerceIn(1, 9) - 1) / 3
-                val stability = offset.toFloat() + levelBump * 0.4f
-                val due = nowMs + offset * 86_400_000L
+                val stability = KnownImport.stabilityDays(character, offset)
+                val due = KnownImport.dueAtMs(nowMs, offset)
                 val memory = FsrsMemory(sLong = stability, sShort = stability * 0.8f, difficulty = 5f)
                 val snapshot = CardSnapshot(
                     id = key,
@@ -1748,24 +1727,6 @@ class ProgressStore(private val context: Context) :
             database.endTransaction()
         }
     }
-
-    private fun stableKnownDay(character: CharacterEntry): Int {
-        val hash = stableHash(character.id)
-        val levelBump = (character.level.coerceIn(1, 9) - 1) / 3
-        return (KNOWN_IMPORT_MIN_DAY + hash % KNOWN_IMPORT_DAYS + levelBump)
-            .coerceIn(KNOWN_IMPORT_MIN_DAY, KNOWN_IMPORT_MAX_DAY)
-    }
-
-    /** Deterministic across devices and runs, unlike a random or time seed. */
-    private fun stableHash(text: String): Int {
-        var hash = 0x811C9DC5.toInt()
-        for (char in text) {
-            hash = hash xor char.code
-            hash *= 0x01000193
-        }
-        return hash and 0x7FFFFFFF
-    }
-
 
     suspend fun note(characterId: String): String = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery(

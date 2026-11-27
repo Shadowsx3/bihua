@@ -58,4 +58,13 @@ class AndroidPlatformServices(private val context: Context) : PlatformServices {
             true
         }.getOrDefault(false)
     }
+
+    override val clipboard = Clipboard { text ->
+        runCatching {
+            val manager = context.getSystemService(android.content.ClipboardManager::class.java)
+                ?: return@Clipboard false
+            manager.setPrimaryClip(android.content.ClipData.newPlainText("Bihua", text))
+            true
+        }.getOrDefault(false)
+    }
 }

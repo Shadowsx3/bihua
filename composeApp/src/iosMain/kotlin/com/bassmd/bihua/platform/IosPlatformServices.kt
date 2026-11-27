@@ -68,6 +68,11 @@ class IosPlatformServices : PlatformServices {
         )
         true
     }
+
+    override val clipboard = com.bassmd.bihua.platform.Clipboard { text ->
+        platform.UIKit.UIPasteboard.generalPasteboard.string = text
+        true
+    }
 }
 
 private class IosAppFiles : AppFiles {

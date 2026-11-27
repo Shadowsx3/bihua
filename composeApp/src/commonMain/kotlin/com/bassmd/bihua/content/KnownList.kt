@@ -18,6 +18,22 @@ object KnownList {
     )
 
     /**
+     * What a known-list file will actually do in the current course. [missing]
+     * counts parsed characters that this script does not teach. The preview
+     * shows a short [sample] so the learner can recognise the file before the
+     * write.
+     */
+    data class Preview(
+        val entries: List<CharacterEntry>,
+        val ids: Set<String>,
+        val missing: Int,
+        val skippedLines: Int,
+        val sample: List<String>,
+    ) {
+        val count: Int get() = ids.size
+    }
+
+    /**
      * One character or short word per line, or single characters separated by
      * commas or spaces. A line with Latin text, punctuation, or a long sentence
      * is treated as prose and skipped, so pasting a paragraph does not mark
@@ -63,6 +79,24 @@ object KnownList {
 
     /** The characters from [parseList], for callers that only need the set. */
     fun parse(text: String): Set<String> = parseList(text).characters
+
+    /**
+     * Resolves a known list against the active course. This is the single
+     * preview the Android and iOS settings screens show, so the count, the
+     * skipped prose, and the sample cannot drift apart.
+     */
+    fun preview(text: String, entries: List<CharacterEntry>): Preview {
+        val parsed = parseList(text)
+        val byChar = entries.associateBy { it.character }
+        val matched = parsed.characters.mapNotNull { byChar[it] }
+        return Preview(
+            entries = matched,
+            ids = matched.map { it.id }.toSet(),
+            missing = parsed.characters.size - matched.size,
+            skippedLines = parsed.skippedLines,
+            sample = parsed.characters.filter { it in byChar }.take(24),
+        )
+    }
 
     private const val MAX_WORD_CHARACTERS = 4
 
