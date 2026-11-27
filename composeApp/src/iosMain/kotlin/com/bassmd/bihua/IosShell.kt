@@ -104,7 +104,9 @@ import com.bassmd.bihua.ui.LocalHangulRomanization
 import com.bassmd.bihua.ui.LocalPinyinNumbers
 import com.bassmd.bihua.ui.IosOnboardingScreen
 import com.bassmd.bihua.ui.TOUR_STEPS
+import com.bassmd.bihua.ui.TourDestination
 import com.bassmd.bihua.ui.TourInviteCard
+import com.bassmd.bihua.ui.TourStep
 import com.bassmd.bihua.practice.PracticeScreen
 import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressScreen
@@ -133,11 +135,59 @@ enum class IosRoute(val id: String) {
 }
 
 /**
- * iOS has no peer sync and is not distributed on Google Play, so the tour
- * stops at the four desk stops: welcome, a new character, the return schedule,
- * and the spell quest. The later Android steps stay on Android.
+ * Android's tour is the source of truth. iOS keeps every stop that has a real
+ * screen and anchor here: the four Home stops plus Characters, Practice, the
+ * Help grade and paper cards, the reveal setting, and About. Peer sync and the
+ * Google Play copy have no iOS screen, so they are omitted instead of pointing
+ * at a dead target.
  */
-private val IOS_TOUR_STEPS = TOUR_STEPS.take(4)
+internal data class IosTourStop(
+    val step: TourStep,
+    val route: IosRoute,
+    /** Settings section to open before the step is shown. */
+    val section: String? = null,
+)
+
+internal val IOS_TOUR_STOPS: List<IosTourStop> = listOf(
+    IosTourStop(TOUR_STEPS[0], IosRoute.HOME),
+    IosTourStop(TOUR_STEPS[1], IosRoute.HOME),
+    IosTourStop(TOUR_STEPS[2], IosRoute.HOME),
+    IosTourStop(TOUR_STEPS[3], IosRoute.HOME),
+    IosTourStop(TOUR_STEPS[4], IosRoute.CHARACTERS),
+    IosTourStop(TOUR_STEPS[5], IosRoute.PRACTICE),
+    IosTourStop(TOUR_STEPS[6], IosRoute.SETTINGS, section = "help"),
+    IosTourStop(TOUR_STEPS[7], IosRoute.SETTINGS, section = "help"),
+    IosTourStop(
+        step = TourStep(
+            anchor = "help.modes",
+            title = "No pen today?",
+            body = "Turn on Reveal review and I’ll show the answer for you to grade: " +
+                "writing, pronunciation, or meaning. Off by default.",
+            destination = TourDestination.SETTINGS_HELP,
+            mood = com.bassmd.bihua.ui.components.MascotMood.THINKING,
+            gesture = com.bassmd.bihua.ui.MoGesture.SHRUG,
+            prop = com.bassmd.bihua.ui.MoProp.PENCIL,
+        ),
+        route = IosRoute.SETTINGS,
+        section = "practice",
+    ),
+    IosTourStop(
+        step = TourStep(
+            anchor = "about.free",
+            title = "That’s the tour",
+            body = "Bihua is free on the App Store, with no account and no ads. " +
+                "It works offline. Go write something.",
+            destination = TourDestination.SETTINGS_ABOUT,
+            mood = com.bassmd.bihua.ui.components.MascotMood.EXCITED,
+            gesture = com.bassmd.bihua.ui.MoGesture.CHEER,
+            prop = com.bassmd.bihua.ui.MoProp.STAR,
+        ),
+        route = IosRoute.SETTINGS,
+        section = "about",
+    ),
+)
+
+internal val IOS_TOUR_STEPS: List<TourStep> = IOS_TOUR_STOPS.map { it.step }
 
 internal object IosDesk {
     val store = IosSettingsStore()
@@ -185,8 +235,37 @@ internal object IosDesk {
     var listNotice by mutableStateOf<String?>(null)
     /** Settings can request the Home tour; Home consumes the request. */
     var tourRequest by mutableStateOf(0)
+    /** Which stop the native overlay is showing. */
+    var tourStep by mutableStateOf(0)
     /** First run can open the real Data section after onboarding ends. */
     var requestedSettingsSection by mutableStateOf<String?>(null)
+
+    /** Starts at the desk with the current Settings section cleared. */
+    fun startTour() {
+        tourStep = 0
+        requestedSettingsSection = null
+    }
+
+    /** Moves one stop and brings the real screen for that stop to the front. */
+    fun moveTour(delta: Int, selectTab: (String) -> Unit) {
+        val next = (tourStep + delta).coerceIn(0, IOS_TOUR_STOPS.lastIndex)
+        if (next == tourStep) return
+        tourStep = next
+        val stop = IOS_TOUR_STOPS[next]
+        requestedSettingsSection = stop.section
+        selectTab(stop.route.id)
+    }
+
+    /**
+     * Done and Skip both mark the one-time invitation answered, so the card
+     * does not return after a relaunch, then land on Home like Android.
+     */
+    fun finishTour(selectTab: (String) -> Unit) {
+        tourStep = 0
+        requestedSettingsSection = null
+        store.updateSettings { it.copy(tourInviteDismissed = true) }
+        selectTab(IosRoute.HOME.id)
+    }
 }
 
 @Composable
@@ -202,6 +281,7 @@ fun IosRouteScreen(
     onRenderProgressPdf: (String) -> Unit = {},
     onRenderWorksheetPdf: (String) -> Unit = {},
     onRequestInkCheck: (String) -> Unit = {},
+    onShowTour: () -> Unit = {},
 ) {
     val route = IosRoute.from(routeId)
     val settings = IosDesk.store.settings
@@ -1058,8 +1138,6 @@ fun IosRouteScreen(
             Themed(settings.themeMode) { Loading() }
             return
         }
-        var showTour by rememberSaveable { mutableStateOf(false) }
-        var tourStep by rememberSaveable { mutableIntStateOf(0) }
         var showStudyTools by remember { mutableStateOf(false) }
         val studyEntries = IosDesk.studyLists.activeCharacters(loaded)
         val hiddenToday = settings.skippedIdsToday(settings.today())
@@ -1072,15 +1150,15 @@ fun IosRouteScreen(
         LaunchedEffect(IosDesk.tourRequest) {
             if (IosDesk.tourRequest > 0) {
                 IosDesk.tourRequest = 0
-                tourStep = 0
-                showTour = true
+                IosDesk.startTour()
+                onShowTour()
             }
         }
         val dismissTourInvite: () -> Unit = {
             IosDesk.store.updateSettings { it.copy(tourInviteDismissed = true) }
         }
-        // The overlay is a sibling of the themed page so its window-space
-        // spotlight lines up with the anchors HomeScreen reports.
+        // The native tour overlay sits above the tab bar, so it can walk into
+        // Characters, Practice, and Settings without losing its spotlight.
         Box(Modifier.fillMaxSize()) {
             Themed(settings.themeMode, maxWidth = 1100.dp) {
                 com.bassmd.bihua.ui.HomeScreen(
@@ -1138,8 +1216,8 @@ fun IosRouteScreen(
                     tourInvite = { compact ->
                         TourInviteCard(
                             onStart = {
-                                tourStep = 0
-                                showTour = true
+                                IosDesk.startTour()
+                                onShowTour()
                             },
                             onDismiss = dismissTourInvite,
                             reduceMotion = settings.reduceMotion,
@@ -1229,24 +1307,6 @@ fun IosRouteScreen(
                         openWorksheet()
                     },
                     onDismiss = { showStudyTools = false },
-                )
-            }
-            if (showTour) {
-                GuidedTourOverlay(
-                    stepIndex = tourStep,
-                    reduceMotion = settings.reduceMotion,
-                    steps = IOS_TOUR_STEPS,
-                    onNext = {
-                        if (tourStep < IOS_TOUR_STEPS.lastIndex) tourStep++
-                    },
-                    onBack = {
-                        if (tourStep > 0) tourStep--
-                    },
-                    onClose = {
-                        showTour = false
-                        tourStep = 0
-                        dismissTourInvite()
-                    },
                 )
             }
         }
@@ -1807,6 +1867,27 @@ private fun argumentValue(flag: String): String? {
     val args = platform.Foundation.NSProcessInfo.processInfo.arguments
     val index = args.indexOf(flag)
     return if (index >= 0 && index + 1 < args.size) args[index + 1] as? String else null
+}
+
+@Composable
+internal fun IosTourOverlay(
+    onSelectTab: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val settings = IosDesk.store.settings
+    BihuaTheme(themeMode = settings.themeMode) {
+        GuidedTourOverlay(
+            stepIndex = IosDesk.tourStep,
+            reduceMotion = settings.reduceMotion,
+            steps = IOS_TOUR_STEPS,
+            onNext = { IosDesk.moveTour(1, onSelectTab) },
+            onBack = { IosDesk.moveTour(-1, onSelectTab) },
+            onClose = {
+                IosDesk.finishTour(onSelectTab)
+                onClose()
+            },
+        )
+    }
 }
 
 @Composable

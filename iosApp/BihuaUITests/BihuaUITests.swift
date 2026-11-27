@@ -813,10 +813,9 @@ final class BihuaUITests: XCTestCase {
         add(shot)
     }
 
-    /// The iOS tour is real behavior: it walks the four desk stops, leaves out
-    /// the Android sync and Google Play copy, and stays dismissed after a
-    /// relaunch.
-    func testHomeTourWalksTheDeskStopsAndStaysDismissed() {
+    /// The iOS tour is real behavior: it walks every stop that has an iOS
+    /// screen, leaves out peer sync, and stays dismissed after a relaunch.
+    func testGuidedTourWalksEveryIosStopAndStaysDismissed() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Need a hand?"].waitForExistence(timeout: 15))
         app.buttons["Show me"].tap()
@@ -832,13 +831,34 @@ final class BihuaUITests: XCTestCase {
 
         app.buttons["Next"].tap()
         XCTAssertTrue(app.staticTexts["A quiet spell road"].waitForExistence(timeout: 5))
+
+        // Characters, Practice, Help grades, Help paper, Reveal, About.
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["Look anything up"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["Practice without pressure"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["The four buttons"].waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Grading").waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["Paper and lists"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(app.staticTexts["No pen today?"].waitForExistence(timeout: 5))
+
+        app.buttons["Next"].tap()
+        XCTAssertTrue(containing(app, "That").waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Phone and tablet, together"].exists)
         XCTAssertFalse(containing(app, "Google Play").exists)
 
         let finish = app.buttons["Back to app"]
         XCTAssertTrue(finish.waitForExistence(timeout: 5))
         finish.tap()
-        XCTAssertFalse(app.staticTexts["Need a hand?"].waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Need a hand?"].exists)
 
         // Dismissal is persisted, not just hidden in this composition.
         app.terminate()

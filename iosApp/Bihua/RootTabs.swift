@@ -15,6 +15,19 @@ struct RootTabsView: UIViewControllerRepresentable {
             guard let controller, let index = routes.firstIndex(of: route) else { return }
             controller.selectedIndex = index
         }
+        let presentTour: () -> Void = { [weak controller] in
+            guard let controller, controller.presentedViewController == nil else { return }
+            let tour = MainViewControllerKt.TourOverlayViewController(
+                onSelectTab: select,
+                onClose: { [weak controller] in
+                    controller?.dismiss(animated: false)
+                }
+            )
+            tour.modalPresentationStyle = .overFullScreen
+            tour.view.backgroundColor = .clear
+            tour.view.isOpaque = false
+            controller.present(tour, animated: false)
+        }
         let pop: () -> Void = { [weak controller] in
             let navigation = controller?.selectedViewController as? UINavigationController
             navigation?.popViewController(animated: true)
@@ -131,7 +144,8 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onOnboardingChanged: onboardingChanged,
                 onRenderProgressPdf: renderProgressPdf,
                 onRenderWorksheetPdf: renderWorksheetPdf,
-                onRequestInkCheck: inkCheck
+                onRequestInkCheck: inkCheck,
+                onShowTour: presentTour
             )
             screen.navigationItem.title = Self.title(for: route)
             screen.navigationItem.largeTitleDisplayMode = .never
@@ -151,11 +165,11 @@ struct RootTabsView: UIViewControllerRepresentable {
             navigation.pushViewController(screen, animated: true)
         }
         controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
+            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour),
+            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour),
+            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onShowTour: presentTour),
         ]
 
         for case let navigation as RootNavigationController in controller.viewControllers ?? [] {
@@ -205,7 +219,8 @@ struct RootTabsView: UIViewControllerRepresentable {
         onOnboardingChanged: @escaping (KotlinBoolean) -> Void,
         onRenderProgressPdf: @escaping (String) -> Void,
         onRenderWorksheetPdf: @escaping (String) -> Void,
-        onRequestInkCheck: @escaping (String) -> Void
+        onRequestInkCheck: @escaping (String) -> Void,
+        onShowTour: @escaping () -> Void
     ) -> UINavigationController {
         var screen: UIViewController!
         let navigation = RootNavigationController()
@@ -223,7 +238,8 @@ struct RootTabsView: UIViewControllerRepresentable {
             onOnboardingChanged: onOnboardingChanged,
             onRenderProgressPdf: onRenderProgressPdf,
             onRenderWorksheetPdf: onRenderWorksheetPdf,
-            onRequestInkCheck: onRequestInkCheck
+            onRequestInkCheck: onRequestInkCheck,
+            onShowTour: onShowTour
         )
         screen.navigationItem.title = title
         navigation.setViewControllers([screen], animated: false)
