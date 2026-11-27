@@ -48,6 +48,9 @@ import com.bassmd.bihua.progress.ProgressPdfData
 import com.bassmd.bihua.progress.WorksheetPdfCharacter
 import com.bassmd.bihua.progress.WorksheetPdfData
 import com.bassmd.bihua.progress.PlayerStats
+import com.bassmd.bihua.progress.ProgressRange
+import com.bassmd.bihua.progress.progressWindow
+import com.bassmd.bihua.progress.studyStreak
 import com.bassmd.bihua.audio.QuestSound
 import com.bassmd.bihua.content.GuideSource
 import com.bassmd.bihua.content.LocalGuideSource
@@ -75,13 +78,14 @@ import com.bassmd.bihua.ui.TOUR_STEPS
 import com.bassmd.bihua.ui.TourInviteCard
 import com.bassmd.bihua.practice.PracticeScreen
 import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
-import com.bassmd.bihua.ui.ProgressOverviewScreen
+import com.bassmd.bihua.ui.ProgressScreen
 import com.bassmd.bihua.learn.LearnScreen
 import com.bassmd.bihua.learn.NoRecommender
 import com.bassmd.bihua.ui.SettingsOverviewScreen
 import com.bassmd.bihua.ui.StudyListDetailScreen
 import com.bassmd.bihua.ui.StrokeOrderScreen
 import com.bassmd.bihua.ui.StudyListsOverviewScreen
+import com.bassmd.bihua.ui.formatDuration
 import com.bassmd.bihua.ui.components.BihuaBackground
 import com.bassmd.bihua.ui.theme.BihuaTheme
 import com.bassmd.bihua.ui.theme.LightPalette
@@ -168,6 +172,11 @@ fun IosRouteScreen(
     val mode = settings.studyMode
     val today = currentLocalDate()
     val systemDark = isSystemInDarkTheme()
+    var progressRangeName by rememberSaveable {
+        mutableStateOf(com.bassmd.bihua.progress.ProgressRange.MONTH.name)
+    }
+    var progressStartIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var progressEndIso by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(settings.onboarded) {
         onOnboardingChanged(!settings.onboarded)
@@ -553,9 +562,16 @@ fun IosRouteScreen(
                     onClose = { onPop() },
                     onSpeak = { text -> IosDesk.speech.speak(text, mode) },
                     speechEnabled = settings.readAloud,
-                    onGrade = { item, grade, _, _, _ ->
+                    onGrade = { item, grade, elapsedMs, task, strokes ->
                         loaded.firstOrNull { it.id == item.id }?.let { entry ->
-                            IosDesk.progress.grade(entry, grade.ordinal + 1, settings)
+                            IosDesk.progress.grade(
+                                entry = entry,
+                                grade = grade.ordinal + 1,
+                                settings = settings,
+                                task = task.name,
+                                elapsedMs = elapsedMs,
+                                strokes = strokes,
+                            )
                         }
                         IosDesk.sfx.play(IosSfx.Effect.GRADE)
                     },
@@ -807,45 +823,167 @@ fun IosRouteScreen(
                     },
                 )
             }
-            IosRoute.PROGRESS -> ProgressOverviewScreen(
-                mode = mode,
-                characters = loaded.orEmpty(),
-                activity = activity,
-                today = today,
-                studyDays = activity.count { it.reviewed + it.learned > 0 },
-                stats = PlayerStats.forXp(IosDesk.progress.totalReviews * 10),
-                onExportPdf = {
-                    val data = ProgressPdfData(
-                        title = "Progress report",
-                        course = mode.label,
-                        generatedOn = today.toString(),
-                        stats = listOf(
-                            PdfStat("Level", "${PlayerStats.forXp(IosDesk.progress.totalReviews * 10).level}"),
-                            PdfStat("Reviews", "${IosDesk.progress.totalReviews}"),
-                            PdfStat("Known", "${loaded.orEmpty().count { it.status == com.bassmd.bihua.content.StudyStatus.KNOWN }}"),
-                            PdfStat("Study days", "${activity.count { it.reviewed + it.learned > 0 }}"),
-                        ),
-                        characters = loaded.orEmpty()
-                            .filter { it.status != com.bassmd.bihua.content.StudyStatus.NEW }
-                            .ifEmpty { loaded.orEmpty().take(20) }
-                            .map { entry ->
-                            PdfCharacter(
-                                character = entry.character,
-                                reading = entry.reading,
-                                meaning = entry.meaning,
-                                status = entry.status.label,
-                            )
-                        },
+            IosRoute.PROGRESS -> {
+                val progressToday = settings.today()
+                val range = runCatching { ProgressRange.valueOf(progressRangeName) }
+                    .getOrDefault(ProgressRange.MONTH)
+                val startDate = progressStartIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val endDate = progressEndIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val window = remember(range, startDate, endDate, progressToday, settings.dayStartHour) {
+                    progressWindow(
+                        preset = range,
+                        customStart = startDate,
+                        customEnd = endDate,
+                        today = progressToday,
+                        dayStartHour = settings.dayStartHour,
                     )
-                    val text = kotlinx.serialization.json.Json { encodeDefaults = true }
-                        .encodeToString(ProgressPdfData.serializer(), data)
-                    val name = "bihua-progress-${today}.json"
-                    if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                        onRenderProgressPdf("${Services.current.files.filesDir}/$name")
+                }
+                val progress = IosDesk.progress
+                val hour = settings.dayStartHour
+                val chars = loaded.orEmpty()
+                val rangeActivity = remember(revision, window, hour) {
+                    progress.activity(window.days, window.endDaysAgo, hour)
+                }
+                val calendarWindow = when {
+                    window.isCustom -> window.days.coerceAtMost(366)
+                    window.preset == ProgressRange.WEEK -> 7
+                    window.preset == ProgressRange.MONTH -> 35
+                    window.preset == ProgressRange.QUARTER -> 91
+                    window.preset == ProgressRange.YEAR -> 365
+                    else -> 0
+                }
+                val calendarActivity = remember(revision, calendarWindow, window.endDaysAgo, hour) {
+                    val days = progress.activity(calendarWindow, window.endDaysAgo, hour)
+                    if (calendarWindow == 0) days.takeLast(366) else days
+                }
+                val streakDays = remember(revision, hour) {
+                    studyStreak(progress.activity(366, 0, hour))
+                }
+                val history = remember(revision, window, hour) {
+                    progress.learnedHistory(window.days, window.endDaysAgo, hour)
+                }
+                val gradeMix = remember(revision, window) {
+                    progress.gradeMix(window.startMs, window.endMs)
+                }
+                val taskStats = remember(revision, window) {
+                    progress.taskStats(window.startMs, window.endMs)
+                }
+                val practiceTimeMs = remember(revision, window) {
+                    progress.practiceTimeMs(window.startMs, window.endMs)
+                }
+                val writingPace = remember(revision, window) {
+                    progress.writingPace(window.startMs, window.endMs)
+                }
+                val previousWritingPace = remember(revision, window) {
+                    val startMs = window.startMs
+                    if (window.allTime || startMs == null) {
+                        null
+                    } else {
+                        progress.writingPace(startMs - window.days * 86_400_000L, startMs)
                     }
-                },
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+                }
+                val forecast = remember(revision, chars, settings, progressToday) {
+                    progress.dueForecast(chars, settings, 14, progressToday, hour)
+                }
+                val reviewedInRange = remember(revision, chars, window) {
+                    progress.reviewedInRange(chars, window.startMs, window.endMs)
+                }
+                val mistakes = remember(revision, chars, window) {
+                    progress.recentMistakes(chars, window.startMs, window.endMs)
+                }
+                val recentlyLearned = remember(revision, chars, window) {
+                    progress.recentlyLearned(chars, window.startMs, window.endMs)
+                }
+                val memoryBuckets = remember(revision, chars) {
+                    progress.memoryBuckets(chars)
+                }
+                val averageInterval = remember(revision, chars) {
+                    progress.averageInterval(chars)
+                }
+                val reviewTotal = remember(rangeActivity) { rangeActivity.sumOf { it.reviewed } }
+                val learnedTotal = remember(rangeActivity) { rangeActivity.sumOf { it.learned } }
+                val studyDayTotal = remember(rangeActivity) {
+                    rangeActivity.count { it.reviewed + it.learned > 0 }
+                }
+                ProgressScreen(
+                    mode = mode,
+                    characters = chars,
+                    activity = calendarActivity,
+                    rangeActivity = rangeActivity,
+                    window = window,
+                    onRangeChange = { next ->
+                        progressRangeName = next.name
+                        progressStartIso = null
+                        progressEndIso = null
+                    },
+                    onCustomRange = { start, end ->
+                        progressRangeName = ProgressRange.CUSTOM.name
+                        progressStartIso = start.toString()
+                        progressEndIso = end.toString()
+                    },
+                    streakDays = streakDays,
+                    today = progressToday,
+                    forecast = forecast,
+                    history = history,
+                    mistakes = mistakes,
+                    recent = recentlyLearned,
+                    confusions = emptyList(),
+                    memoryBuckets = memoryBuckets,
+                    gradeMix = gradeMix,
+                    averageInterval = averageInterval,
+                    practiceTimeMs = practiceTimeMs,
+                    writingPace = writingPace,
+                    previousWritingPace = previousWritingPace,
+                    taskStats = taskStats,
+                    reviewedInRange = reviewedInRange,
+                    onOpenCharacter = { entry -> onPush("character/${entry.id}") },
+                    onReview = { onPush("review") },
+                    onExportPdf = {
+                        val reportCharacters = reviewedInRange
+                            .ifEmpty { recentlyLearned }
+                            .ifEmpty { chars.take(20) }
+                            .map { entry ->
+                                PdfCharacter(
+                                    character = entry.character,
+                                    reading = entry.reading,
+                                    meaning = entry.meaning,
+                                    status = entry.status.label,
+                                )
+                            }
+                        val stats = buildList {
+                            add(PdfStat("Range", window.label))
+                            add(PdfStat("Reviews", "$reviewTotal"))
+                            add(PdfStat("Learned", "$learnedTotal"))
+                            add(PdfStat("Known", "${chars.count { it.status == com.bassmd.bihua.content.StudyStatus.KNOWN }}"))
+                            add(PdfStat("Study days", "$studyDayTotal"))
+                            if (gradeMix.total > 0) {
+                                add(PdfStat("Pass rate", "${(gradeMix.passRate * 100).toInt()}%"))
+                            }
+                            if (averageInterval > 0f) {
+                                add(PdfStat("Average interval", "${averageInterval.toInt()} days"))
+                            }
+                            if (practiceTimeMs > 0L) {
+                                add(PdfStat("Practice time", formatDuration(practiceTimeMs)))
+                            }
+                            if (streakDays > 0) add(PdfStat("Streak", "$streakDays days"))
+                        }
+                        val data = ProgressPdfData(
+                            title = "Progress report",
+                            course = mode.label,
+                            generatedOn = progressToday.toString(),
+                            stats = stats,
+                            characters = reportCharacters,
+                        )
+                        val text = kotlinx.serialization.json.Json { encodeDefaults = true }
+                            .encodeToString(ProgressPdfData.serializer(), data)
+                        val name = "bihua-progress-${progressToday}.json"
+                        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                            onRenderProgressPdf("${Services.current.files.filesDir}/$name")
+                        }
+                    },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             IosRoute.SETTINGS -> SettingsOverviewScreen(
                 settings = settings,
                 profile = profile,

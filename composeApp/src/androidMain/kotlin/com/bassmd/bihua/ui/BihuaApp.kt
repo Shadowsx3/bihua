@@ -3,7 +3,10 @@
 
 package com.bassmd.bihua.ui
 
-import kotlinx.datetime.toKotlinLocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import com.bassmd.bihua.spellbook.PuzzleParts
 import com.bassmd.bihua.spellbook.QuestData
 import com.bassmd.bihua.spellbook.QuestSpell
@@ -148,7 +151,6 @@ import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
 import kotlinx.coroutines.Dispatchers
-import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.toJavaLocalDate
@@ -796,7 +798,7 @@ fun BihuaApp(
             preset = progressRange,
             customStart = customStart,
             customEnd = customEnd,
-            today = today.toJavaLocalDate(),
+            today = today,
             dayStartHour = settings.dayStartHour,
         )
     }
@@ -1412,22 +1414,20 @@ fun BihuaApp(
             null
         } else {
             withContext(Dispatchers.IO) {
-                val zone = java.time.ZoneId.systemDefault()
-                val previousEnd = start.minusDays(1)
-                val previousStart = previousEnd.minusDays(
-                    (progressWindowState.days - 1).coerceAtLeast(0).toLong(),
+                val previousEnd = start.minus(1, DateTimeUnit.DAY)
+                val previousStart = previousEnd.minus(
+                    (progressWindowState.days - 1).coerceAtLeast(0),
+                    DateTimeUnit.DAY,
                 )
                 progressStore.writingPace(
                     mode = mode.name,
-                    fromMs = com.bassmd.bihua.settings.DayBoundaryJava.startMs(
+                    fromMs = com.bassmd.bihua.settings.DayBoundary.startMs(
                         previousStart,
                         settings.dayStartHour,
-                        zone,
                     ),
-                    toMs = com.bassmd.bihua.settings.DayBoundaryJava.startMs(
-                        previousEnd.plusDays(1),
+                    toMs = com.bassmd.bihua.settings.DayBoundary.startMs(
+                        previousEnd.plus(1, DateTimeUnit.DAY),
                         settings.dayStartHour,
-                        zone,
                     ),
                 )
             }
@@ -2018,7 +2018,7 @@ fun BihuaApp(
                                 onOpenStudyLists = { showStudyLists = true },
                                 onOpenMnemonicPalace = { showMnemonicStudio = true },
                                 progressStore = progressStore,
-                                today = today.toJavaLocalDate(),
+                                today = today,
                                 onProgressChanged = { progressVersion++ },
                                 playerStats = playerStats,
                                 studyDays = studyDays,
@@ -2167,7 +2167,7 @@ fun BihuaApp(
                                 onOpenStudyLists = { showStudyLists = true },
                                 onOpenMnemonicPalace = { showMnemonicStudio = true },
                                 progressStore = progressStore,
-                                today = today.toJavaLocalDate(),
+                                today = today,
                                 onProgressChanged = { progressVersion++ },
                                 playerStats = playerStats,
                                 studyDays = studyDays,
@@ -2529,7 +2529,7 @@ private fun AppContent(
     easeBackUntilMs: Long = 0L,
     onEndVacation: () -> Unit = {},
     activity: List<DayActivity> = emptyList(),
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate = com.bassmd.bihua.settings.currentLocalDate(),
     dueForecast: List<DueDay> = emptyList(),
     learnedHistory: List<DayActivity> = emptyList(),
     rangeActivity: List<DayActivity> = activity,
@@ -2539,7 +2539,7 @@ private fun AppContent(
             null,
             null,
             today,
-            com.bassmd.bihua.settings.DayBoundaryJava.DEFAULT_HOUR,
+            com.bassmd.bihua.settings.DayBoundary.DEFAULT_HOUR,
         ),
     streakDays: Int = 0,
     onRangeChange: (com.bassmd.bihua.progress.ProgressRange) -> Unit = {},
@@ -2657,7 +2657,7 @@ private fun AppContent(
             easeBackUntilMs = easeBackUntilMs,
             onEndVacation = onEndVacation,
             activity = activity,
-            today = today.toKotlinLocalDate(),
+            today = today,
             onOpenSettings = onOpenSettings,
             onStudy = onStudy,
             onBrowse = onBrowse,

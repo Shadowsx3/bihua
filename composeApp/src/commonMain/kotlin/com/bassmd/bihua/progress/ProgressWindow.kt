@@ -1,10 +1,11 @@
 package com.bassmd.bihua.progress
 
-import com.bassmd.bihua.settings.DayBoundaryJava
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
+import com.bassmd.bihua.settings.DayBoundary
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 /**
  * One concrete Progress window. Presets end today; a custom window can end on
@@ -34,30 +35,30 @@ fun progressWindow(
     customEnd: LocalDate?,
     today: LocalDate,
     dayStartHour: Int,
-    zone: ZoneId = ZoneId.systemDefault(),
+    zone: TimeZone = TimeZone.currentSystemDefault(),
 ): ProgressWindow {
     val custom = preset == ProgressRange.CUSTOM && customStart != null && customEnd != null
     if (custom) {
         val first = minOf(customStart!!, customEnd!!)
         val last = minOf(maxOf(customStart, customEnd), today)
         val startDate = minOf(first, last)
-        val days = ChronoUnit.DAYS.between(startDate, last).toInt() + 1
+        val days = (last.toEpochDays() - startDate.toEpochDays()).toInt() + 1
         return ProgressWindow(
             preset = null,
             isCustom = true,
             label = customLabel(startDate, last, today),
             days = days,
-            endDaysAgo = ChronoUnit.DAYS.between(last, today).toInt(),
+            endDaysAgo = (today.toEpochDays() - last.toEpochDays()).toInt(),
             start = startDate,
             end = last,
-            startMs = DayBoundaryJava.startMs(startDate, dayStartHour, zone),
-            endMs = DayBoundaryJava.startMs(last.plusDays(1), dayStartHour, zone),
+            startMs = DayBoundary.startMs(startDate, dayStartHour, zone),
+            endMs = DayBoundary.startMs(last.plus(1, DateTimeUnit.DAY), dayStartHour, zone),
             allTime = false,
         )
     }
     val range = if (preset == ProgressRange.CUSTOM) ProgressRange.MONTH else preset
     val days = if (range == ProgressRange.ALL) 0 else range.days
-    val startDate = if (days > 0) today.minusDays((days - 1).toLong()) else null
+    val startDate = if (days > 0) today.minus((days - 1), DateTimeUnit.DAY) else null
     return ProgressWindow(
         preset = range,
         isCustom = false,
@@ -66,23 +67,38 @@ fun progressWindow(
         endDaysAgo = 0,
         start = startDate,
         end = today,
-        startMs = startDate?.let { DayBoundaryJava.startMs(it, dayStartHour, zone) },
-        endMs = DayBoundaryJava.startMs(today.plusDays(1), dayStartHour, zone),
+        startMs = startDate?.let { DayBoundary.startMs(it, dayStartHour, zone) },
+        endMs = DayBoundary.startMs(today.plus(1, DateTimeUnit.DAY), dayStartHour, zone),
         allTime = range == ProgressRange.ALL,
     )
 }
 
+/** "Nov 15 – Nov 21", or "Mon, Nov 16" for a single day. */
 private fun customLabel(start: LocalDate, end: LocalDate, today: LocalDate): String {
     if (start == end) {
-        val pattern = if (start.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy"
-        return start.format(DateTimeFormatter.ofPattern(pattern))
+        return buildString {
+            append("${shortWeekday(start)}, ${shortMonth(start)} ${start.day}")
+            if (start.year != today.year) append(", ${start.year}")
+        }
     }
     return if (start.year == end.year) {
-        val pattern = if (start.year == today.year) "MMM d" else "MMM d, yyyy"
-        "${start.format(DateTimeFormatter.ofPattern(pattern))} – " +
-            end.format(DateTimeFormatter.ofPattern(pattern))
+        buildString {
+            append("${shortMonth(start)} ${start.day}")
+            if (start.year != today.year) append(", ${start.year}")
+            append(" – ${shortMonth(end)} ${end.day}")
+            if (end.year != today.year) append(", ${end.year}")
+        }
     } else {
-        "${start.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))} – " +
-            end.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+        "${shortMonth(start)} ${start.day}, ${start.year} – " +
+            "${shortMonth(end)} ${end.day}, ${end.year}"
     }
 }
+
+internal fun shortWeekday(date: LocalDate): String =
+    date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+
+internal fun shortMonth(date: LocalDate): String =
+    date.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+
+internal fun longMonth(date: LocalDate): String =
+    date.month.name.lowercase().replaceFirstChar { it.uppercase() }

@@ -1,5 +1,7 @@
 package com.bassmd.bihua.progress
 
+import kotlin.math.roundToInt
+
 /** Aggregate writing speed from graded writing attempts. */
 data class WritingPace(
     val strokes: Int,
@@ -20,9 +22,8 @@ fun paceTrendPercent(current: WritingPace?, previous: WritingPace?): Int? {
 
 fun formatPace(pace: WritingPace?): String? {
     val ms = pace?.msPerStroke ?: return null
-    return if (ms >= 1000f) {
-        String.format(java.util.Locale.US, "%.1fs per stroke", ms / 1000f)
-    } else {
-        "${ms.toInt()}ms per stroke"
-    }
+    if (ms < 1000f) return "${ms.toInt()}ms per stroke"
+    // One decimal place without java.util.Formatter, which Kotlin/Native lacks.
+    val tenths = (ms / 100f).roundToInt()
+    return "${tenths / 10}.${tenths % 10}s per stroke"
 }

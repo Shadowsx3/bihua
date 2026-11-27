@@ -1,20 +1,22 @@
 package com.bassmd.bihua.progress
 
-import java.time.LocalDate
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProgressWindowTest {
-    private val today = LocalDate.of(2026, 11, 26)
+    private val today = LocalDate(2026, 11, 26)
 
     @Test
     fun presetsEndToday() {
         val month = progressWindow(ProgressRange.MONTH, null, null, today, 4)
         assertEquals(30, month.days)
         assertEquals("Last 30 days", month.label)
-        assertEquals(today.minusDays(29), month.start)
+        assertEquals(today.minus(DatePeriod(days = 29)), month.start)
         assertEquals(today, month.end)
         assertEquals(0, month.endDaysAgo)
         assertFalse(month.isCustom)
@@ -27,8 +29,8 @@ class ProgressWindowTest {
 
     @Test
     fun aCustomWeekKeepsItsPastEnd() {
-        val start = LocalDate.of(2026, 11, 15)
-        val end = LocalDate.of(2026, 11, 21)
+        val start = LocalDate(2026, 11, 15)
+        val end = LocalDate(2026, 11, 21)
         val window = progressWindow(ProgressRange.CUSTOM, start, end, today, 4)
         assertTrue(window.isCustom)
         assertEquals(7, window.days)
@@ -38,7 +40,7 @@ class ProgressWindowTest {
 
     @Test
     fun oneDayIsAVisibleCustomRange() {
-        val day = LocalDate.of(2026, 11, 16)
+        val day = LocalDate(2026, 11, 16)
         val window = progressWindow(ProgressRange.CUSTOM, day, day, today, 4)
         assertEquals(1, window.days)
         assertEquals("Mon, Nov 16", window.label)
@@ -49,8 +51,8 @@ class ProgressWindowTest {
     fun aFutureEndIsClampedToToday() {
         val window = progressWindow(
             ProgressRange.CUSTOM,
-            LocalDate.of(2026, 11, 20),
-            LocalDate.of(2026, 12, 10),
+            LocalDate(2026, 11, 20),
+            LocalDate(2026, 12, 10),
             today,
             4,
         )
@@ -63,13 +65,13 @@ class ProgressWindowTest {
     fun reversedDatesAreOrdered() {
         val window = progressWindow(
             ProgressRange.CUSTOM,
-            LocalDate.of(2026, 11, 21),
-            LocalDate.of(2026, 11, 15),
+            LocalDate(2026, 11, 21),
+            LocalDate(2026, 11, 15),
             today,
             4,
         )
-        assertEquals(LocalDate.of(2026, 11, 15), window.start)
-        assertEquals(LocalDate.of(2026, 11, 21), window.end)
+        assertEquals(LocalDate(2026, 11, 15), window.start)
+        assertEquals(LocalDate(2026, 11, 21), window.end)
         assertEquals(7, window.days)
     }
 }

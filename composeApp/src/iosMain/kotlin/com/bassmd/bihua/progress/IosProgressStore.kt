@@ -17,14 +17,19 @@ import com.bassmd.bihua.learn.LearnSessionState
 import com.bassmd.bihua.platform.AppFiles
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.settings.AppSettings
+import com.bassmd.bihua.settings.DayBoundary
 import com.bassmd.bihua.spellbook.QuestProgressStore
 import com.bassmd.bihua.progress.MnemonicEntry
 import com.bassmd.bihua.progress.PalacePeg
 import com.bassmd.bihua.settings.currentLocalDate
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -36,6 +41,10 @@ data class IosReviewEvent(
     val grade: Int,
     val task: String = "WRITE",
     val intervalDays: Float = 0f,
+    /** Time spent on the recall, used by practice-time and writing pace. */
+    val elapsedMs: Long = 0L,
+    /** Strokes written during a WRITE review; zero for spoken or meaning reviews. */
+    val strokes: Int = 0,
 )
 
 @Serializable
@@ -165,6 +174,9 @@ class IosProgressStore(
         entry: CharacterEntry,
         grade: Int,
         settings: AppSettings,
+        task: String = "WRITE",
+        elapsedMs: Long = 0L,
+        strokes: Int = 0,
     ) {
         val now = Clock.System.now().toEpochMilliseconds()
         val current = file.cards[entry.id]
@@ -209,7 +221,10 @@ class IosProgressStore(
         val event = IosReviewEvent(
             atMs = now,
             grade = grade,
+            task = task,
             intervalDays = intervalDays,
+            elapsedMs = elapsedMs.coerceAtLeast(0L),
+            strokes = strokes.coerceAtLeast(0),
         )
         val next = (current ?: IosCardState(
             id = entry.id,
@@ -308,34 +323,259 @@ class IosProgressStore(
     fun history(id: String): List<IosReviewEvent> =
         file.cards[id]?.history.orEmpty().asReversed()
 
-    fun activity(days: Int = 35): List<DayActivity> {
-        val today = currentLocalDate()
-        val start = today.toEpochDays().toInt() - (days - 1)
-        val byDay = mutableMapOf<Int, Pair<Int, Int>>()
+    fun activity(
+        days: Int = 35,
+        endDaysAgo: Int = 0,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+    ): List<DayActivity> {
+        val endDate = DayBoundary.date(nowMs(), dayStartHour)
+            .minus(endDaysAgo.coerceAtLeast(0), DateTimeUnit.DAY)
+        val allTime = days <= 0
+        val firstDate = if (allTime) null else endDate.minus(days - 1, DateTimeUnit.DAY)
+        val startMs = firstDate?.let { DayBoundary.startMs(it, dayStartHour) }
+        val endMs = DayBoundary.startMs(endDate.plus(1, DateTimeUnit.DAY), dayStartHour)
+        val reviews = mutableMapOf<LocalDate, Int>()
+        val learned = mutableMapOf<LocalDate, Int>()
         file.cards.values.forEach { card ->
             card.history.forEach { event ->
-                val day = dayOf(event.atMs)
-                if (day >= start) {
-                    val current = byDay[day] ?: (0 to 0)
-                    byDay[day] = (current.first + 1) to current.second
+                if (event.atMs >= (startMs ?: Long.MIN_VALUE) && event.atMs < endMs) {
+                    val day = DayBoundary.date(event.atMs, dayStartHour)
+                    reviews[day] = (reviews[day] ?: 0) + 1
                 }
             }
-            if (card.firstAtMs > 0) {
-                val day = dayOf(card.firstAtMs)
-                if (day >= start) {
-                    val current = byDay[day] ?: (0 to 0)
-                    byDay[day] = current.first to (current.second + 1)
-                }
+            if (card.firstAtMs > 0 &&
+                card.firstAtMs >= (startMs ?: Long.MIN_VALUE) &&
+                card.firstAtMs < endMs
+            ) {
+                val day = DayBoundary.date(card.firstAtMs, dayStartHour)
+                learned[day] = (learned[day] ?: 0) + 1
             }
         }
-        return (start..today.toEpochDays().toInt()).map { day ->
-            val pair = byDay[day] ?: (0 to 0)
+        val startDate = if (allTime) {
+            (reviews.keys + learned.keys).minOrNull() ?: endDate
+        } else {
+            firstDate!!
+        }
+        return daysBetween(startDate, endDate).map { date ->
             DayActivity(
-                date = kotlinx.datetime.LocalDate.fromEpochDays(day),
-                reviewed = pair.first,
-                learned = pair.second,
+                date = date,
+                reviewed = reviews[date] ?: 0,
+                learned = learned[date] ?: 0,
             )
         }
+    }
+
+    /** Cumulative characters learned per study day, for the growth chart. */
+    fun learnedHistory(
+        days: Int = 120,
+        endDaysAgo: Int = 0,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+    ): List<DayActivity> {
+        val endDate = DayBoundary.date(nowMs(), dayStartHour)
+            .minus(endDaysAgo.coerceAtLeast(0), DateTimeUnit.DAY)
+        val allTime = days <= 0
+        val firstDate = if (allTime) null else endDate.minus(days - 1, DateTimeUnit.DAY)
+        val startMs = firstDate?.let { DayBoundary.startMs(it, dayStartHour) }
+        val endMs = DayBoundary.startMs(endDate.plus(1, DateTimeUnit.DAY), dayStartHour)
+        val perDay = mutableMapOf<LocalDate, Int>()
+        var running = if (startMs == null) {
+            0
+        } else {
+            file.cards.values.count { it.firstAtMs in 1 until startMs }
+        }
+        file.cards.values.forEach { card ->
+            if (card.firstAtMs > 0 && card.firstAtMs >= (startMs ?: Long.MIN_VALUE) && card.firstAtMs < endMs) {
+                val day = DayBoundary.date(card.firstAtMs, dayStartHour)
+                perDay[day] = (perDay[day] ?: 0) + 1
+            }
+        }
+        val startDate = if (allTime) perDay.keys.minOrNull() ?: endDate else firstDate!!
+        return daysBetween(startDate, endDate).map { date ->
+            val learned = perDay[date] ?: 0
+            running += learned
+            DayActivity(date = date, reviewed = running, learned = learned)
+        }
+    }
+
+    fun gradeMix(fromMs: Long?, toMs: Long): GradeMix {
+        var again = 0
+        var hard = 0
+        var good = 0
+        var easy = 0
+        forEachEvent(fromMs, toMs) { event ->
+            when (event.grade) {
+                1 -> again++
+                2 -> hard++
+                3 -> good++
+                else -> if (event.grade >= 4) easy++
+            }
+        }
+        return GradeMix(again = again, hard = hard, good = good, easy = easy)
+    }
+
+    fun taskStats(fromMs: Long?, toMs: Long): Map<String, TaskStat> {
+        val counts = LinkedHashMap<String, MutableList<Int>>()
+        forEachEvent(fromMs, toMs) { event ->
+            val row = counts.getOrPut(event.task.ifBlank { "WRITE" }) { mutableListOf(0, 0, 0) }
+            row[0] = row[0] + 1
+            if (event.grade > 1) row[1] = row[1] + 1
+            row[2] = row[2] + event.grade
+        }
+        return counts.mapValues { (_, row) ->
+            TaskStat(
+                reviews = row[0],
+                passed = row[1],
+                averageGrade = if (row[0] == 0) 0f else row[2].toFloat() / row[0],
+            )
+        }
+    }
+
+    /** Total time spent inside graded recalls in the window. */
+    fun practiceTimeMs(fromMs: Long?, toMs: Long): Long {
+        var total = 0L
+        forEachEvent(fromMs, toMs) { event -> total += event.elapsedMs.coerceAtLeast(0L) }
+        return total
+    }
+
+    /** Stroke-weighted writing pace, or null until real stroke timings exist. */
+    fun writingPace(fromMs: Long?, toMs: Long): WritingPace? {
+        var strokes = 0
+        var elapsed = 0L
+        forEachEvent(fromMs, toMs) { event ->
+            if (event.task == "WRITE" && event.strokes > 0 && event.elapsedMs > 0) {
+                strokes += event.strokes
+                elapsed += event.elapsedMs
+            }
+        }
+        return WritingPace(strokes, elapsed).takeIf { it.msPerStroke != null }
+    }
+
+    /** Mean FSRS stability across the cards these characters have. */
+    fun averageInterval(characters: List<CharacterEntry>): Float {
+        val intervals = characters.mapNotNull { file.cards[it.id]?.sLong?.takeIf { s -> s > 0f } }
+        return if (intervals.isEmpty()) 0f else intervals.average().toFloat()
+    }
+
+    fun reviewedInRange(
+        characters: List<CharacterEntry>,
+        fromMs: Long?,
+        toMs: Long,
+        limit: Int = 24,
+    ): List<CharacterEntry> {
+        val latest = mutableMapOf<String, Long>()
+        file.cards.forEach { (id, card) ->
+            card.history.forEach { event ->
+                if (inRange(event.atMs, fromMs, toMs)) {
+                    latest[id] = maxOf(latest[id] ?: 0L, event.atMs)
+                }
+            }
+        }
+        return latest.entries
+            .sortedByDescending { it.value }
+            .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
+            .take(limit)
+    }
+
+    /** Characters whose newest grade in the window was Again, newest first. */
+    fun recentMistakes(
+        characters: List<CharacterEntry>,
+        fromMs: Long?,
+        toMs: Long,
+        limit: Int = 12,
+    ): List<CharacterEntry> {
+        val latest = mutableMapOf<String, IosReviewEvent>()
+        file.cards.forEach { (id, card) ->
+            card.history.forEach { event ->
+                if (inRange(event.atMs, fromMs, toMs)) {
+                    val current = latest[id]
+                    if (current == null || event.atMs > current.atMs) latest[id] = event
+                }
+            }
+        }
+        return latest.entries
+            .filter { it.value.grade == 1 }
+            .sortedByDescending { it.value.atMs }
+            .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
+            .take(limit)
+    }
+
+    fun recentlyLearned(
+        characters: List<CharacterEntry>,
+        fromMs: Long?,
+        toMs: Long,
+        limit: Int = 12,
+    ): List<CharacterEntry> = file.cards.entries
+        .filter { (_, card) -> card.firstAtMs > 0 && inRange(card.firstAtMs, fromMs, toMs) }
+        .sortedByDescending { it.value.firstAtMs }
+        .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
+        .take(limit)
+
+    /** Real due counts for the next [days] study dates. */
+    fun dueForecast(
+        characters: List<CharacterEntry>,
+        settings: AppSettings,
+        days: Int = 14,
+        today: LocalDate,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+    ): List<ForecastDay> {
+        val counts = mutableMapOf<LocalDate, Int>()
+        characters.forEach { character ->
+            val state = file.cards[character.id] ?: return@forEach
+            if (state.dueAtMs <= 0L) return@forEach
+            val date = DayBoundary.date(state.dueAtMs, dayStartHour)
+            if (settings.isSkipped(character.id, date)) return@forEach
+            if (date >= today && date < today.plus(days, DateTimeUnit.DAY)) {
+                counts[date] = (counts[date] ?: 0) + 1
+            }
+        }
+        return (0 until days).map { offset ->
+            val date = today.plus(offset, DateTimeUnit.DAY)
+            ForecastDay(date, counts[date] ?: 0)
+        }
+    }
+
+    /** Stability buckets and live recall for the cards these characters have. */
+    fun memoryBuckets(
+        characters: List<CharacterEntry>,
+        nowMs: Long = nowMs(),
+    ): List<MemoryBucket> = MemoryLevel.entries.map { level ->
+        val states = characters.mapNotNull { file.cards[it.id] }
+            .filter { state ->
+                val stability = state.sLong
+                when (level) {
+                    MemoryLevel.SHAKY -> stability < 5f
+                    MemoryLevel.FAIR -> stability >= 5f && stability < 20f
+                    MemoryLevel.SOLID -> stability >= 20f && stability < 60f
+                    MemoryLevel.STRONG -> stability >= 60f
+                }
+            }
+        val recalls = states.map { state ->
+            Fsrs7.retrievability(
+                memory = FsrsMemory(state.sLong, state.sShort, state.difficulty),
+                elapsedDays = (nowMs - state.lastAtMs).coerceAtLeast(0L) / 86_400_000f,
+            )
+        }
+        MemoryBucket(
+            level = level,
+            count = states.size,
+            averageRecall = recalls.takeIf { it.isNotEmpty() }?.average()?.toFloat(),
+        )
+    }
+
+    private fun forEachEvent(fromMs: Long?, toMs: Long, block: (IosReviewEvent) -> Unit) {
+        file.cards.values.forEach { card ->
+            card.history.forEach { event ->
+                if (inRange(event.atMs, fromMs, toMs)) block(event)
+            }
+        }
+    }
+
+    private fun inRange(atMs: Long, fromMs: Long?, toMs: Long): Boolean =
+        atMs >= (fromMs ?: Long.MIN_VALUE) && atMs < toMs
+
+    private fun daysBetween(first: LocalDate, last: LocalDate): List<LocalDate> {
+        val count = (last.toEpochDays() - first.toEpochDays()).toInt().coerceAtLeast(0) + 1
+        return (0 until count).map { first.plus(it, DateTimeUnit.DAY) }
     }
 
 
