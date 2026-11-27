@@ -557,6 +557,7 @@ class ProgressStore(private val context: Context) :
         if (oldVersion < 16) addColumn(db, "mnemonic", "strength", "INTEGER NOT NULL DEFAULT 3")
         if (oldVersion < 17) createPalacePegTable(db)
         if (oldVersion < 18) createPerformanceIndexes(db)
+        if (oldVersion < 19) addColumn(db, "palace_peg", "position", "INTEGER NOT NULL DEFAULT 0")
         if (oldVersion < 11) {
             addColumn(db, "card", "sbd_log_s", "REAL")
             addColumn(db, "card", "sbd_grade", "REAL")
@@ -618,6 +619,7 @@ class ProgressStore(private val context: Context) :
               label TEXT NOT NULL,
               note TEXT NOT NULL DEFAULT '',
               updated_at INTEGER NOT NULL,
+              position INTEGER NOT NULL DEFAULT 0,
               PRIMARY KEY(mode, kind, label)
             )
             """.trimIndent(),
@@ -1385,7 +1387,7 @@ class ProgressStore(private val context: Context) :
     }
 
     companion object {
-        const val SCHEMA_VERSION = 18
+        const val SCHEMA_VERSION = 19
 
         private const val KNOWN_IMPORT_MIN_DAY = 10
         private const val KNOWN_IMPORT_MAX_DAY = 45
@@ -2054,8 +2056,8 @@ class ProgressStore(private val context: Context) :
 
     suspend fun palacePegs(mode: String): List<PalacePeg> = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery(
-            "SELECT mode, kind, label, note, updated_at FROM palace_peg WHERE mode=? " +
-                "ORDER BY kind, updated_at DESC",
+            "SELECT mode, kind, label, note, updated_at, position FROM palace_peg WHERE mode=? " +
+                "ORDER BY kind, position, label",
             arrayOf(mode),
         ).use { cursor ->
             buildList {
@@ -2067,6 +2069,7 @@ class ProgressStore(private val context: Context) :
                             label = cursor.getString(2),
                             note = cursor.getString(3),
                             updatedAtMs = cursor.getLong(4),
+                            order = cursor.getInt(5),
                         )
                     )
                 }
@@ -2085,6 +2088,7 @@ class ProgressStore(private val context: Context) :
                     put("label", peg.label.take(60))
                     put("note", peg.note.take(160))
                     put("updated_at", nowMs)
+                    put("position", peg.order)
                 },
                 SQLiteDatabase.CONFLICT_REPLACE,
             )

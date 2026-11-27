@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -149,6 +151,8 @@ data class SettingsActions(
     val onTestSound: (() -> Unit)? = null,
     val onStartTour: (() -> Unit)? = null,
     val onOpenWorksheet: (() -> Unit)? = null,
+    /** Opens the shared studio; null hides the entry point on platforms without it. */
+    val onOpenMnemonicPalace: (() -> Unit)? = null,
     val onVacationEnded: ((elapsedMs: Long) -> Unit)? = null,
     val onExportReviewCsv: ((report: (String) -> Unit) -> Unit)? = null,
     /** False on iOS: a Pencil reports touch, but the shared brush keeps one width. */
@@ -837,6 +841,7 @@ private fun SectionContent(
                 settings = settings,
                 onSettingsChange = onSettingsChange,
                 onTogglePractice = onTogglePractice,
+                onOpenMnemonicPalace = actions.onOpenMnemonicPalace,
             )
             SettingsSection.STUDY -> StudySection(
                 settings = settings,
@@ -983,6 +988,7 @@ private fun PracticeSection(
     settings: AppSettings,
     onSettingsChange: (AppSettings) -> Unit,
     onTogglePractice: (String, Boolean) -> Unit,
+    onOpenMnemonicPalace: (() -> Unit)? = null,
 ) {
     SoftCard(Modifier.fillMaxWidth(), color = Mint.copy(alpha = 0.12f)) {
         Column {
@@ -1110,6 +1116,51 @@ private fun PracticeSection(
                     onSettingsChange(settings.copy(memoryHooksEnabled = it))
                 },
             )
+            onOpenMnemonicPalace?.let { open ->
+                Surface(
+                    onClick = open,
+                    shape = RoundedCornerShape(14.dp),
+                    color = PaperWarm,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .semantics {
+                            contentDescription = "Open the mnemonic palace"
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .sizeIn(minHeight = 48.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Rounded.AutoStories,
+                            contentDescription = null,
+                            tint = InkDark,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Open the palace",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = InkDark,
+                            )
+                            Text(
+                                "Your reusable people, places, actions, and parts.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkSoft,
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = InkSoft,
+                        )
+                    }
+                }
+            }
         }
     }
 }

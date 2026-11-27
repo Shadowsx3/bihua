@@ -29,4 +29,6 @@ data class PalacePeg(
     val label: String,
     val note: String = "",
     val updatedAtMs: Long = 0,
+    /** Position inside its room; zero is the canonical order. */
+    val order: Int = 0,
 )

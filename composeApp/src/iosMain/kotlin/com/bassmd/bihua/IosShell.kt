@@ -109,6 +109,7 @@ import com.bassmd.bihua.practice.PracticeScreen
 import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressScreen
 import com.bassmd.bihua.learn.LearnScreen
+import com.bassmd.bihua.learn.MnemonicStudioScreen
 import com.bassmd.bihua.learn.NoRecommender
 import com.bassmd.bihua.ui.StrokeOrderScreen
 import com.bassmd.bihua.ui.formatDuration
@@ -917,6 +918,69 @@ fun IosRouteScreen(
         return
     }
 
+    if (routeId == "mnemonic") {
+        Themed(settings.themeMode, maxWidth = 1100.dp) {
+            val revision = IosDesk.progress.revision
+            val loaded = decorated.orEmpty()
+            val pages = remember(revision, mode.name) {
+                IosDesk.progress.mnemonics(mode.name)
+            }
+            val pegs = remember(revision, mode.name) {
+                IosDesk.progress.palacePegs(mode.name)
+            }
+            MnemonicStudioScreen(
+                mode = mode,
+                characters = loaded,
+                mnemonics = pages,
+                palacePegs = pegs,
+                memoryHooksEnabled = settings.memoryHooksEnabled,
+                onMemoryHooksChange = { enabled ->
+                    IosDesk.store.updateSettings { it.copy(memoryHooksEnabled = enabled) }
+                },
+                onSaveMnemonic = { entry ->
+                    IosDesk.progress.saveMnemonic(entry)
+                    IosDesk.sfx.play(IosSfx.Effect.POP)
+                },
+                onDeleteMnemonic = { character ->
+                    IosDesk.progress.deleteMnemonic(mode.name, character)
+                    IosDesk.sfx.play(IosSfx.Effect.TICK)
+                },
+                onSavePalacePeg = { peg ->
+                    IosDesk.progress.savePalacePeg(peg)
+                    IosDesk.sfx.play(IosSfx.Effect.ADD)
+                },
+                onDeletePalacePeg = { kind, label ->
+                    IosDesk.progress.deletePalacePeg(mode.name, kind, label)
+                    IosDesk.sfx.play(IosSfx.Effect.TICK)
+                },
+                onReorderPalacePegs = { kind, labels ->
+                    IosDesk.progress.reorderPalacePegs(mode.name, kind, labels)
+                },
+                onOpenCharacter = { character ->
+                    loaded.firstOrNull { it.character == character }?.let { entry ->
+                        onPush("character/${entry.id}")
+                    }
+                },
+                onPracticeCharacter = { character ->
+                    loaded.firstOrNull { it.character == character }?.let { entry ->
+                        onPush("practice/${entry.id}")
+                    }
+                },
+                onReviewCharacters = { wanted ->
+                    val ids = loaded.filter { it.character in wanted }.map { it.id }
+                    if (ids.isNotEmpty()) {
+                        IosDesk.pendingReviewIds = ids
+                        onPush("review")
+                    }
+                },
+                loadMeta = { character -> IosDesk.content.meta(mode, character) },
+                onClose = onPop,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        return
+    }
+
     if (routeId?.startsWith("character/") == true) {
         val id = routeId.removePrefix("character/")
         Themed(settings.themeMode) {
@@ -1006,6 +1070,7 @@ fun IosRouteScreen(
                             IosDesk.content.family(mode, character)
                         },
                         onSaveMnemonic = { saved -> IosDesk.progress.saveMnemonic(saved) },
+                        onOpenPalace = { onPush("mnemonic") },
                         availableComponents = characterSet,
                         onOpenComponent = { component ->
                             decorated.orEmpty()
@@ -1123,8 +1188,11 @@ fun IosRouteScreen(
                     skippedIds = hiddenToday,
                     onOpenStudyTools = { showStudyTools = true },
                     onOpenQuest = { onPush("quest") },
-                    showMnemonicPalace = false,
-                    onOpenMnemonicPalace = {},
+                    showMnemonicPalace = true,
+                    onOpenMnemonicPalace = {
+                        showStudyTools = false
+                        onPush("mnemonic")
+                    },
                     onPractice = { onSelectTab(IosRoute.PRACTICE.id) },
                     onOpenCharacter = { entry -> onPush("character/${entry.id}") },
                     onPracticeWord = { word -> openWord(word) },
@@ -1223,6 +1291,10 @@ fun IosRouteScreen(
                     onOpenQuest = {
                         showStudyTools = false
                         onPush("quest")
+                    },
+                    onOpenMnemonicStudio = {
+                        showStudyTools = false
+                        onPush("mnemonic")
                     },
                     onOpenWorksheet = {
                         showStudyTools = false
@@ -1577,6 +1649,7 @@ fun IosRouteScreen(
                             IosDesk.tourRequest += 1
                             onSelectTab(IosRoute.HOME.id)
                         },
+                        onOpenMnemonicPalace = { onPush("mnemonic") },
                         onOpenWorksheet = loaded?.let { entries ->
                             {
                                 val data = WorksheetPdfData(

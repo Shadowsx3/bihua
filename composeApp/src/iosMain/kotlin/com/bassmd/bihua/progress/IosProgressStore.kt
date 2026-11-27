@@ -79,9 +79,11 @@ data class IosCardState(
         }
 }
 
+private const val CURRENT_PROGRESS_VERSION = 2
+
 @Serializable
 private data class IosProgressFile(
-    val version: Int = 1,
+    val version: Int = CURRENT_PROGRESS_VERSION,
     val cards: Map<String, IosCardState> = emptyMap(),
     val questMet: Map<String, List<String>> = emptyMap(),
     val questChapter: Map<String, Int> = emptyMap(),
@@ -553,7 +555,14 @@ class IosProgressStore(
 
     fun importJson(text: String): Boolean = runCatching {
         val next = json.decodeFromString(IosProgressFile.serializer(), text)
-        file = next
+        file = if (next.version < CURRENT_PROGRESS_VERSION) {
+            next.copy(
+                version = CURRENT_PROGRESS_VERSION,
+                palace = next.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
+            )
+        } else {
+            next
+        }
         revision += 1
         save()
         true
@@ -909,19 +918,69 @@ class IosProgressStore(
     fun mnemonic(mode: String, character: String): MnemonicEntry? =
         file.mnemonics["$mode:$character"]
 
+    /** Every page for one script, newest first, for the studio and the backup. */
+    fun mnemonics(mode: String): List<MnemonicEntry> =
+        file.mnemonics.values
+            .filter { it.mode == mode }
+            .sortedByDescending { it.updatedAtMs }
+
     fun saveMnemonic(entry: MnemonicEntry) {
         val saved = entry.copy(updatedAtMs = nowMs())
         file = file.copy(mnemonics = file.mnemonics + ("${entry.mode}:${entry.character}" to saved))
+        revision += 1
         save()
     }
 
-    fun palacePegs(mode: String): List<PalacePeg> = file.palace[mode].orEmpty()
+    fun deleteMnemonic(mode: String, character: String) {
+        val key = "$mode:$character"
+        if (key !in file.mnemonics) return
+        file = file.copy(mnemonics = file.mnemonics - key)
+        revision += 1
+        save()
+    }
+
+    fun palacePegs(mode: String): List<PalacePeg> =
+        file.palace[mode].orEmpty()
+            .sortedWith(compareBy<PalacePeg>({ it.kind }, { it.order }, { it.label }))
 
     fun savePalacePeg(peg: PalacePeg) {
         val current = file.palace[peg.mode].orEmpty()
+        val existing = current.firstOrNull { it.kind == peg.kind && it.label == peg.label }
+        val order = when {
+            peg.order != 0 -> peg.order
+            existing != null -> existing.order
+            else -> (current.filter { it.kind == peg.kind }.maxOfOrNull { it.order } ?: -1) + 1
+        }
         val next = current.filterNot { it.kind == peg.kind && it.label == peg.label } +
-            peg.copy(updatedAtMs = nowMs())
+            peg.copy(updatedAtMs = nowMs(), order = order)
         file = file.copy(palace = file.palace + (peg.mode to next))
+        revision += 1
+        save()
+    }
+
+    fun deletePalacePeg(mode: String, kind: String, label: String) {
+        val current = file.palace[mode].orEmpty()
+        val next = current.filterNot { it.kind == kind && it.label == label }
+        if (next.size == current.size) return
+        file = file.copy(palace = file.palace + (mode to next))
+        revision += 1
+        save()
+    }
+
+    /** Persists the visible order of one room; labels not in [labels] keep their old slot. */
+    fun reorderPalacePegs(mode: String, kind: String, labels: List<String>) {
+        val positions = labels.withIndex().associate { (index, label) -> label to index }
+        if (positions.isEmpty()) return
+        val current = file.palace[mode].orEmpty()
+        val next = current.map { peg ->
+            if (peg.kind == kind && peg.label in positions) {
+                peg.copy(order = positions.getValue(peg.label))
+            } else {
+                peg
+            }
+        }
+        file = file.copy(palace = file.palace + (mode to next))
+        revision += 1
         save()
     }
 
@@ -960,10 +1019,32 @@ class IosProgressStore(
 
     private fun load(): IosProgressFile {
         val bytes = runCatching { files.readBytes(FILE_NAME) }.getOrNull() ?: return IosProgressFile()
-        return runCatching {
+        val decoded = runCatching {
             json.decodeFromString(IosProgressFile.serializer(), bytes.decodeToString())
-        }.getOrElse { IosProgressFile() }
+        }.getOrElse { return IosProgressFile() }
+        if (decoded.version >= CURRENT_PROGRESS_VERSION) return decoded
+        // Version 1 predates palace ordering and the shared studio. Older
+        // documents (including a JSON backup from the first iOS build) keep
+        // every page and anchor, and gain a stable position so the new studio
+        // can move, remove, and reuse them without losing anything.
+        val migrated = decoded.copy(
+            version = CURRENT_PROGRESS_VERSION,
+            palace = decoded.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
+        )
+        runCatching {
+            files.writeBytes(
+                FILE_NAME,
+                json.encodeToString(IosProgressFile.serializer(), migrated).encodeToByteArray(),
+            )
+        }
+        return migrated
     }
+
+    private fun normalizePalaceOrder(pegs: List<PalacePeg>): List<PalacePeg> =
+        pegs.groupBy { it.kind }.flatMap { (_, room) ->
+            room.sortedWith(compareBy({ it.updatedAtMs }, { it.label }))
+                .mapIndexed { index, peg -> peg.copy(order = index) }
+        }
 
     private fun save() {
         runCatching {

@@ -237,6 +237,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         if route == "dictionary" { return "Dictionary" }
         if route == "word-practice" { return "Word practice" }
         if route == "lists" { return "Study lists" }
+        if route == "mnemonic" { return "Mnemonic palace" }
         if route == "drill-list" { return "List drill" }
         if route == "paper-list" { return "List paper" }
         if route.hasPrefix("list/") { return "Study list" }
