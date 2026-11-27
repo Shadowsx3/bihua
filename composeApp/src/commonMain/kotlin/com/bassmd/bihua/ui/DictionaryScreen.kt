@@ -96,6 +96,7 @@ fun DictionaryScreen(
     onSpeak: (String) -> Unit = {},
     onPracticeWord: (WordContext) -> Unit = {},
     onOpenCharacter: (String) -> Unit = {},
+    onCopyText: ((String) -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     showTitle: Boolean = true,
     recentRevision: Any? = null,
@@ -193,6 +194,7 @@ fun DictionaryScreen(
                     onPracticeWord(example)
                     onClose?.invoke()
                 },
+                onCopyText = onCopyText,
             )
             return@Column
         }
@@ -514,7 +516,14 @@ private fun DictionaryDetail(
     onOpenCharacter: (String) -> Unit,
     examples: List<WordContext> = emptyList(),
     onPracticeExample: (WordContext) -> Unit = {},
+    onCopyText: ((String) -> Unit)? = null,
 ) {
+    val copyWord = WordContext(
+        word = detail.word,
+        reading = detail.reading,
+        meaning = detail.meaning,
+        mature = detail.mature,
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
             Icon(Icons.Rounded.ArrowBack, contentDescription = "Back to results")
@@ -524,6 +533,21 @@ private fun DictionaryDetail(
             style = MaterialTheme.typography.titleLarge,
             color = InkDark,
             modifier = Modifier.weight(1f),
+        )
+        CopyMenuButton(
+            choices = listOf(
+                CopyChoice("Copy word", ClipboardText.word(copyWord)),
+                CopyChoice(
+                    "Copy reading",
+                    ClipboardText.wordReading(copyWord, mode, LocalPinyinNumbers.current),
+                ),
+                CopyChoice("Copy meaning", ClipboardText.wordMeaning(copyWord)),
+                CopyChoice(
+                    "Copy all",
+                    ClipboardText.wordCard(copyWord, mode, LocalPinyinNumbers.current),
+                ),
+            ),
+            onCopy = onCopyText,
         )
         if (detail.mature) Pill("Mature", Butter.copy(alpha = 0.6f))
     }

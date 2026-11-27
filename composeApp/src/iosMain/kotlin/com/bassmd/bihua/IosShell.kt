@@ -90,6 +90,7 @@ import com.bassmd.bihua.ui.AcknowledgementsScreen
 import com.bassmd.bihua.ui.LicenceDocument
 import com.bassmd.bihua.ui.SettingsActions
 import com.bassmd.bihua.ui.SettingsBackupScope
+import com.bassmd.bihua.ui.SettingsKnownListHost
 import com.bassmd.bihua.ui.SettingsScreen
 import com.bassmd.bihua.ui.acknowledgementGroups
 import com.bassmd.bihua.ui.licenceDocuments
@@ -202,6 +203,7 @@ fun IosRouteScreen(
     onRenderProgressPdf: (String) -> Unit = {},
     onRenderWorksheetPdf: (String) -> Unit = {},
     onRequestInkCheck: (String) -> Unit = {},
+    onOrientationSetting: (String) -> Unit = {},
 ) {
     val route = IosRoute.from(routeId)
     val settings = IosDesk.store.settings
@@ -241,6 +243,12 @@ fun IosRouteScreen(
                 ThemeMode.DARK -> true
             },
         )
+    }
+
+    // The native shell applies this only inside the writing flows, never to the
+    // whole app, and leaves iPad multitasking alone.
+    LaunchedEffect(settings.orientation) {
+        onOrientationSetting(settings.orientation.name.lowercase())
     }
 
     val characters by produceState<List<CharacterEntry>?>(null, mode) {
@@ -784,6 +792,7 @@ fun IosRouteScreen(
                     onSpeak = { text -> IosDesk.speech.speak(text, mode) },
                     onPracticeWord = { word -> openWord(word) },
                     onOpenCharacter = { id -> onPush("character/$id") },
+                    onCopyText = { text -> Services.current.clipboard.copy(text) },
                     showTitle = false,
                     recentRevision = revision,
                 )
@@ -1001,6 +1010,7 @@ fun IosRouteScreen(
                             IosDesk.store.updateSettings { it.copy(includeMatureContent = include) }
                         },
                         onOpenWord = { word -> openWord(word) },
+                        onCopyText = { text -> Services.current.clipboard.copy(text) },
                         onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
                         onLoadFamily = { character ->
                             IosDesk.content.family(mode, character)
@@ -1485,6 +1495,31 @@ fun IosRouteScreen(
                 val weightsHost = remember(onShareFile) {
                     IosSettingsWeightHost(IosDesk.store, IosDesk.progress, onShareFile)
                 }
+                val knownHost = remember(loaded) {
+                    object : SettingsKnownListHost {
+                        override fun entries(): List<CharacterEntry> = loaded.orEmpty()
+
+                        override fun pickText(onText: (String?) -> Unit) {
+                            // XCUITest cannot drive the system Files picker, so
+                            // the debug harness can hand the same text the
+                            // picker would return. Release builds never set it.
+                            val fixture = argumentValue("-known-list-text")
+                            if (fixture != null) {
+                                onText(fixture)
+                                return
+                            }
+                            com.bassmd.bihua.platform.IosFileImport.pending = onText
+                            onRequestFilePicker()
+                        }
+
+                        override suspend fun markKnown(ids: Set<String>): Boolean =
+                            IosDesk.progress.markKnown(
+                                loaded.orEmpty(),
+                                IosDesk.store.settings,
+                                ids,
+                            )
+                    }
+                }
                 SettingsScreen(
                     settings = settings,
                     profile = profile,
@@ -1571,6 +1606,7 @@ fun IosRouteScreen(
                     },
                     actions = SettingsActions(
                         onTestSound = { IosDesk.sfx.play(IosSfx.Effect.CHECK) },
+                        knownList = knownHost,
                         supportsPressure = false,
                         supportsSharedGlyphs = false,
                         onStartTour = {

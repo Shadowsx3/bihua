@@ -614,6 +614,49 @@ class IosProgressStore(
         save()
     }
 
+    /**
+     * Marks characters from a known-list import in one pass. The cards arrive
+     * across 10 to 45 days with the same stable placement Android uses, so the
+     * import never becomes one giant due day. No review event or XP is written.
+     */
+    fun markKnown(
+        characters: List<CharacterEntry>,
+        settings: AppSettings,
+        ids: Set<String>,
+        nowMs: Long = nowMs(),
+    ): Boolean {
+        val targets = characters.filter { it.id in ids }
+        if (targets.isEmpty()) return false
+        val offsets = KnownImport.assignDays(targets)
+        val cards = HashMap(file.cards)
+        targets.forEach { character ->
+            val offset = offsets.getValue(character.id)
+            val stability = KnownImport.stabilityDays(character, offset)
+            val memory = FsrsMemory(sLong = stability, sShort = stability * 0.8f, difficulty = 5f)
+            val sbd = com.bassmd.bihua.fsrs.Sbd7.fromFsrs(memory)
+            cards[character.id] = (cards[character.id] ?: IosCardState(id = character.id)).copy(
+                status = StudyStatus.KNOWN,
+                reps = 0,
+                lapses = 0,
+                sLong = memory.sLong,
+                sShort = memory.sShort,
+                difficulty = memory.difficulty,
+                sbdActive = true,
+                sbdLogS = sbd.logS,
+                sbdGradeIndex = sbd.gradeIndex,
+                sbdN = sbd.n,
+                dueAtMs = KnownImport.dueAtMs(nowMs, offset),
+                lastAtMs = nowMs,
+                firstAtMs = nowMs,
+                knownProgress = 2,
+            )
+        }
+        file = file.copy(cards = cards)
+        revision += 1
+        save()
+        return true
+    }
+
     fun saveNote(id: String, note: String) {
         val clean = note.take(2_000)
         val current = file.cards[id] ?: IosCardState(id = id)

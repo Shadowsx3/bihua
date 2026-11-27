@@ -566,6 +566,9 @@ fun CharactersScreen(
                     showDictionary = false
                     if (allById.containsKey(id)) selectedId = id
                 },
+                onCopyText = { text ->
+                    com.bassmd.bihua.platform.Services.current.clipboard.copy(text)
+                },
                 onClose = { showDictionary = false },
             )
         }
@@ -1221,6 +1224,21 @@ private fun CharacterDetail(
                     }
                 }
                 Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
+                CopyMenuButton(
+                    choices = listOf(
+                        CopyChoice("Copy character", ClipboardText.character(entry)),
+                        CopyChoice(
+                            "Copy reading",
+                            ClipboardText.reading(entry, LocalPinyinNumbers.current),
+                        ),
+                        CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                        CopyChoice(
+                            "Copy all",
+                            ClipboardText.card(entry, LocalPinyinNumbers.current),
+                        ),
+                    ),
+                    onCopy = { text -> com.bassmd.bihua.platform.Services.current.clipboard.copy(text) },
+                )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Pill(entry.status.label, statusColor(entry.status).copy(alpha = 0.55f))

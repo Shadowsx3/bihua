@@ -23,6 +23,7 @@ fun MainViewController(
     onRenderProgressPdf: (String) -> Unit,
     onRenderWorksheetPdf: (String) -> Unit,
     onRequestInkCheck: (String) -> Unit,
+    onOrientationSetting: (String) -> Unit,
 ): UIViewController {
     Services.install(IosPlatformServices())
     return ComposeUIViewController {
@@ -44,6 +45,7 @@ fun MainViewController(
                 onRenderProgressPdf = onRenderProgressPdf,
                 onRenderWorksheetPdf = onRenderWorksheetPdf,
                 onRequestInkCheck = onRequestInkCheck,
+                onOrientationSetting = onOrientationSetting,
             )
             }
         }

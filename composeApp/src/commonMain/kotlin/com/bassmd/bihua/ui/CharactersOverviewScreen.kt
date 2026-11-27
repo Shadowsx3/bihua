@@ -552,6 +552,7 @@ fun CharacterDetailOverviewScreen(
     availableComponents: Set<String> = emptySet(),
     onOpenComponent: ((String) -> Unit)? = null,
     onCompareFamily: ((List<CharacterEntry>) -> Unit)? = null,
+    onCopyText: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val reading = Pinyin.display(entry.reading, entry.mode, numbers = false)
@@ -600,6 +601,16 @@ fun CharacterDetailOverviewScreen(
                     Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
                     Spacer(Modifier.height(8.dp))
                     Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
+                    CopyMenuButton(
+                        choices = listOf(
+                            CopyChoice("Copy character", ClipboardText.character(entry)),
+                            CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                            CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                            CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                        ),
+                        onCopy = onCopyText,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Pill(entry.levelLabel.ifBlank { "Level ${entry.level}" }, Sky.copy(alpha = 0.40f))

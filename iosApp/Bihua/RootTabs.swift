@@ -8,12 +8,14 @@ import BihuaKit
 /// shared Compose content, never a second Compose tab bar.
 struct RootTabsView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UITabBarController {
-        let controller = UITabBarController()
+        let controller = RootTabBarController()
+        controller.delegate = controller
         let pickerHost = DocumentPickerHost()
         let routes = ["home", "characters", "practice", "progress", "settings"]
         let select: (String) -> Void = { [weak controller] route in
             guard let controller, let index = routes.firstIndex(of: route) else { return }
             controller.selectedIndex = index
+            controller.applyOrientation()
         }
         let pop: () -> Void = { [weak controller] in
             let navigation = controller?.selectedViewController as? UINavigationController
@@ -21,6 +23,7 @@ struct RootTabsView: UIViewControllerRepresentable {
             navigation?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
             navigation?.viewControllers.forEach { $0.view.isHidden = false }
             controller?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
+            controller?.applyOrientation()
         }
         let shareFile: (String) -> Void = { [weak controller] path in
             guard
@@ -113,6 +116,10 @@ struct RootTabsView: UIViewControllerRepresentable {
                 navigation.navigationBar.scrollEdgeAppearance = appearance
             }
         }
+        let orientationSetting: (String) -> Void = { [weak controller] value in
+            OrientationPolicy.shared.setting = value
+            controller?.applyOrientation()
+        }
         var push: ((String) -> Void)!
         push = { [weak controller] route in
             guard
@@ -130,7 +137,8 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onOnboardingChanged: onboardingChanged,
                 onRenderProgressPdf: renderProgressPdf,
                 onRenderWorksheetPdf: renderWorksheetPdf,
-                onRequestInkCheck: inkCheck
+                onRequestInkCheck: inkCheck,
+                onOrientationSetting: orientationSetting
             )
             screen.navigationItem.title = Self.title(for: route)
             screen.navigationItem.largeTitleDisplayMode = .never
@@ -145,14 +153,16 @@ struct RootTabsView: UIViewControllerRepresentable {
                 controller.view.backgroundColor = night
                 navigation.viewControllers.last?.view.isHidden = true
             }
+            (navigation as? RootNavigationController)?.register(screen, route: route)
             navigation.pushViewController(screen, animated: true)
+            controller.applyOrientation()
         }
         controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
+            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onOrientationSetting: orientationSetting),
+            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onOrientationSetting: orientationSetting),
+            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onOrientationSetting: orientationSetting),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onOrientationSetting: orientationSetting),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onOrientationSetting: orientationSetting),
         ]
 
         let ink = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
@@ -190,7 +200,8 @@ struct RootTabsView: UIViewControllerRepresentable {
         onOnboardingChanged: @escaping (KotlinBoolean) -> Void,
         onRenderProgressPdf: @escaping (String) -> Void,
         onRenderWorksheetPdf: @escaping (String) -> Void,
-        onRequestInkCheck: @escaping (String) -> Void
+        onRequestInkCheck: @escaping (String) -> Void,
+        onOrientationSetting: @escaping (String) -> Void
     ) -> UINavigationController {
         var screen: UIViewController!
         let navigation = RootNavigationController()
@@ -208,8 +219,10 @@ struct RootTabsView: UIViewControllerRepresentable {
             onOnboardingChanged: onOnboardingChanged,
             onRenderProgressPdf: onRenderProgressPdf,
             onRenderWorksheetPdf: onRenderWorksheetPdf,
-            onRequestInkCheck: onRequestInkCheck
+            onRequestInkCheck: onRequestInkCheck,
+            onOrientationSetting: onOrientationSetting
         )
+        navigation.register(screen, route: route)
         screen.navigationItem.title = title
         navigation.setViewControllers([screen], animated: false)
         navigation.navigationBar.prefersLargeTitles = true
@@ -256,6 +269,65 @@ struct RootTabsView: UIViewControllerRepresentable {
     }
 }
 
+/// The native tab shell applies the learner's writing-flow orientation only to
+/// Practice, lessons, word practice, and spell quest. Auto leaves the device in
+/// charge, and iPad always keeps every orientation so multitasking and Stage
+/// Manager keep working.
+final class OrientationPolicy {
+    static let shared = OrientationPolicy()
+    /// "auto", "landscape", or "portrait", mirrored from the shared settings.
+    var setting = "auto"
+
+    var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    func isWritingFlow(_ route: String?) -> Bool {
+        guard let route else { return false }
+        return route == "practice"
+            || route.hasPrefix("practice/")
+            || route == "review"
+            || route == "word-practice"
+            || route == "quest"
+    }
+
+    func mask(for route: String?) -> UIInterfaceOrientationMask {
+        guard isPhone else { return .all }
+        guard isWritingFlow(route) else { return .allButUpsideDown }
+        switch setting {
+        case "landscape": return .landscape
+        case "portrait": return .portrait
+        default: return .allButUpsideDown
+        }
+    }
+}
+
+/// The window root. Its supported orientations follow the selected tab's
+/// topmost route, and a change asks the scene for a real geometry update.
+final class RootTabBarController: UITabBarController, UITabBarControllerDelegate {
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        (selectedViewController as? RootNavigationController)?.supportedInterfaceOrientations
+            ?? .allButUpsideDown
+    }
+
+    override var shouldAutorotate: Bool { true }
+
+    func applyOrientation() {
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        guard OrientationPolicy.shared.isPhone,
+              let scene = view.window?.windowScene else { return }
+        let preferences = UIWindowScene.GeometryPreferences.iOS(
+            interfaceOrientations: supportedInterfaceOrientations
+        )
+        scene.requestGeometryUpdate(preferences) { _ in }
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        didSelect viewController: UIViewController
+    ) {
+        applyOrientation()
+    }
+}
+
 /// A navigation stack that hides its bar only at the tab root, so Home keeps
 /// its own header but a pushed review still gets a native back button.
 final class RootNavigationController: UINavigationController,
@@ -263,6 +335,21 @@ final class RootNavigationController: UINavigationController,
     var hidesBarAtRoot = false
     /// A full-screen game or reader hides the native bar even when pushed.
     weak var immersiveController: UIViewController?
+    private var routeByController: [ObjectIdentifier: String] = [:]
+
+    func register(_ controller: UIViewController, route: String) {
+        routeByController[ObjectIdentifier(controller)] = route
+    }
+
+    private var currentRoute: String? {
+        viewControllers.last.flatMap { routeByController[ObjectIdentifier($0)] }
+    }
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        OrientationPolicy.shared.mask(for: currentRoute)
+    }
+
+    override var shouldAutorotate: Bool { true }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -292,6 +379,7 @@ final class RootNavigationController: UINavigationController,
         // cancelled transition.
         interactivePopGestureRecognizer?.isEnabled = viewControllers.count > 1
         viewControllers.forEach { $0.view.isHidden = false }
+        (navigationController.tabBarController as? RootTabBarController)?.applyOrientation()
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

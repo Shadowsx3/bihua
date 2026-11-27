@@ -62,4 +62,41 @@ class KnownListTest {
     fun allowsACommentAfterARealEntry() {
         assertEquals(setOf("人"), KnownList.parse("人 # the person radical"))
     }
+
+    @Test
+    fun previewKeepsOnlyThisCourseAndCountsTheRest() {
+        val entries = listOf(
+            character("SIMPLIFIED:爱", "爱"),
+            character("SIMPLIFIED:人", "人"),
+        )
+        val preview = KnownList.preview(
+            "爱 人 學\n今天天气很好\nabc",
+            entries,
+        )
+        assertEquals(setOf("SIMPLIFIED:爱", "SIMPLIFIED:人"), preview.ids)
+        assertEquals(2, preview.count)
+        assertEquals(1, preview.missing)
+        assertEquals(2, preview.skippedLines)
+        assertEquals(listOf("爱", "人"), preview.sample)
+    }
+
+    @Test
+    fun previewCapsTheSampleButReportsTheRealCount() {
+        val chars = (0x4E00..0x4E1D).map { code -> code.toChar().toString() }
+        val entries = chars.mapIndexed { index, text ->
+            character("SIMPLIFIED:$index", text)
+        }
+        val preview = KnownList.preview(chars.joinToString("\n"), entries)
+        assertEquals(30, preview.count)
+        assertEquals(24, preview.sample.size)
+    }
+
+    private fun character(id: String, text: String) = CharacterEntry(
+        id = id,
+        character = text,
+        reading = "ai4",
+        meaning = "love",
+        mode = StudyMode.SIMPLIFIED,
+        level = 1,
+    )
 }

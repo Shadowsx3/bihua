@@ -85,7 +85,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterOrder
+import com.bassmd.bihua.content.KnownList
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.FsrsOptimizer
@@ -102,6 +104,7 @@ import com.bassmd.bihua.settings.GridStyle
 import com.bassmd.bihua.settings.GuideMode
 import com.bassmd.bihua.settings.MemoryModel
 import com.bassmd.bihua.settings.MnemonicMode
+import com.bassmd.bihua.settings.OrientationLock
 import com.bassmd.bihua.settings.RecallCue
 import com.bassmd.bihua.settings.ReviewOrder
 import com.bassmd.bihua.settings.SessionOrder
@@ -151,12 +154,25 @@ data class SettingsActions(
     val onOpenWorksheet: (() -> Unit)? = null,
     val onVacationEnded: ((elapsedMs: Long) -> Unit)? = null,
     val onExportReviewCsv: ((report: (String) -> Unit) -> Unit)? = null,
+    /** The real known-list import for a platform that can pick and write a file. */
+    val knownList: SettingsKnownListHost? = null,
     /** False on iOS: a Pencil reports touch, but the shared brush keeps one width. */
     val supportsPressure: Boolean = true,
     /** False until iOS cards can be keyed by glyph group across scripts. */
     val supportsSharedGlyphs: Boolean = true,
     val weights: SettingsWeightHost? = null,
 )
+
+/**
+ * A known-list import the shared settings row can drive: the platform picks a
+ * text file, the shared screen parses and previews it against the real course,
+ * and the platform writes the cards.
+ */
+interface SettingsKnownListHost {
+    fun entries(): List<CharacterEntry>
+    fun pickText(onText: (String?) -> Unit)
+    suspend fun markKnown(ids: Set<String>): Boolean
+}
 
 /**
  * The small seam for the memory-model cards. The shared screen runs the common
@@ -248,9 +264,9 @@ private enum class SettingsSection(
     DATA(
         "data",
         "Data",
-        "Backup, import, worksheets, reset",
+        "Backup, import, known list, worksheets, reset",
         SettingsGroup.DATA,
-        "backup export import reset start over data csv worksheet print progress",
+        "backup export import reset start over data csv worksheet print progress known list",
     ),
     HELP(
         "help",
@@ -270,9 +286,8 @@ private enum class SettingsSection(
 
 /**
  * The shared Settings desk. It follows the Android information architecture and
- * controls; rows with no iOS implementation (sync, widgets, known-list import,
- * orientation lock) are absent rather than disabled or labelled with another
- * platform.
+ * controls; rows with no iOS implementation (sync and widgets) are absent
+ * rather than disabled or labelled with another platform.
  */
 @Composable
 fun SettingsScreen(
@@ -310,6 +325,8 @@ fun SettingsScreen(
     var weightProfile by rememberSaveable { mutableStateOf(AppSettings.SHARED_WEIGHTS) }
     var sbdBusy by remember { mutableStateOf(false) }
     var sbdMessage by remember { mutableStateOf<String?>(null) }
+    var knownPreview by remember { mutableStateOf<KnownList.Preview?>(null) }
+    var knownBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialSection) {
         if (initialSection != null) {
@@ -329,6 +346,50 @@ fun SettingsScreen(
 
     fun change(next: AppSettings) {
         onSettingsChange(next)
+    }
+
+    fun beginKnownImport() {
+        val host = actions.knownList ?: return
+        if (knownBusy) return
+        message = null
+        host.pickText { text ->
+            if (text == null) {
+                message = "No character list chosen."
+                return@pickText
+            }
+            scope.launch {
+                val preview = withContext(Dispatchers.Default) {
+                    runCatching { KnownList.preview(text, host.entries()) }.getOrNull()
+                }
+                if (preview == null) {
+                    message = "Could not read that file. Use a plain .txt list."
+                } else if (preview.count == 0) {
+                    message = if (preview.skippedLines > 0) {
+                        "No characters from this course were found. Use one character per line."
+                    } else {
+                        "That file has no characters in the current course."
+                    }
+                } else {
+                    knownPreview = preview
+                }
+            }
+        }
+    }
+
+    fun markKnown(preview: KnownList.Preview) {
+        val host = actions.knownList ?: return
+        if (knownBusy) return
+        knownBusy = true
+        scope.launch {
+            val ok = runCatching { host.markKnown(preview.ids) }.getOrDefault(false)
+            knownBusy = false
+            knownPreview = null
+            message = if (ok) {
+                "Marked ${preview.count} characters as known across 10–45 days."
+            } else {
+                "Could not mark those characters. Try again."
+            }
+        }
     }
 
     fun togglePractice(which: String, enabled: Boolean) {
@@ -521,6 +582,7 @@ fun SettingsScreen(
                     onTestSound = actions.onTestSound,
                     onOpenWorksheet = actions.onOpenWorksheet,
                     onExportCsv = actions.onExportReviewCsv,
+                    onImportKnownList = if (actions.knownList != null) ::beginKnownImport else null,
                     onRequestFit = {
                         weightsMessage = null
                         showFitScope = true
@@ -544,6 +606,67 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    knownPreview?.let { known ->
+        AlertDialog(
+            onDismissRequest = { if (!knownBusy) knownPreview = null },
+            title = { Text("Mark characters as known?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "This file marks ${known.count} characters as known.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = InkDark,
+                    )
+                    if (known.missing > 0) {
+                        Text(
+                            "${known.missing} more were not in this course and will be skipped.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSoft,
+                        )
+                    }
+                    if (known.skippedLines > 0) {
+                        Text(
+                            "Skipped ${known.skippedLines} line(s) that looked like prose, not a list.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSoft,
+                        )
+                    }
+                    Text(
+                        "They will come back across 10–45 days, not all on one day.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkSoft,
+                    )
+                    Text(
+                        known.sample.joinToString(" "),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = InkDark,
+                    )
+                    if (known.count > known.sample.size) {
+                        Text(
+                            "and ${known.count - known.sample.size} more",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !knownBusy,
+                    onClick = { markKnown(known) },
+                ) {
+                    Text(if (knownBusy) "Marking…" else "Mark as known")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !knownBusy,
+                    onClick = { knownPreview = null },
+                ) { Text("Cancel") }
+            },
+        )
     }
 
     if (confirmMature) {
@@ -821,6 +944,7 @@ private fun SectionContent(
     onTestSound: (() -> Unit)?,
     onOpenWorksheet: (() -> Unit)?,
     onExportCsv: ((report: (String) -> Unit) -> Unit)?,
+    onImportKnownList: (() -> Unit)?,
     onRequestFit: () -> Unit,
     onRequestSbdFit: () -> Unit,
     onImportWeights: () -> Unit,
@@ -882,6 +1006,7 @@ private fun SectionContent(
                 onImportBackup = onImportBackup,
                 onOpenWorksheet = onOpenWorksheet,
                 onExportCsv = onExportCsv,
+                onImportKnownList = onImportKnownList,
                 onRequestStartOver = onRequestStartOver,
             )
             SettingsSection.HELP -> HelpSection(
@@ -2009,6 +2134,38 @@ private fun DisplaySection(
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
             CardTitle(
+                icon = Icons.Rounded.Tune,
+                title = "Writing flow orientation",
+                subtitle = "Practice, lessons, word practice, and spell quest. Auto follows the device.",
+            )
+            ChipRow {
+                OrientationLock.entries.forEach { lock ->
+                    FilterChip(
+                        selected = settings.orientation == lock,
+                        onClick = { onSettingsChange(settings.copy(orientation = lock)) },
+                        label = {
+                            Text(
+                                when (lock) {
+                                    OrientationLock.AUTO -> "Auto"
+                                    OrientationLock.LANDSCAPE -> "Landscape"
+                                    OrientationLock.PORTRAIT -> "Portrait"
+                                }
+                            )
+                        },
+                        shape = CircleShape,
+                    )
+                }
+            }
+            Text(
+                "The rest of the app still rotates freely. On iPad the writing flows keep multitasking.",
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSoft,
+            )
+        }
+    }
+    SoftCard(Modifier.fillMaxWidth()) {
+        Column {
+            CardTitle(
                 icon = Icons.Rounded.Palette,
                 title = "Appearance",
                 subtitle = "System follows the device; Light or Dark override it.",
@@ -2088,6 +2245,7 @@ private fun DataSection(
     onImportBackup: () -> Unit,
     onOpenWorksheet: (() -> Unit)?,
     onExportCsv: ((report: (String) -> Unit) -> Unit)?,
+    onImportKnownList: (() -> Unit)?,
     onRequestStartOver: () -> Unit,
 ) {
     SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.38f)) {
@@ -2172,6 +2330,26 @@ private fun DataSection(
                     Spacer(Modifier.width(6.dp))
                     Text("Export review history (.csv)")
                 }
+            }
+            if (onImportKnownList != null) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onImportKnownList,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.School, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Import a known list (.txt)")
+                }
+                Text(
+                    "One character or short word per line, or characters separated by commas. " +
+                        "A preview shows the count before anything changes.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
+                )
             }
         }
     }
