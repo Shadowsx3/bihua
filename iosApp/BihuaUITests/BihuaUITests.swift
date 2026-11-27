@@ -192,10 +192,14 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Lesson 2 of 5").waitForExistence(timeout: 10))
 
         // The grade is written to the progress file, not just to local state.
+        // The unfinished lesson is also still resumable, exactly like Android
+        // after process death, and resumes on the next card.
         app.terminate()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.staticTexts["4 new characters ready"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Continue your lesson"].waitForExistence(timeout: 15))
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(containing(app, "Lesson 2 of 5").waitForExistence(timeout: 10))
     }
 
     func testTabsAndSettingsPersistACourseChoice() {
@@ -323,7 +327,10 @@ final class BihuaUITests: XCTestCase {
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: target)
-        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        // The session was saved continuously, so leaving it by the native
+        // swipe offers the same Continue card as a killed Android process.
+        XCTAssertTrue(app.staticTexts["Continue your lesson"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Resume"].exists)
     }
 
     func testSwipeBackFromCharacterDetail() {
@@ -529,6 +536,14 @@ final class BihuaUITests: XCTestCase {
         shot.name = "review-full-bleed-dark"
         shot.lifetime = .keepAlways
         add(shot)
+
+        app.buttons["Close session"].tap()
+        XCTAssertTrue(app.staticTexts["Leave this session?"].waitForExistence(timeout: 5))
+        let sheetShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        sheetShot.name = "review-leave-sheet-dark"
+        sheetShot.lifetime = .keepAlways
+        add(sheetShot)
+        app.buttons["Keep studying"].tap()
     }
 
     func testReviewHidesTabChromeAndRestoresIt() {
@@ -542,7 +557,7 @@ final class BihuaUITests: XCTestCase {
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: target)
-        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Continue your lesson"].waitForExistence(timeout: 10))
         let restored = tabButton(app, "Home")
         XCTAssertTrue(restored.waitForExistence(timeout: 10))
         expectation(
@@ -550,6 +565,133 @@ final class BihuaUITests: XCTestCase {
             evaluatedWith: restored
         )
         waitForExpectations(timeout: 5)
+    }
+
+    func testReviewLeaveSheetResumesAndEndsSession() {
+        let app = launch(["-theme-light"])
+        let learn = element(app, "Learn 5 new")
+        XCTAssertTrue(learn.waitForExistence(timeout: 15))
+        learn.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+
+        app.buttons["Close session"].tap()
+        XCTAssertTrue(app.staticTexts["Leave this session?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Resume later"].exists)
+        XCTAssertTrue(app.buttons["End session"].exists)
+        XCTAssertTrue(app.buttons["Keep studying"].exists)
+
+        let sheetShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        sheetShot.name = "review-leave-sheet"
+        sheetShot.lifetime = .keepAlways
+        add(sheetShot)
+
+        // Keeps the review exactly where it was.
+        app.buttons["Keep studying"].tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 5))
+
+        app.buttons["Close session"].tap()
+        XCTAssertTrue(app.buttons["Resume later"].waitForExistence(timeout: 5))
+        app.buttons["Resume later"].tap()
+        XCTAssertTrue(app.staticTexts["Continue your lesson"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Resume"].exists)
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "review-resume-card"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["Resume"].tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        app.buttons["Close session"].tap()
+        XCTAssertTrue(app.buttons["End session"].waitForExistence(timeout: 5))
+        app.buttons["End session"].tap()
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Continue your lesson"].exists)
+    }
+
+    func testHomeResumeCardDiscardClearsTheSession() {
+        let app = launch(["-theme-light"])
+        let learn = element(app, "Learn 5 new")
+        XCTAssertTrue(learn.waitForExistence(timeout: 15))
+        let heroShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        heroShot.name = "home-study-hero"
+        heroShot.lifetime = .keepAlways
+        add(heroShot)
+        learn.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        app.buttons["Close session"].tap()
+        XCTAssertTrue(app.buttons["Resume later"].waitForExistence(timeout: 5))
+        app.buttons["Resume later"].tap()
+
+        XCTAssertTrue(app.staticTexts["Continue your lesson"].waitForExistence(timeout: 10))
+        let resumeShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        resumeShot.name = "home-resume-card"
+        resumeShot.lifetime = .keepAlways
+        add(resumeShot)
+        app.buttons["Discard"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Discard this lesson?"].waitForExistence(timeout: 5))
+        app.buttons["Discard"].firstMatch.tap()
+
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Continue your lesson"].exists)
+    }
+
+    func testReviewGradeUndoRestoresTheCard() {
+        let app = launch(["-theme-light"])
+        let learn = element(app, "Learn 5 new")
+        XCTAssertTrue(learn.waitForExistence(timeout: 15))
+        learn.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        completeFirstLessonItem(app)
+
+        let good = containing(app, "Good")
+        XCTAssertTrue(good.waitForExistence(timeout: 10))
+        good.tap()
+        XCTAssertTrue(containing(app, "Lesson 2 of 5").waitForExistence(timeout: 10))
+
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let undoShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        undoShot.name = "review-grade-undo"
+        undoShot.lifetime = .keepAlways
+        add(undoShot)
+        undo.tap()
+
+        // The shared undo path puts the first card and its grade panel back.
+        XCTAssertTrue(containing(app, "Lesson 1 of 5").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["How did it feel?"].waitForExistence(timeout: 10) ||
+            containing(app, "Good").waitForExistence(timeout: 5))
+    }
+
+    func testHomeVacationPausesAndEndingItRestoresTheQueue() {
+        let app = launch(["-theme-light"])
+        XCTAssertTrue(tabButton(app, "Settings").waitForExistence(timeout: 15))
+        openSettingsSection(app, "Study")
+        let pause = element(app, "Pause reviews and new cards")
+        for _ in 0..<6 where !pause.exists { app.swipeUp() }
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        pause.tap()
+
+        tabButton(app, "Home").tap()
+        XCTAssertTrue(app.staticTexts["Reviews are paused"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Vacation"].exists)
+        let vacationShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        vacationShot.name = "home-vacation"
+        vacationShot.lifetime = .keepAlways
+        add(vacationShot)
+
+        app.buttons["End vacation"].tap()
+        XCTAssertTrue(app.staticTexts["End vacation?"].waitForExistence(timeout: 5))
+        let ends = app.buttons.matching(NSPredicate(format: "label == %@", "End vacation"))
+        ends.element(boundBy: ends.count - 1).tap()
+
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Reviews are paused"].exists)
+        usleep(1_000_000)
+        let normalShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        normalShot.name = "home-after-vacation"
+        normalShot.lifetime = .keepAlways
+        add(normalShot)
     }
 
     func testDictionarySearchesTheOfflineWords() {
