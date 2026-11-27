@@ -66,23 +66,7 @@ targets:
           cd "$SRCROOT/.."
           # Xcode GUI does not inherit the shell that has JDK 17 on PATH.
           . scripts/env.sh
-          case "$SDK_NAME" in
-            iphoneos*)
-              if [ "$CONFIGURATION" = "Release" ]; then
-                TASK=":composeApp:linkReleaseFrameworkIosArm64"
-              else
-                TASK=":composeApp:linkDebugFrameworkIosArm64"
-              fi
-              ;;
-            *)
-              if [ "$CONFIGURATION" = "Release" ]; then
-                TASK=":composeApp:linkReleaseFrameworkIosSimulatorArm64"
-              else
-                TASK=":composeApp:linkDebugFrameworkIosSimulatorArm64"
-              fi
-              ;;
-          esac
-          ./gradlew "$TASK" --console=plain
+          scripts/ios-framework.sh
           case "$SDK_NAME" in
             iphoneos*) ARCH=iosArm64 ;;
             *) ARCH=iosSimulatorArm64 ;;
