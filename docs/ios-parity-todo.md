@@ -192,3 +192,19 @@ screenshot-verified.
       on its light paper palette.
 - [ ] Add/extend UI tests for cast/recognition and grimoire selection where the
       simulator cannot exercise ML Kit.
+
+## Spell quest next subtask
+
+- [ ] Make the quest a true standalone iOS screen: no native tab bar, keep a
+      clear back/Leave action, and extend the night/paper background across the
+      whole window including safe areas. Match Android’s own-screen behavior.
+- [ ] Fix the automatic grimoire gift drawing: when a spell is chosen from the
+      grimoire, the real guide strokes must be visible in the casting circle
+      (currently invisible). Reuse the same guide/player path that works in the
+      grimoire and Practice; do not add a second fake animation.
+- [ ] After a valid cast, lock the cast/draw/book actions until the result is
+      acknowledged and the learner taps Walk on/Next. Prevent double casts and
+      confused re-taps; keep manual drawing usable before the cast.
+- [ ] Do not regress the grimoire guide, which currently works.
+- [ ] Verify on iPhone and iPad with screenshots: gate → road → grimoire gift
+      guide → cast → result → next scene.
