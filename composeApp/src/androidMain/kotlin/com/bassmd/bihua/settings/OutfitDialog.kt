@@ -58,6 +58,7 @@ import com.bassmd.bihua.ui.components.PrimaryAction
 import com.bassmd.bihua.ui.components.QuietAction
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
@@ -200,7 +201,7 @@ fun OutfitDialog(
 
 @Composable
 private fun OutfitPreview(outfit: MascotOutfit, compact: Boolean) {
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.32f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.32f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val bitmap = rememberOutfitBitmap(outfit, 256)
             val previewSize = if (compact) 64.dp else 86.dp

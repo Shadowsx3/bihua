@@ -182,6 +182,7 @@ import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.theme.GuideGreen
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.tourAnchor
@@ -1139,7 +1140,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.18f)) {
+                SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.18f)) {
                     Column {
                         SettingTitle(
                             icon = Icons.Rounded.Visibility,
@@ -1189,7 +1190,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.14f)) {
+                SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.14f)) {
                     Column {
                         SettingTitle(
                             icon = Icons.Rounded.EditNote,
@@ -1258,7 +1259,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.14f)) {
+                SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.14f)) {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SettingTitle(
@@ -1567,7 +1568,7 @@ fun SettingsScreen(
 
             if (settingsSection == "Study") {
             item {
-                SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.22f)) {
+                SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.22f)) {
                     Column {
                         SettingTitle(
                             icon = Icons.Rounded.FormatListBulleted,
@@ -2737,7 +2738,7 @@ fun SettingsScreen(
             }
             if (settingsSection == "Data") {
             item {
-                SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.38f)) {
+                SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.38f)) {
                     Column {
                         Text("Backups stay with you", style = MaterialTheme.typography.titleMedium, color = InkDark)
                         Spacer(Modifier.height(4.dp))
@@ -2881,7 +2882,7 @@ fun SettingsScreen(
             if (settingsSection == "Sync") {
             syncUndo?.let { undo ->
                 item {
-                    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.18f)) {
+                    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.18f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.History, contentDescription = null, tint = InkDark)
                             Spacer(Modifier.width(10.dp))
@@ -3189,7 +3190,7 @@ fun SettingsScreen(
                         Modifier
                             .fillMaxWidth()
                             .tourAnchor("help.sheets"),
-                        color = Butter.copy(alpha = 0.22f),
+                        color = ButterTint(0.22f),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Paper and lists", style = MaterialTheme.typography.titleMedium, color = InkDark)

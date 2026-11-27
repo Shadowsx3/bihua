@@ -14,6 +14,7 @@ import com.bassmd.bihua.spellbook.Spellbook
 import com.bassmd.bihua.spellbook.load
 import com.bassmd.bihua.settings.DayBoundaryJava
 import android.app.Activity
+import android.os.Build
 import android.widget.Toast
 import android.content.Context
 import android.content.pm.ActivityInfo
@@ -71,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +84,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -94,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bassmd.bihua.content.ContentRepository
 import com.bassmd.bihua.content.LocalContentRepository
@@ -1346,6 +1350,20 @@ fun BihuaApp(
     var showMnemonicStudio by remember { mutableStateOf(false) }
     var showStudyLists by remember { mutableStateOf(false) }
     var showQuest by remember { mutableStateOf(false) }
+    // The quest always draws a dark storybook surface, even in the light theme.
+    // Match its system-bar icons to that surface, then restore the app theme's
+    // icons when the learner leaves.
+    val systemBarView = LocalView.current
+    val paletteIsDark = LocalBihuaPalette.current.isDark
+    SideEffect {
+        if (Build.VERSION.SDK_INT >= 35) {
+            val window = activity?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, systemBarView).apply {
+                isAppearanceLightStatusBars = !(paletteIsDark || showQuest)
+                isAppearanceLightNavigationBars = !(paletteIsDark || showQuest)
+            }
+        }
+    }
     val gradeMix by produceState(
         com.bassmd.bihua.progress.GradeMix(0, 0, 0, 0),
         progressVersion,
@@ -2018,10 +2036,14 @@ fun BihuaApp(
             saveableStateHolder.SaveableStateProvider(tab.name) {
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    NavigationRail(
-                        selected = tab,
-                        onSelect = changeTab,
-                    )
+                    // The quest is a full-screen storybook. Do not leave the
+                    // rail composed behind it.
+                    if (!showQuest) {
+                        NavigationRail(
+                            selected = tab,
+                            onSelect = changeTab,
+                        )
+                    }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         GlobalHeader(
                             mode = mode,
@@ -2310,33 +2332,37 @@ fun BihuaApp(
                             )
                         }
                     }
-                    // Fade the scroll under the floating bar, so a half-row at
-                    // the viewport edge reads as more content, not a cut.
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(100.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, PaperWarm.copy(alpha = 0.94f)),
-                                )
-                            ),
-                    )
-                    BihuaBottomBar(
-                        selected = tab,
-                        onSelect = changeTab,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .appNavigationBarsPadding(trim = 10.dp)
-                            .padding(horizontal = 12.dp, vertical = 2.dp)
-                            .onGloballyPositioned { coordinates ->
-                                val parent = coordinates.parentLayoutCoordinates ?: return@onGloballyPositioned
-                                phoneBottomBarTopPx = (
-                                    coordinates.boundsInWindow().top - parent.boundsInWindow().top
-                                    ).roundToInt()
-                            },
-                    )
+                    // The quest is a full-screen storybook. Do not leave the
+                    // bottom bar or its under-scroll gradient composed behind it.
+                    if (!showQuest) {
+                        // Fade the scroll under the floating bar, so a half-row at
+                        // the viewport edge reads as more content, not a cut.
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(100.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, PaperWarm.copy(alpha = 0.94f)),
+                                    )
+                                ),
+                        )
+                        BihuaBottomBar(
+                            selected = tab,
+                            onSelect = changeTab,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .appNavigationBarsPadding(trim = 10.dp)
+                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                                .onGloballyPositioned { coordinates ->
+                                    val parent = coordinates.parentLayoutCoordinates ?: return@onGloballyPositioned
+                                    phoneBottomBarTopPx = (
+                                        coordinates.boundsInWindow().top - parent.boundsInWindow().top
+                                        ).roundToInt()
+                                },
+                        )
+                    }
 
                 }
             }

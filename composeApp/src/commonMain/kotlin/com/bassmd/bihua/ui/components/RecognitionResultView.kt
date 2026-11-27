@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.GuideGreen
 import com.bassmd.bihua.ui.theme.InkSoft
@@ -124,7 +125,7 @@ fun RecognitionResultView(
 
         result == null -> Unit
 
-        !result.modelReady -> SoftCard(modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.35f)) {
+        !result.modelReady -> SoftCard(modifier.fillMaxWidth(), color = ButterTint(0.35f)) {
             Column {
                 CheckCardHeader(practiceOnly)
                 Spacer(Modifier.height(10.dp))

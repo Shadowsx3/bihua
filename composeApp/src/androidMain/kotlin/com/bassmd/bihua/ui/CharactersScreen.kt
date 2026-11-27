@@ -1233,7 +1233,11 @@ private fun CharacterDetail(
                         )
                     }
                 }
-                Text("${entry.knownDots} of 2 to Known", style = MaterialTheme.typography.labelSmall, color = InkSoft)
+                Text(
+                    "${entry.knownDots} of 2 known",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
+                )
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

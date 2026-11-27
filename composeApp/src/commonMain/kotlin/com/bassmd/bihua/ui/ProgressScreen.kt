@@ -930,7 +930,12 @@ private fun RangeSummaryCard(
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RangeStatTile("Reviews", "$reviews", Rose, Modifier.weight(1f))
+                RangeStatTile(
+                    countNoun(reviews, "Review", "Reviews"),
+                    "$reviews",
+                    Rose,
+                    Modifier.weight(1f),
+                )
                 RangeStatTile("Learned", "$learned", Mint, Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
@@ -944,13 +949,13 @@ private fun RangeSummaryCard(
                     practiced == 0 -> "No practice in this window yet. One session starts it."
                     else -> buildString {
                         if (window.allTime) {
-                            append("$practiced study days with ink")
+                            append(countPhrase(practiced, "study day") + " with ink")
                         } else {
                             append("$practiced of ${window.days} days with ink")
                         }
                         if (streakDays > 0) append(" · $streakDays-day streak")
                         if (best != null && best.reviewed > 0) {
-                            append(" · best day ${best.reviewed} reviews")
+                            append(" · best day: " + countPhrase(best.reviewed, "review"))
                         }
                     }
                 },

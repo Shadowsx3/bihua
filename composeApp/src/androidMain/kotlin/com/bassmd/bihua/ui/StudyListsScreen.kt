@@ -81,6 +81,7 @@ import com.bassmd.bihua.settings.StudyLists
 import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.PrimaryAction
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Mint
@@ -788,7 +789,7 @@ private fun WordChips(words: List<String>, onWord: (String) -> Unit) {
             }
         }
         if (words.size > 8) {
-            Surface(shape = RoundedCornerShape(8.dp), color = Butter.copy(alpha = 0.45f)) {
+            Surface(shape = RoundedCornerShape(8.dp), color = ButterTint(0.45f)) {
                 Text(
                     "+${words.size - 8}",
                     fontSize = 11.sp,
@@ -811,7 +812,7 @@ private fun GlyphRow(entries: List<CharacterEntry>) {
             }
         }
         if (entries.size > 9) {
-            Surface(shape = RoundedCornerShape(8.dp), color = Butter.copy(alpha = 0.45f)) {
+            Surface(shape = RoundedCornerShape(8.dp), color = ButterTint(0.45f)) {
                 Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                     Text("+${entries.size - 9}", fontSize = 10.sp, color = InkSoft)
                 }

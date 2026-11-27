@@ -128,6 +128,18 @@ val Sky = Color(0xFF38BDF8)
 val Lilac = Color(0xFFA78BFA)
 /** Sunbeam. */
 val Butter = Color(0xFFFACC15)
+
+/**
+ * Fill for Butter-tinted cards. In dark mode the tint is capped so secondary
+ * InkSoft copy keeps roughly 4.5:1 against the olive card instead of falling
+ * to about 2.9:1.
+ */
+@Composable
+@ReadOnlyComposable
+fun ButterTint(alpha: Float = 0.35f): Color =
+    Butter.copy(
+        alpha = if (LocalBihuaPalette.current.isDark) alpha.coerceAtMost(0.17f) else alpha,
+    )
 /** Berry. */
 val Rose = Color(0xFFFB7185)
 /** Warm coral, used by Mò and the launcher badge. */

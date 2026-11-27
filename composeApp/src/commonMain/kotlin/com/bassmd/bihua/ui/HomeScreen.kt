@@ -96,6 +96,7 @@ import com.bassmd.bihua.ui.components.StudyCalendarCard
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.components.TonalAction
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.Gem
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.GuideGreen
@@ -1032,7 +1033,7 @@ private fun StatRow(known: Int, total: Int, newToday: Int, studyDays: Int) {
         MetricCard(
             icon = Icons.Rounded.CalendarMonth,
             value = formatCount(studyDays),
-            label = "study days",
+            label = countNoun(studyDays, "study day"),
             tint = Peach,
             modifier = Modifier.weight(1f),
         )
@@ -1191,7 +1192,7 @@ private fun WeeklyBars(days: List<DayActivity>, onDayClick: (DayActivity) -> Uni
 
 @Composable
 private fun DailyGoalCard(goal: Int, newLeft: Int, modifier: Modifier = Modifier) {
-    SoftCard(modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.28f)) {
+    SoftCard(modifier.fillMaxWidth(), color = ButterTint(0.28f)) {
         Column {
             Text("Today's goal", style = MaterialTheme.typography.titleMedium, color = InkDark)
             Text(
@@ -1307,7 +1308,7 @@ private fun BrowseCard(onBrowse: () -> Unit) {
     Surface(
         onClick = onBrowse,
         shape = RoundedCornerShape(24.dp),
-        color = Butter.copy(alpha = 0.55f),
+        color = ButterTint(0.55f),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -1341,7 +1342,7 @@ private fun StudyToolsCard(
     onStudyList: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SoftCard(modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.35f)) {
+    SoftCard(modifier.fillMaxWidth(), color = ButterTint(0.35f)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.PlaylistPlay, contentDescription = null, tint = InkDark)

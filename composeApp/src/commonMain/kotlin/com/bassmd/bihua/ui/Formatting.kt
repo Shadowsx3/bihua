@@ -33,3 +33,11 @@ fun formatCompactCount(count: Int): String = when {
         if (tenths == 0) "${millions}M" else "$millions.${tenths}M"
     }
 }
+
+/** The noun with the right number: "1 study day", "2 study days". */
+fun countNoun(count: Int, singular: String, plural: String = "${singular}s"): String =
+    if (count == 1) singular else plural
+
+/** A count with its noun: "1 review", "2 reviews". */
+fun countPhrase(count: Int, singular: String, plural: String = "${singular}s"): String =
+    "$count ${countNoun(count, singular, plural)}"

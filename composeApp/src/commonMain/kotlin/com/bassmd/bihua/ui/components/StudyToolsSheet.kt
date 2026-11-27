@@ -39,6 +39,7 @@ import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.progress.MemoryLevel
 import com.bassmd.bihua.ui.displayReading
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
@@ -197,7 +198,7 @@ fun StudyToolsSheet(
                 Surface(
                     onClick = openWorksheet,
                     shape = RoundedCornerShape(16.dp),
-                    color = Butter.copy(alpha = 0.24f),
+                    color = ButterTint(0.24f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(

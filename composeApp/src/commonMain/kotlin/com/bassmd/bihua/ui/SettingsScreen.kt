@@ -115,6 +115,7 @@ import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
@@ -1038,7 +1039,7 @@ private fun PracticeSection(
             )
         }
     }
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.18f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.18f)) {
         Column {
             CardTitle(
                 icon = Icons.Rounded.RecordVoiceOver,
@@ -1086,7 +1087,7 @@ private fun PracticeSection(
             )
         }
     }
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.14f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.14f)) {
         Column {
             CardTitle(
                 icon = Icons.Rounded.RecordVoiceOver,
@@ -1123,7 +1124,7 @@ private fun StudySection(
     actions: SettingsActions,
     supportsSharedGlyphs: Boolean,
 ) {
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.22f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.22f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Study lists", style = MaterialTheme.typography.titleMedium, color = InkDark)
@@ -1632,7 +1633,7 @@ private fun ScheduleSection(
             )
         }
     }
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.14f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.14f)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CardTitle(
@@ -2090,7 +2091,7 @@ private fun DataSection(
     onExportCsv: ((report: (String) -> Unit) -> Unit)?,
     onRequestStartOver: () -> Unit,
 ) {
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.38f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.38f)) {
         Column {
             Text("Backups stay with you", style = MaterialTheme.typography.titleMedium, color = InkDark)
             Text(
@@ -2225,7 +2226,7 @@ private fun HelpSection(
             HelpGrade("Easy", "Instant and effortless.", Sky)
         }
     }
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.22f)) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.22f)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Paper and lists", style = MaterialTheme.typography.titleMedium, color = InkDark)
             Text(

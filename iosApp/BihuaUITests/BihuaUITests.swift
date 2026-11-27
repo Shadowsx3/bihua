@@ -33,6 +33,17 @@ final class BihuaUITests: XCTestCase {
         return app.buttons[label].firstMatch
     }
 
+    /// True when the native tab chrome is actually on screen. iPadOS 18+ may
+    /// draw the tabs at the top instead of in a bottom tab bar.
+    private func tabChromeVisible(_ app: XCUIApplication) -> Bool {
+        let bar = app.tabBars.buttons["Home"]
+        if bar.exists { return bar.isHittable }
+        let segmented = app.segmentedControls.buttons["Home"]
+        if segmented.exists { return segmented.isHittable }
+        let button = app.buttons["Home"].firstMatch
+        return button.exists && button.isHittable
+    }
+
     /// The shared settings desk opens with search and section rows. A section is
     /// one tap from the desk; no Android-style back gesture is involved.
     @discardableResult
@@ -96,6 +107,7 @@ final class BihuaUITests: XCTestCase {
         app.launchArguments = ["-reset-settings", "-reset-progress"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
+        XCTAssertFalse(tabChromeVisible(app), "onboarding should hide the native tab chrome")
         for _ in 0..<4 {
             app.buttons["Continue"].tap()
         }
@@ -103,6 +115,7 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(later.waitForExistence(timeout: 5))
         later.tap()
         XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 15))
+        XCTAssertTrue(tabChromeVisible(app), "the tab chrome should return after onboarding")
     }
 
     /// The last page teaches the manual export -> save -> import flow. It must
@@ -332,6 +345,65 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(write.waitForExistence(timeout: 15))
         write.tap()
         XCTAssertTrue(containing(app, "Write the word").waitForExistence(timeout: 10))
+    }
+
+    /// Phone landscape used to collapse word practice to a zero-height canvas.
+    /// The shared short-window layout keeps a real writing surface.
+    func testWordPracticeKeepsAUsableCanvasInLandscape() {
+        let app = launch()
+        let write = element(app, "Write")
+        XCTAssertTrue(write.waitForExistence(timeout: 15))
+        write.tap()
+        XCTAssertTrue(containing(app, "Write the word").waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+
+        let canvas = containing(app, "Handwriting canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(canvas.frame.height, 120, "the landscape canvas must stay usable")
+    }
+
+    /// Onboarding, the quest, and review own the screen; the native tab chrome
+    /// must return on exit without losing the selected tab.
+    func testQuestHidesTabChromeAndRestoresIt() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        XCTAssertFalse(tabChromeVisible(app), "quest should hide the native tab chrome")
+
+        // A rotation or resize must not bring the chrome back.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        usleep(500_000)
+        XCTAssertFalse(tabChromeVisible(app), "rotation must keep the quest chrome hidden")
+        XCUIDevice.shared.orientation = .portrait
+        usleep(500_000)
+
+        app.buttons["Leave"].tap()
+        let restored = tabButton(app, "Home")
+        XCTAssertTrue(restored.waitForExistence(timeout: 10))
+        XCTAssertTrue(restored.isHittable)
+    }
+
+    func testReviewHidesTabChromeAndRestoresIt() {
+        let app = launch()
+        let learn = element(app, "Learn 5 new")
+        XCTAssertTrue(learn.waitForExistence(timeout: 15))
+        learn.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        XCTAssertFalse(tabChromeVisible(app), "review should hide the native tab chrome")
+
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: target)
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+        let restored = tabButton(app, "Home")
+        XCTAssertTrue(restored.waitForExistence(timeout: 10))
+        expectation(
+            for: NSPredicate(format: "isHittable == true"),
+            evaluatedWith: restored
+        )
+        waitForExpectations(timeout: 5)
     }
 
     func testDictionarySearchesTheOfflineWords() {

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bassmd.bihua.content.DayActivity
+import com.bassmd.bihua.ui.countNoun
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 
@@ -54,7 +55,7 @@ fun DayDetailSheet(day: DayActivity, onDismiss: () -> Unit) {
             )
             Spacer(Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DayStat("Reviews", day.reviewed, Modifier.weight(1f))
+                DayStat(countNoun(day.reviewed, "Review", "Reviews"), day.reviewed, Modifier.weight(1f))
                 DayStat("New", day.learned, Modifier.weight(1f))
                 DayStat("Due", day.due, Modifier.weight(1f))
             }

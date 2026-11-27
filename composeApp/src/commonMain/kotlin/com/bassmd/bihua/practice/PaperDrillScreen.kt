@@ -42,6 +42,7 @@ import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.components.TonalAction
 import com.bassmd.bihua.ui.displayReading
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Mint
@@ -149,7 +150,7 @@ fun PaperDrillScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            color = if (revealed) Mint.copy(alpha = 0.14f) else Butter.copy(alpha = 0.25f),
+            color = if (revealed) Mint.copy(alpha = 0.14f) else ButterTint(0.25f),
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),

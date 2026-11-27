@@ -105,6 +105,7 @@ import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.components.PrimaryAction
 import com.bassmd.bihua.ui.components.QuietAction
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.ButterInk
 import com.bassmd.bihua.ui.theme.ButterDeep
 import com.bassmd.bihua.ui.theme.Gem
@@ -447,7 +448,7 @@ private fun ScriptPage(
         Surface(
             onClick = { onShareChange(!shareProgress) },
             shape = RoundedCornerShape(18.dp),
-            color = if (shareProgress) Butter.copy(alpha = 0.45f) else PaperWarm,
+            color = if (shareProgress) ButterTint(0.45f) else PaperWarm,
             modifier = Modifier
                 .fillMaxWidth()
                 .border(

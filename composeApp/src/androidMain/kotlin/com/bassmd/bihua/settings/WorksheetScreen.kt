@@ -84,6 +84,7 @@ import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.PrimaryAction
 import com.bassmd.bihua.ui.components.SoftCard
 import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.ButterTint
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
@@ -518,7 +519,7 @@ fun WorksheetScreen(
                         sourceNote?.let { note ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Butter.copy(alpha = 0.16f),
+                                color = ButterTint(0.16f),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
@@ -648,7 +649,7 @@ fun WorksheetScreen(
                                 onClick = { selectAll = true },
                             )
                         }
-                        SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.16f)) {
+                        SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.16f)) {
                             Column {
                                 Text(
                                     "On the sheet",

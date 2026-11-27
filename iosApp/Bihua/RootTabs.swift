@@ -7,8 +7,8 @@ import BihuaKit
 /// UINavigationController keeps the push history; each screen inside is the
 /// shared Compose content, never a second Compose tab bar.
 struct RootTabsView: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> UITabBarController {
-        let controller = UITabBarController()
+    func makeUIViewController(context: Context) -> BihuaTabBarController {
+        let controller = BihuaTabBarController()
         let pickerHost = DocumentPickerHost()
         let routes = ["home", "characters", "practice", "progress", "settings"]
         let select: (String) -> Void = { [weak controller] route in
@@ -20,6 +20,7 @@ struct RootTabsView: UIViewControllerRepresentable {
             navigation?.popViewController(animated: true)
             navigation?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
             navigation?.viewControllers.forEach { $0.view.isHidden = false }
+            controller?.setImmersiveHidden(false)
             controller?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
         }
         let shareFile: (String) -> Void = { [weak controller] path in
@@ -71,7 +72,7 @@ struct RootTabsView: UIViewControllerRepresentable {
             #endif
         }
         let onboardingChanged: (KotlinBoolean) -> Void = { [weak controller] visible in
-            controller?.tabBar.isHidden = visible.boolValue
+            controller?.setOnboardingHidden(visible.boolValue)
         }
         let requestFilePicker: () -> Void = { [weak controller] in
             guard
@@ -135,7 +136,9 @@ struct RootTabsView: UIViewControllerRepresentable {
             screen.navigationItem.title = Self.title(for: route)
             screen.navigationItem.largeTitleDisplayMode = .never
             let immersive = route == "quest" || route == "review"
-            screen.hidesBottomBarWhenPushed = immersive
+            // iPadOS 18+ uses a floating/top tab bar; hidesBottomBarWhenPushed
+            // is not enough. Drive the tab bar controller's own hidden API.
+            controller.setImmersiveHidden(immersive)
             (navigation as? RootNavigationController)?.immersiveController = immersive ? screen : nil
             if route == "quest" {
                 let night = UIColor(red: 0.078, green: 0.106, blue: 0.165, alpha: 1)
@@ -154,6 +157,18 @@ struct RootTabsView: UIViewControllerRepresentable {
             tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
             tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
         ]
+
+        for case let navigation as RootNavigationController in controller.viewControllers ?? [] {
+            navigation.onTopControllerChanged = { [weak navigation, weak controller] top in
+                let immersive: Bool
+                if let top, let navigation {
+                    immersive = top === navigation.immersiveController
+                } else {
+                    immersive = false
+                }
+                controller?.setImmersiveHidden(immersive)
+            }
+        }
 
         let ink = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
         controller.tabBar.tintColor = ink
@@ -175,7 +190,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         return controller
     }
 
-    func updateUIViewController(_ uiViewController: UITabBarController, context: Context) {}
+    func updateUIViewController(_ uiViewController: BihuaTabBarController, context: Context) {}
 
     private func tab(
         title: String,
@@ -256,6 +271,48 @@ struct RootTabsView: UIViewControllerRepresentable {
     }
 }
 
+/// Owns tab-bar visibility for immersive flows. iPadOS 18+ draws a
+/// floating/top tab bar, so `tabBar.isHidden` alone can leave it on screen;
+/// use `UITabBarController.setTabBarHidden` and reapply after layout changes.
+final class BihuaTabBarController: UITabBarController {
+    private var onboardingHidden = false
+    private var immersiveHidden = false
+    private var lastAppliedHidden: Bool?
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Rotation, split view, and Stage Manager resizes can recompute the tab
+        // bar. Reapply the current intent without animating, so it cannot flash.
+        applyChrome(animated: false)
+    }
+
+    func setOnboardingHidden(_ hidden: Bool) {
+        guard onboardingHidden != hidden else { return }
+        onboardingHidden = hidden
+        applyChrome(animated: false)
+    }
+
+    func setImmersiveHidden(_ hidden: Bool) {
+        guard immersiveHidden != hidden else { return }
+        immersiveHidden = hidden
+        applyChrome(animated: false)
+    }
+
+    private func applyChrome(animated: Bool) {
+        let hidden = onboardingHidden || immersiveHidden
+        // Track our own intent instead of trusting `isTabBarHidden`: an
+        // interactive pop can reset the platform flag while leaving the bar
+        // off screen, so compare with what we last asked for.
+        guard lastAppliedHidden != hidden else { return }
+        lastAppliedHidden = hidden
+        if #available(iOS 18.0, *) {
+            setTabBarHidden(hidden, animated: animated)
+        } else {
+            tabBar.isHidden = hidden
+        }
+    }
+}
+
 /// A navigation stack that hides its bar only at the tab root, so Home keeps
 /// its own header but a pushed review still gets a native back button.
 final class RootNavigationController: UINavigationController,
@@ -263,6 +320,8 @@ final class RootNavigationController: UINavigationController,
     var hidesBarAtRoot = false
     /// A full-screen game or reader hides the native bar even when pushed.
     weak var immersiveController: UIViewController?
+    /// The tab shell uses this to keep its chrome in step with the top screen.
+    var onTopControllerChanged: ((UIViewController?) -> Void)?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -271,6 +330,16 @@ final class RootNavigationController: UINavigationController,
         // default delegate disables it while the bar is hidden, which would
         // strand the learner on a pushed review or character page.
         interactivePopGestureRecognizer?.delegate = self
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Interactive pops do not always deliver a final didShow before the
+        // tab bar is recomputed. Reconcile the chrome here as well.
+        if let immersiveController, !viewControllers.contains(immersiveController) {
+            self.immersiveController = nil
+        }
+        onTopControllerChanged?(topViewController)
     }
 
     func navigationController(
@@ -292,6 +361,7 @@ final class RootNavigationController: UINavigationController,
         // cancelled transition.
         interactivePopGestureRecognizer?.isEnabled = viewControllers.count > 1
         viewControllers.forEach { $0.view.isHidden = false }
+        onTopControllerChanged?(topViewController)
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

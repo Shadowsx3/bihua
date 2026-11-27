@@ -33,4 +33,13 @@ class FormattingTest {
     fun negativeDurationsDoNotBreak() {
         assertEquals("0s", formatDuration(-500))
     }
+
+    @Test
+    fun pluralizesCountNouns() {
+        assertEquals("study day", countNoun(1, "study day"))
+        assertEquals("study days", countNoun(0, "study day"))
+        assertEquals("study days", countNoun(2, "study day"))
+        assertEquals("1 review", countPhrase(1, "review"))
+        assertEquals("2 reviews", countPhrase(2, "review"))
+    }
 }
