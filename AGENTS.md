@@ -1132,3 +1132,15 @@ When the iOS app reaches feature and polish parity, do this in the same change:
 - A red targeted test stops further batching.
 - An unverified test-harness optimization is not production tooling. Keep the
   current suite working until a faster runner is measured and proven.
+
+## CocoaPods state
+
+- Never hand-copy or revert `Podfile.lock` without `Pods/Manifest.lock`; that
+  creates the “Manifest.lock differs” failure.
+- `scripts/ios.sh build` and `device-build` now run `pod install` automatically
+  when the lock/manifest pair or ML Kit mode is wrong, and run `xcodegen` when
+  `project.yml` is newer.
+- Canonical committed state is the device lock with ML Kit. Simulator builds
+  intentionally dirty the lock/project; do not commit that state.
+- After changing `project.yml`, run `xcodegen generate` then `pod install`
+  before building.
