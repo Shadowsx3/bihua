@@ -24,7 +24,8 @@ are out of scope.
 
 ## Next, highest visible value
 
-- [ ] Guided tour with iOS-safe steps (skip the sync stop).
+- [x] Guided tour with iOS-safe steps: all Home, Characters, Practice,
+      Help, Reveal, and About stops; peer sync is omitted.
 - [ ] Full Android Character detail extras: in-screen dictionary, memory
       levels, shared-glyph setting, priority/skip/suspend, synonyms, family.
 - [ ] Dictionary parity: draw search and the full word detail.

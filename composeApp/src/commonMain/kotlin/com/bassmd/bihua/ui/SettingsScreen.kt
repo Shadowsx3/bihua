@@ -1038,7 +1038,12 @@ private fun PracticeSection(
             )
         }
     }
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.18f)) {
+    SoftCard(
+        Modifier
+            .fillMaxWidth()
+            .tourAnchor("help.modes"),
+        color = Butter.copy(alpha = 0.18f),
+    ) {
         Column {
             CardTitle(
                 icon = Icons.Rounded.RecordVoiceOver,
@@ -2211,7 +2216,12 @@ private fun HelpSection(
     onOpenStudyLists: () -> Unit,
     onOpenSupport: () -> Unit,
 ) {
-    SoftCard(Modifier.fillMaxWidth(), color = PaperWarm) {
+    SoftCard(
+        Modifier
+            .fillMaxWidth()
+            .tourAnchor("help.grades"),
+        color = PaperWarm,
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Grading", style = MaterialTheme.typography.titleMedium, color = InkDark)
             Text(
@@ -2225,7 +2235,12 @@ private fun HelpSection(
             HelpGrade("Easy", "Instant and effortless.", Sky)
         }
     }
-    SoftCard(Modifier.fillMaxWidth(), color = Butter.copy(alpha = 0.22f)) {
+    SoftCard(
+        Modifier
+            .fillMaxWidth()
+            .tourAnchor("help.sheets"),
+        color = Butter.copy(alpha = 0.22f),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Paper and lists", style = MaterialTheme.typography.titleMedium, color = InkDark)
             Text(
@@ -2269,7 +2284,11 @@ private fun AboutSection(
     onOpenSupport: () -> Unit,
     onOpenAcknowledgements: (() -> Unit)?,
 ) {
-    SoftCard(Modifier.fillMaxWidth()) {
+    SoftCard(
+        Modifier
+            .fillMaxWidth()
+            .tourAnchor("about.free"),
+    ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(18.dp), color = Mint.copy(alpha = 0.45f)) {

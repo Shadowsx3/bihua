@@ -787,6 +787,7 @@ fun GuidedTourOverlay(
                                         cue(QuestSound.TICK)
                                         onBack()
                                     },
+                                    modifier = Modifier.heightIn(min = 44.dp),
                                 ) { Text("Back") }
                             }
                             Spacer(Modifier.width(4.dp))
@@ -802,7 +803,13 @@ fun GuidedTourOverlay(
                                     }
                                 },
                                 compact = true,
-                                modifier = if (largeText) Modifier.weight(1f) else Modifier,
+                                modifier = if (largeText) {
+                                    Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 44.dp)
+                                } else {
+                                    Modifier.heightIn(min = 44.dp)
+                                },
                             )
                         }
                     }

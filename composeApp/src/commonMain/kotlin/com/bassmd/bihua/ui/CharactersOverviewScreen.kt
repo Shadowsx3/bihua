@@ -136,7 +136,9 @@ fun CharactersOverviewScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .tourAnchor("characters.search"),
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     placeholder = {

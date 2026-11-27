@@ -1,5 +1,9 @@
 package com.bassmd.bihua
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import com.bassmd.bihua.content.LocalGuideSource
 import com.bassmd.bihua.content.LocalVariantSource
@@ -23,6 +27,7 @@ fun MainViewController(
     onRenderProgressPdf: (String) -> Unit,
     onRenderWorksheetPdf: (String) -> Unit,
     onRequestInkCheck: (String) -> Unit,
+    onShowTour: () -> Unit,
 ): UIViewController {
     Services.install(IosPlatformServices())
     return ComposeUIViewController {
@@ -32,19 +37,46 @@ fun MainViewController(
                 LocalVariantSource provides IosDesk.variantSource,
                 com.bassmd.bihua.audio.LocalQuestSound provides { cue -> IosDesk.play(cue) },
             ) {
-            IosRouteScreen(
-                routeId = route,
-                onSelectTab = onSelectTab,
-                onPush = onPush,
-                onThemeChange = onThemeChange,
-                onPop = onPop,
-                onShareFile = onShareFile,
-                onRequestFilePicker = onRequestFilePicker,
-                onOnboardingChanged = onOnboardingChanged,
-                onRenderProgressPdf = onRenderProgressPdf,
-                onRenderWorksheetPdf = onRenderWorksheetPdf,
-                onRequestInkCheck = onRequestInkCheck,
-            )
+                IosRouteScreen(
+                    routeId = route,
+                    onSelectTab = onSelectTab,
+                    onPush = onPush,
+                    onThemeChange = onThemeChange,
+                    onPop = onPop,
+                    onShareFile = onShareFile,
+                    onRequestFilePicker = onRequestFilePicker,
+                    onOnboardingChanged = onOnboardingChanged,
+                    onRenderProgressPdf = onRenderProgressPdf,
+                    onRenderWorksheetPdf = onRenderWorksheetPdf,
+                    onRequestInkCheck = onRequestInkCheck,
+                    onShowTour = onShowTour,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The guided tour is a transparent Compose scene presented over the native tab
+ * shell. It reads the real window-space anchors and survives tab changes, so
+ * one overlay can walk Home, Characters, Practice, and Settings without the
+ * underlying screens ever being replaced by mock cards.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun TourOverlayViewController(
+    onSelectTab: (String) -> Unit,
+    onClose: () -> Unit,
+): UIViewController {
+    return ComposeUIViewController(
+        configure = { opaque = false },
+    ) {
+        IosDynamicType {
+            CompositionLocalProvider(
+                com.bassmd.bihua.audio.LocalQuestSound provides { cue -> IosDesk.play(cue) },
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    IosTourOverlay(onSelectTab = onSelectTab, onClose = onClose)
+                }
             }
         }
     }
