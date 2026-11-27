@@ -124,3 +124,40 @@ Sync is intentionally excluded, so onboarding must teach device migration:
       “24 November, 3 reviews”).
 - [ ] Re-run Accessibility Scanner on Home, Characters, Practice, Progress,
       Settings, and the quest; attach before/after evidence.
+
+## Consolidated report follow-up (both PDFs)
+
+Old-build note: both reports predate the current 1.1.2/1.0 builds. Keep only
+findings that still reproduce.
+
+Still to implement/verify:
+- [ ] Fix wrapping pills/badges such as “None yet”; keep short labels on one
+      line and give buttons consistent padding.
+- [ ] Verify nested corner radii in the floating bottom bar; inner selected pill
+      must match the outer container.
+- [ ] Verify content is not cut off under the floating bar on Home, Characters,
+      Practice, Progress, Settings, and the quest; keep safe-area/bottom insets.
+- [ ] Evaluate a collapsing Characters header; collapsible level headers are
+      already present.
+- [ ] Add meaning plus two translated example sentences after a checked
+      Practice attempt, not only in lessons.
+- [ ] Add an unmistakable completed/known checkmark to both grids while keeping
+      level headers compact; keep new/learning/review states distinct.
+- [ ] Add English/VoiceOver names to the compact script chips.
+- [ ] About: Terms, Privacy, Send feedback, and acknowledgements.
+- [ ] Rate Bihua, root Back confirmation, feedback entry, full tour, ASO keyword
+      refresh.
+- [ ] Contrast, 48dp/44pt targets, unique accessibility descriptions, AX5,
+      TalkBack 2× and VoiceOver passes.
+
+Deliberate non-goals (do not implement):
+- Login/cloud sync and community forums: excluded by product scope.
+- Analytics: no tracking/analytics SDK.
+- Auto-grade/auto-check at 90%: conflicts with self-grading; manual Check stays.
+- Premium cloud backup: no accounts or server.
+
+Conditional fixes to verify on device, not assume old:
+- Dark/light contrast on Home cards, calendar, disabled/primary buttons.
+- “Send feedback”/about links.
+- Notification permission rationale.
+- Release logging and `allowBackup=false`.
