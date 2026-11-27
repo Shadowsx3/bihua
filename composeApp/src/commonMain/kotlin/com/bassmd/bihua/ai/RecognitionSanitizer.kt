@@ -21,7 +21,7 @@ object RecognitionSanitizer {
         val script = targetScript(target, mode)
         val cleaned = candidates.mapNotNull { candidate ->
             val text = clean(candidate.text) ?: return@mapNotNull null
-            val codePoint = text[0].code
+            val codePoint = text.codePointAt(0)
             if (!script.allows(codePoint)) return@mapNotNull null
             text to (candidate.score ?: Float.NEGATIVE_INFINITY)
         }
@@ -50,7 +50,7 @@ object RecognitionSanitizer {
         mode: StudyMode,
     ): List<String> {
         val cleanWord = word.trim()
-        val maxLength = cleanWord.length.coerceAtLeast(1)
+        val maxLength = cleanWord.codePointCount().coerceAtLeast(1)
         val allowed = wordScript(cleanWord, mode)
         val cleaned = candidates.mapNotNull { candidate ->
             val text = cleanWordCandidate(candidate.text, allowed, maxLength)
@@ -75,8 +75,9 @@ object RecognitionSanitizer {
         val text = raw
             .filterNot { it == '\uFE0E' || it == '\uFE0F' || it == '\u200D' || it == '\u200B' }
             .trim()
-        if (text.length != 1) return null
-        if (text[0].isWhitespace() || text[0].isISOControl()) return null
+        if (text.codePointCount() != 1) return null
+        val codePoint = text.codePointAt(0)
+        if (isWhitespace(codePoint) || isISOControl(codePoint)) return null
         return text
     }
 
@@ -92,11 +93,13 @@ object RecognitionSanitizer {
     ): String? {
         val out = StringBuilder()
         var count = 0
-        raw.forEach { char ->
-            val codePoint = char.code
-            if (char.isISOControl() || char.isWhitespace()) return@forEach
-            if (!allowed.allows(codePoint)) return@forEach
-            out.append(char)
+        var index = 0
+        while (index < raw.length) {
+            val codePoint = raw.codePointAt(index)
+            index += codePointCharCount(codePoint)
+            if (isISOControl(codePoint) || isWhitespace(codePoint)) continue
+            if (!allowed.allows(codePoint)) continue
+            appendCodePoint(out, codePoint)
             count++
         }
         if (count == 0 || count > maxLength) return null
@@ -107,8 +110,7 @@ object RecognitionSanitizer {
         var hasHan = false
         var hasKana = false
         var hasHangul = false
-        word.forEach { char ->
-            val codePoint = char.code
+        forEachCodePoint(word) { codePoint ->
             hasHan = hasHan || isHan(codePoint)
             hasKana = hasKana || isKana(codePoint)
             hasHangul = hasHangul || isHangul(codePoint)
@@ -146,8 +148,8 @@ object RecognitionSanitizer {
 
     private fun targetScript(target: String?, mode: StudyMode): ScriptSet {
         val codePoint = target
-            ?.takeIf { it.length == 1 }
-            ?.let { it[0].code }
+            ?.takeIf { it.codePointCount() == 1 }
+            ?.codePointAt(0)
         if (codePoint != null) {
             return when {
                 isHangul(codePoint) -> ScriptSet.HANGUL
@@ -162,6 +164,56 @@ object RecognitionSanitizer {
             StudyMode.KOREAN -> ScriptSet.HANGUL_OR_HAN
         }
     }
+
+    private fun String.codePointAt(index: Int): Int {
+        val high = this[index]
+        if (high in '\uD800'..'\uDBFF' && index + 1 < length) {
+            val low = this[index + 1]
+            if (low in '\uDC00'..'\uDFFF') {
+                return 0x10000 +
+                    ((high.code - 0xD800) shl 10) +
+                    (low.code - 0xDC00)
+            }
+        }
+        return high.code
+    }
+
+    private fun String.codePointCount(): Int {
+        var count = 0
+        var index = 0
+        while (index < length) {
+            index += codePointCharCount(codePointAt(index))
+            count++
+        }
+        return count
+    }
+
+    private fun forEachCodePoint(text: String, action: (Int) -> Unit) {
+        var index = 0
+        while (index < text.length) {
+            val codePoint = text.codePointAt(index)
+            action(codePoint)
+            index += codePointCharCount(codePoint)
+        }
+    }
+
+    private fun codePointCharCount(codePoint: Int): Int = if (codePoint > 0xFFFF) 2 else 1
+
+    private fun appendCodePoint(out: StringBuilder, codePoint: Int) {
+        if (codePoint <= 0xFFFF) {
+            out.append(codePoint.toChar())
+        } else {
+            val offset = codePoint - 0x10000
+            out.append(((offset shr 10) + 0xD800).toChar())
+            out.append(((offset and 0x3FF) + 0xDC00).toChar())
+        }
+    }
+
+    private fun isWhitespace(codePoint: Int): Boolean =
+        codePoint <= 0xFFFF && codePoint.toChar().isWhitespace()
+
+    private fun isISOControl(codePoint: Int): Boolean =
+        codePoint in 0x00..0x1F || codePoint in 0x7F..0x9F
 
     private fun isHan(codePoint: Int): Boolean =
         codePoint in 0x4E00..0x9FFF ||
