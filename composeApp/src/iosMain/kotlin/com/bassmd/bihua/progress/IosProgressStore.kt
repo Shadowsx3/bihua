@@ -11,9 +11,13 @@ import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.FsrsGrade
 import com.bassmd.bihua.fsrs.FsrsMemory
+import com.bassmd.bihua.learn.LearnSessionState
 import com.bassmd.bihua.platform.AppFiles
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.settings.AppSettings
+import com.bassmd.bihua.spellbook.QuestProgressStore
+import com.bassmd.bihua.progress.MnemonicEntry
+import com.bassmd.bihua.progress.PalacePeg
 import com.bassmd.bihua.settings.currentLocalDate
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -53,6 +57,12 @@ data class IosCardState(
 private data class IosProgressFile(
     val version: Int = 1,
     val cards: Map<String, IosCardState> = emptyMap(),
+    val questMet: Map<String, List<String>> = emptyMap(),
+    val questChapter: Map<String, Int> = emptyMap(),
+    val mnemonics: Map<String, MnemonicEntry> = emptyMap(),
+    val palace: Map<String, List<PalacePeg>> = emptyMap(),
+    val reasons: Map<String, String> = emptyMap(),
+    val session: LearnSessionState? = null,
 )
 
 /**
@@ -64,7 +74,7 @@ private data class IosProgressFile(
  */
 class IosProgressStore(
     private val files: AppFiles = Services.current.files,
-) {
+) : QuestProgressStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private var file by mutableStateOf(load())
 
@@ -225,6 +235,13 @@ class IosProgressStore(
 
     fun note(id: String): String = file.cards[id]?.note.orEmpty()
 
+    fun setStatus(id: String, status: StudyStatus) {
+        val current = file.cards[id] ?: IosCardState(id = id)
+        file = file.copy(cards = file.cards + (id to current.copy(status = status)))
+        revision += 1
+        save()
+    }
+
     fun saveNote(id: String, note: String) {
         val current = file.cards[id] ?: IosCardState(id = id)
         file = file.copy(cards = file.cards + (id to current.copy(note = note.take(2_000))))
@@ -263,6 +280,67 @@ class IosProgressStore(
                 learned = pair.second,
             )
         }
+    }
+
+
+    override suspend fun spellQuestMet(mode: String): Set<String> =
+        file.questMet[mode].orEmpty().toSet()
+
+    override suspend fun markSpellQuestMet(mode: String, character: String): Boolean {
+        if (character.isBlank()) return false
+        val current = file.questMet[mode].orEmpty()
+        if (character in current) return false
+        file = file.copy(questMet = file.questMet + (mode to (current + character)))
+        save()
+        return true
+    }
+
+    override suspend fun spellQuestChapter(mode: String): Int =
+        file.questChapter[mode] ?: 1
+
+    override suspend fun saveSpellQuestChapter(mode: String, chapter: Int): Long {
+        file = file.copy(questChapter = file.questChapter + (mode to chapter.coerceAtLeast(1)))
+        save()
+        return 0L
+    }
+
+
+    fun mnemonic(mode: String, character: String): MnemonicEntry? =
+        file.mnemonics["$mode:$character"]
+
+    fun saveMnemonic(entry: MnemonicEntry) {
+        val saved = entry.copy(updatedAtMs = nowMs())
+        file = file.copy(mnemonics = file.mnemonics + ("${entry.mode}:${entry.character}" to saved))
+        save()
+    }
+
+    fun palacePegs(mode: String): List<PalacePeg> = file.palace[mode].orEmpty()
+
+    fun savePalacePeg(peg: PalacePeg) {
+        val current = file.palace[peg.mode].orEmpty()
+        val next = current.filterNot { it.kind == peg.kind && it.label == peg.label } +
+            peg.copy(updatedAtMs = nowMs())
+        file = file.copy(palace = file.palace + (peg.mode to next))
+        save()
+    }
+
+    fun setLatestReason(id: String, reason: String) {
+        file = file.copy(reasons = file.reasons + (id to reason.take(400)))
+        save()
+    }
+
+
+    fun session(): LearnSessionState? = file.session?.takeIf { it.isValid }
+
+    fun saveSession(state: LearnSessionState) {
+        file = file.copy(session = state)
+        save()
+    }
+
+    fun clearSession() {
+        if (file.session == null) return
+        file = file.copy(session = null)
+        save()
     }
 
     fun knownCount(characters: List<CharacterEntry>): Int =

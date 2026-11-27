@@ -76,6 +76,15 @@ class IosStudyListStore(
 
     fun find(id: String): StudyListRecord? = lists.firstOrNull { it.id == id }
 
+    fun contains(characterId: String): Boolean = lists.any { characterId in it.characters }
+
+    fun toggle(characterId: String, mode: StudyMode): Boolean {
+        val list = lists.firstOrNull { it.mode == mode } ?: create(mode)
+        val present = characterId in list.characters
+        if (present) remove(list.id, characterId) else add(list.id, characterId)
+        return !present
+    }
+
     private fun load(): List<StudyListRecord> {
         val bytes = runCatching { files.readBytes(FILE_NAME) }.getOrNull() ?: return emptyList()
         return runCatching {

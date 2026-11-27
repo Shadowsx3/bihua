@@ -34,9 +34,10 @@ Updated: 2026-11-26
   grading and persistence, tabs, course/pet persistence, character detail and
   swipe-back, dictionary search, study lists, Start over, backup sheet/picker,
   Practice, landscape, Dynamic Type, and dark chrome.
-- **Privacy**: iOS App Privacy is Data Not Collected because the first build
-  does not link ML Kit. The live policy now says that explicitly and still
-  declares Android ML Kit diagnostics separately.
+- **Privacy**: iOS App Privacy is Yes for ML Kit SDK Diagnostics, Identifiers,
+  and Usage Data, not linked and not tracking. The live policy matches.
+- **Parity**: the Android quest, lesson, practice, and word-practice screens now
+  run from commonMain on both clients; ML Kit recognition passed on an iPad.
 - **Next:** TestFlight internal pass, screenshots from the frozen build, then
   submit. Post-1.0: spell quest, PDF, compare, reader, and the remaining
   Android-only report features.

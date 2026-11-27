@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.Redo
@@ -66,7 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
-import com.bassmd.bihua.ai.InkRecognitionService
+import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
@@ -74,7 +75,6 @@ import com.bassmd.bihua.ink.InkCanvas
 import com.bassmd.bihua.ink.WritingGrid
 import com.bassmd.bihua.ink.InkState
 import com.bassmd.bihua.ink.InkStroke
-import com.bassmd.bihua.progress.LocalProgressStore
 import com.bassmd.bihua.ink.StrokeGuideLayer
 import com.bassmd.bihua.ink.OrderAssessment
 import com.bassmd.bihua.ink.StrokeCoach
@@ -130,8 +130,10 @@ fun PracticeScreen(
     allowFinger: Boolean,
     pinyinNumbers: Boolean = false,
     guideMode: com.bassmd.bihua.settings.GuideMode = com.bassmd.bihua.settings.GuideMode.FADE,
-    recognitionService: com.bassmd.bihua.ai.InkRecognitionService? = null,
+    recognitionService: com.bassmd.bihua.ai.InkReader? = null,
     initialCharacter: CharacterEntry? = null,
+    onConfusion: (String, String) -> Unit = { _, _ -> },
+    onWorksheetPdf: (() -> Unit)? = null,
 ) {
     var selectedId by rememberSaveable { mutableStateOf(initialCharacter?.id) }
     // The glyph the learner picked, kept across script switches.
@@ -146,8 +148,7 @@ fun PracticeScreen(
     val reveal = if (playback.isManualCursor || playback.isPlaying) playback.progress else null
     // One app-scoped reader keeps a single recognizer cache and one download
     // state; a standalone screen can still create its own.
-    val reader = recognitionService ?: remember { InkRecognitionService() }
-    val progress = LocalProgressStore.current
+    val reader = recognitionService
     val scope = rememberCoroutineScope()
     var recognition by remember { mutableStateOf<RecognitionResult?>(null) }
     var recognizing by remember { mutableStateOf(false) }
@@ -155,6 +156,7 @@ fun PracticeScreen(
     var orderCheck by remember { mutableStateOf<OrderAssessment?>(null) }
     var evidence by remember { mutableStateOf<StrokeEvidence?>(null) }
     var showFeedback by remember { mutableStateOf(false) }
+    val sound = com.bassmd.bihua.audio.LocalQuestSound.current
 
     fun visibleInk(): List<InkStroke> {
         if (!playback.isManualCursor && !playback.isPlaying) return ink.strokes.toList()
@@ -179,11 +181,11 @@ fun PracticeScreen(
             try {
                 // If the reader is not ready right now, show the local shape
                 // and order feedback instead of spending a long wait on it.
-                if (!reader.canReadNow(mode)) {
+                if (reader == null || !reader.canReadNow(mode)) {
                     recognition = RecognitionResult(
                         emptyList(),
                         false,
-                        preparing = com.bassmd.bihua.ai.ModelDownloads.activeModes.contains(mode),
+                        preparing = false,
                     )
                     return@launch
                 }
@@ -198,7 +200,7 @@ fun PracticeScreen(
                 val targetId = entry?.id
                 val readEntry = read?.let { glyph -> characters.firstOrNull { it.character == glyph } }
                 if (targetId != null && readEntry != null && readEntry.id != targetId) {
-                    runCatching { progress?.recordConfusion(targetId, readEntry.id) }
+                    runCatching { onConfusion(targetId, readEntry.id) }
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -221,9 +223,6 @@ fun PracticeScreen(
         showFeedback = false
     }
 
-    DisposableEffect(reader) {
-        onDispose { if (recognitionService == null) reader.close() }
-    }
     LaunchedEffect(ink.strokes.size) {
         if (!recognizing) {
             recognition = null
@@ -242,7 +241,7 @@ fun PracticeScreen(
     val selected = characters.firstOrNull { it.id == selectedId }
         ?: curriculumFirst
         ?: characters.firstOrNull()
-    val player = rememberStrokeOrderPlayer(selected?.id)
+    val player = rememberStrokeOrderPlayer(selected?.glyphGroupId)
 
     fun checkAll() {
         val strokes = visibleInk()
@@ -338,6 +337,7 @@ fun PracticeScreen(
                             showReference = showReference,
                             pinyinNumbers = pinyinNumbers,
                             onChange = { showPicker = true },
+                            onWorksheetPdf = onWorksheetPdf,
                         )
                         PracticeTools(
                             player = player,
@@ -351,7 +351,7 @@ fun PracticeScreen(
                             checking = recognizing,
                             onCancel = { cancelCheck() },
                             onCheck = {
-                                com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+                                sound(com.bassmd.bihua.audio.QuestSound.CHECK)
                                 checkAll()
                             },
                         )
@@ -371,6 +371,7 @@ fun PracticeScreen(
                     showReference = showReference,
                     pinyinNumbers = pinyinNumbers,
                     onChange = { showPicker = true },
+                    onWorksheetPdf = onWorksheetPdf,
                 )
                 Spacer(Modifier.height(4.dp))
                 PracticeCanvas(
@@ -411,7 +412,7 @@ fun PracticeScreen(
                     checking = recognizing,
                     onCancel = { cancelCheck() },
                     onCheck = {
-                        com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+                        sound(com.bassmd.bihua.audio.QuestSound.CHECK)
                         checkAll()
                     },
                 )
@@ -519,6 +520,7 @@ private fun CharacterSummary(
     showReference: Boolean,
     pinyinNumbers: Boolean,
     onChange: () -> Unit,
+    onWorksheetPdf: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -552,6 +554,17 @@ private fun CharacterSummary(
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
+        }
+        onWorksheetPdf?.let { export ->
+            TextButton(onClick = export) {
+                Icon(
+                    Icons.Rounded.PictureAsPdf,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("Sheet")
+            }
         }
         TextButton(onClick = onChange) {
             Icon(Icons.Rounded.GridView, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -714,7 +727,7 @@ private fun CharacterPicker(
     }
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(decorFitsSystemWindows = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),

@@ -15,7 +15,7 @@ ARCHIVE="$OUT/Bihua.xcarchive"
 EXPORT="$OUT/export"
 mkdir -p "$OUT"
 
-(cd iosApp && xcodegen generate >/dev/null && pod install >/dev/null 2>&1)
+(cd iosApp && xcodegen generate >/dev/null && BIHUA_MLKIT=1 pod install >/dev/null 2>&1)
 
 WORKSPACE=()
 if [ -d iosApp/Bihua.xcworkspace ]; then

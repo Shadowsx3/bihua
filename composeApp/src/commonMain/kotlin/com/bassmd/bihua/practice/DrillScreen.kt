@@ -48,7 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bassmd.bihua.ai.InkRecognitionService
+import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
@@ -89,7 +89,7 @@ fun DrillScreen(
     showStrokeNumbers: Boolean,
     writingSize: WritingSize,
     allowFinger: Boolean,
-    recognitionService: com.bassmd.bihua.ai.InkRecognitionService? = null,
+    recognitionService: com.bassmd.bihua.ai.InkReader? = null,
     onClose: () -> Unit,
 ) {
     if (entries.isEmpty()) return
@@ -98,19 +98,16 @@ fun DrillScreen(
     var index by remember { mutableIntStateOf(0) }
     val entry = order.getOrNull(index) ?: order.first()
     val ink = remember(entry.id) { InkState() }
-    val player = rememberStrokeOrderPlayer(entry.id)
+    val player = rememberStrokeOrderPlayer(entry.glyphGroupId)
     var showReference by remember { mutableStateOf(true) }
     var showOrder by remember { mutableStateOf(showStrokeNumbers) }
     // One app-scoped reader keeps a single recognizer cache and one download
     // state; a standalone screen can still create its own.
-    val reader = recognitionService ?: remember { InkRecognitionService() }
+    val reader = recognitionService
     val scope = rememberCoroutineScope()
     var recognition by remember { mutableStateOf<RecognitionResult?>(null) }
     var recognizing by remember { mutableStateOf(false) }
 
-    DisposableEffect(reader) {
-        onDispose { if (recognitionService == null) reader.close() }
-    }
 
     Column(
         Modifier
@@ -133,7 +130,7 @@ fun DrillScreen(
                 selected = shuffled,
                 onClick = {
                     shuffled = !shuffled
-                    order = if (shuffled) entries.shuffled(Random(System.nanoTime())) else entries
+                    order = if (shuffled) entries.shuffled(Random(kotlin.random.Random.nextInt())) else entries
                     index = 0
                     ink.clear()
                 },
@@ -241,12 +238,11 @@ fun DrillScreen(
                 scope.launch {
                     recognizing = true
                     // Keep the drill moving when the model is still arriving.
-                    if (!reader.canReadNow(mode)) {
+                    if (reader == null || !reader.canReadNow(mode)) {
                         recognition = RecognitionResult(
                             emptyList(),
                             false,
-                            preparing = com.bassmd.bihua.ai.ModelDownloads
-                                .activeModes.contains(mode),
+                            preparing = false,
                         )
                         recognizing = false
                         return@launch

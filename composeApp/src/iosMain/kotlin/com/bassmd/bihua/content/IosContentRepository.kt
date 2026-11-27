@@ -20,6 +20,21 @@ class IosContentRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val cache = mutableMapOf<StudyMode, LoadedContent>()
 
+    suspend fun variants(mode: StudyMode, character: String): Set<String> =
+        withContext(Dispatchers.Default) {
+            val entry = load(mode).characters.firstOrNull { it.character == character }
+            setOfNotNull(
+                character,
+                entry?.traditional?.takeIf { it.isNotBlank() && it != character },
+                entry?.simplified?.takeIf { it.isNotBlank() && it != character },
+            )
+        }
+
+    suspend fun meta(mode: StudyMode, character: String): CharacterMeta? =
+        withContext(Dispatchers.Default) {
+            load(mode).meta[character]
+        }
+
     suspend fun characters(mode: StudyMode): List<CharacterEntry> =
         withContext(Dispatchers.Default) { runCatching { load(mode).characters }.getOrDefault(emptyList()) }
 

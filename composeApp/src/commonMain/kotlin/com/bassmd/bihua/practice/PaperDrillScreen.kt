@@ -70,7 +70,7 @@ fun PaperDrillScreen(
     var revealed by remember(entries, index) { mutableStateOf(false) }
     var showStrokes by remember(entries, index) { mutableStateOf(false) }
     val entry = order.getOrNull(index) ?: order.first()
-    val player = rememberStrokeOrderPlayer(if (revealed && showStrokes) entry.id else null)
+    val player = rememberStrokeOrderPlayer(if (revealed && showStrokes) entry.glyphGroupId else null)
 
     Column(
         Modifier
@@ -107,7 +107,7 @@ fun PaperDrillScreen(
                     selected = shuffled,
                     onClick = {
                         shuffled = !shuffled
-                        order = if (shuffled) entries.shuffled(Random(System.nanoTime())) else entries
+                        order = if (shuffled) entries.shuffled(Random(kotlin.random.Random.nextInt())) else entries
                         index = 0
                         revealed = false
                     },

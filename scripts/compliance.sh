@@ -119,8 +119,8 @@ else
   bad "iOS PrivacyInfo.xcprivacy missing"
 fi
 
-if grep -q "deploymentTarget" iosApp/project.yml && grep -q 'iOS: "16.0"' iosApp/project.yml; then
-  ok "iOS deployment target 16.0"
+if grep -q "deploymentTarget" iosApp/project.yml && grep -q 'iOS: "18.0"' iosApp/project.yml; then
+  ok "iOS deployment target 18.0"
 else
   bad "iOS deployment target missing"
 fi

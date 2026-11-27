@@ -14,6 +14,7 @@ import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.Sbd7
 import com.bassmd.bihua.fsrs.SbdMemory
+import com.bassmd.bihua.spellbook.QuestProgressStore
 import com.bassmd.bihua.settings.MemoryModel
 import com.bassmd.bihua.fsrs.FsrsTrainingRow
 import com.bassmd.bihua.fsrs.FsrsGrade
@@ -30,13 +31,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Manual memory levels a learner can assign without a review. */
-enum class MemoryLevel(val label: String, val stabilityDays: Float, val knownDots: Int) {
-    SHAKY("Shaky", 2f, 0),
-    FAIR("Fair", 8f, 1),
-    SOLID("Solid", 30f, 2),
-    STRONG("Strong", 120f, 2),
-}
-
 /** Grade mix over a window, for the review-quality card. */
 data class GradeMix(
     val again: Int,
@@ -162,43 +156,6 @@ data class WordPracticeEntry(
 )
 
 /** One past review, for the per-character timeline. */
-data class ReviewEntry(
-    val atMs: Long,
-    val grade: Int,
-    val intervalDays: Float,
-    val elapsedMs: Long,
-    val task: String = "WRITE",
-    val strokes: Int = 0,
-    val reason: String = "",
-)
-
-/** A personal memory hook for one character in one script. */
-data class MnemonicEntry(
-    val mode: String,
-    val character: String,
-    val part1: String = "",
-    val part2: String = "",
-    val part3: String = "",
-    val person: String = "",
-    val place: String = "",
-    val action: String = "",
-    val story: String = "",
-    val strength: Int = 3,
-    val updatedAtMs: Long = 0,
-) {
-    fun hasContent(): Boolean = listOf(part1, part2, part3, person, place, action, story)
-        .any { it.isNotBlank() }
-}
-
-/** One reusable person, place, or action in the learner's palace. */
-data class PalacePeg(
-    val mode: String,
-    val kind: String,
-    val label: String,
-    val note: String = "",
-    val updatedAtMs: Long = 0,
-)
-
 /** How one review type is going over a window. */
 data class TaskStat(
     val reviews: Int,
@@ -231,7 +188,7 @@ data class ReviewUndo(
  * from read-only content, so content updates never touch progress.
  */
 class ProgressStore(private val context: Context) :
-    SQLiteOpenHelper(context, "bihua_progress.db", null, SCHEMA_VERSION) {
+    SQLiteOpenHelper(context, "bihua_progress.db", null, SCHEMA_VERSION), QuestProgressStore {
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -751,7 +708,7 @@ class ProgressStore(private val context: Context) :
         )
     }
 
-    suspend fun spellQuestMet(mode: String): Set<String> = withContext(Dispatchers.IO) {
+    override suspend fun spellQuestMet(mode: String): Set<String> = withContext(Dispatchers.IO) {
         val out = linkedSetOf<String>()
         readableDatabase.rawQuery(
             "SELECT character FROM spell_quest_met WHERE mode = ? ORDER BY met_at",
@@ -763,7 +720,7 @@ class ProgressStore(private val context: Context) :
     }
 
     /** Returns true when this character was not in the book before. */
-    suspend fun markSpellQuestMet(mode: String, character: String): Boolean =
+    override suspend fun markSpellQuestMet(mode: String, character: String): Boolean =
         withContext(Dispatchers.IO) {
             if (character.isBlank()) return@withContext false
             val values = ContentValues().apply {
@@ -776,14 +733,14 @@ class ProgressStore(private val context: Context) :
             ) != -1L
         }
 
-    suspend fun spellQuestChapter(mode: String): Int = withContext(Dispatchers.IO) {
+    override suspend fun spellQuestChapter(mode: String): Int = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery(
             "SELECT chapter FROM spell_quest_road WHERE mode = ?",
             arrayOf(mode),
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 1 }
     }
 
-    suspend fun saveSpellQuestChapter(mode: String, chapter: Int) = withContext(Dispatchers.IO) {
+    override suspend fun saveSpellQuestChapter(mode: String, chapter: Int) = withContext(Dispatchers.IO) {
         val values = ContentValues().apply {
             put("mode", mode)
             put("chapter", chapter.coerceAtLeast(1))

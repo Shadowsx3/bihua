@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -64,8 +63,6 @@ import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.spellbook.Spell
 import com.bassmd.bihua.spellbook.SpellCategories
-import com.bassmd.bihua.spellbook.Spellbook
-import com.bassmd.bihua.spellbook.load
 import com.bassmd.bihua.ui.FoldState
 import com.bassmd.bihua.ui.LocalFoldState
 import com.bassmd.bihua.ui.appNavigationBarsPadding
@@ -182,6 +179,7 @@ private fun rememberGrimoireInk(darkOverride: Boolean? = null): GrimoireInk {
 fun GrimoireScreen(
     mode: StudyMode,
     characters: List<CharacterEntry>,
+    spells: List<Spell>,
     /** Characters already met in the quest; shown with a small star. */
     met: Set<String> = emptySet(),
     /** The app's resolved theme; null falls back to the composition-local palette. */
@@ -191,10 +189,6 @@ fun GrimoireScreen(
     onPick: ((Spell) -> Unit)? = null,
 ) {
     val ink = rememberGrimoireInk(dark)
-    val context = LocalContext.current
-    val spells = remember(mode) {
-        Spellbook.forScript(Spellbook.load(context), mode.name)
-    }
     val byGlyph = remember(characters) {
         characters.associateBy { it.character }
     }
@@ -1114,17 +1108,4 @@ private fun familyName(family: String): String = when (family) {
     "soul" -> "Soul"
     "ward" -> "Ward"
     else -> family.replaceFirstChar { it.uppercase() }
-}
-
-internal fun chapterColor(category: String) = when (category) {
-    "Tides" -> Sky
-    "Flame" -> Peach
-    "Sky" -> Lilac
-    "Ground" -> Mint
-    "Creatures" -> Butter
-    "Craft" -> Rose
-    "Mind" -> Gem
-    "Time" -> Coral
-    "Arcana" -> Color(0xFFE879F9)
-    else -> Color(0xFF94A3B8)
 }

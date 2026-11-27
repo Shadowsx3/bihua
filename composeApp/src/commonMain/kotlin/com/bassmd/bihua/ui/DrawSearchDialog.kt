@@ -48,7 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.bassmd.bihua.ai.InkRecognitionService
+import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.ink.InkState
@@ -72,21 +72,17 @@ fun DrawSearchDialog(
     mode: StudyMode,
     brush: BrushConfig,
     allowFinger: Boolean = false,
-    recognitionService: InkRecognitionService? = null,
+    recognitionService: InkReader? = null,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    // Use the app reader when it is available so readiness and download state
-    // are shared with the rest of the app.
-    val recognizer = recognitionService ?: remember { InkRecognitionService() }
+    // Use the app reader so readiness and download state are shared with the
+    // rest of the app.
+    val recognizer = recognitionService
     val ink = remember { InkState() }
     var result by remember { mutableStateOf<RecognitionResult?>(null) }
     var busy by remember { mutableStateOf(false) }
-
-    DisposableEffect(recognizer) {
-        onDispose { if (recognitionService == null) recognizer.close() }
-    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -148,15 +144,10 @@ fun DrawSearchDialog(
                             if (ink.strokes.isEmpty() || busy) return@TextButton
                             busy = true
                             scope.launch {
-                                result = if (recognizer.canReadNow(mode)) {
+                                result = if (recognizer != null && recognizer.canReadNow(mode)) {
                                     recognizer.recognize(ink.strokes.toList(), mode)
                                 } else {
-                                    RecognitionResult(
-                                        emptyList(),
-                                        false,
-                                        preparing = com.bassmd.bihua.ai.ModelDownloads
-                                            .activeModes.contains(mode),
-                                    )
+                                    RecognitionResult(emptyList(), false)
                                 }
                                 busy = false
                             }

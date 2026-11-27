@@ -1,7 +1,6 @@
 package com.bassmd.bihua.ai
 
 import com.bassmd.bihua.content.StudyMode
-import java.text.Normalizer
 
 /** One raw candidate from the recognizer, before it is shown to the learner. */
 data class InkCandidate(val text: String, val score: Float?)
@@ -22,7 +21,7 @@ object RecognitionSanitizer {
         val script = targetScript(target, mode)
         val cleaned = candidates.mapNotNull { candidate ->
             val text = clean(candidate.text) ?: return@mapNotNull null
-            val codePoint = text.codePointAt(0)
+            val codePoint = text[0].code
             if (!script.allows(codePoint)) return@mapNotNull null
             text to (candidate.score ?: Float.NEGATIVE_INFINITY)
         }
@@ -50,8 +49,8 @@ object RecognitionSanitizer {
         word: String,
         mode: StudyMode,
     ): List<String> {
-        val cleanWord = Normalizer.normalize(word, Normalizer.Form.NFC).trim()
-        val maxLength = cleanWord.codePointCount(0, cleanWord.length).coerceAtLeast(1)
+        val cleanWord = word.trim()
+        val maxLength = cleanWord.length.coerceAtLeast(1)
         val allowed = wordScript(cleanWord, mode)
         val cleaned = candidates.mapNotNull { candidate ->
             val text = cleanWordCandidate(candidate.text, allowed, maxLength)
@@ -73,15 +72,11 @@ object RecognitionSanitizer {
 
     /** Trim, normalize, and keep exactly one visible code point. */
     private fun clean(raw: String): String? {
-        var text = Normalizer.normalize(raw, Normalizer.Form.NFC)
-        text = text.filterNot { it == '\uFE0E' || it == '\uFE0F' || it == '\u200D' || it == '\u200B' }
-        text = text.trim()
-        if (text.isEmpty()) return null
-        if (text.any { it.isWhitespace() || it.isISOControl() }) return null
-        if (text.codePointCount(0, text.length) != 1) return null
-        val codePoint = text.codePointAt(0)
-        if (Character.isISOControl(codePoint)) return null
-        if (Character.getType(codePoint) == Character.FORMAT.toInt()) return null
+        val text = raw
+            .filterNot { it == '\uFE0E' || it == '\uFE0F' || it == '\u200D' || it == '\u200B' }
+            .trim()
+        if (text.length != 1) return null
+        if (text[0].isWhitespace() || text[0].isISOControl()) return null
         return text
     }
 
@@ -95,18 +90,13 @@ object RecognitionSanitizer {
         allowed: ScriptSet,
         maxLength: Int,
     ): String? {
-        val text = Normalizer.normalize(raw, Normalizer.Form.NFC)
         val out = StringBuilder()
         var count = 0
-        var index = 0
-        while (index < text.length) {
-            val codePoint = text.codePointAt(index)
-            index += Character.charCount(codePoint)
-            if (Character.isISOControl(codePoint)) continue
-            if (Character.getType(codePoint) == Character.FORMAT.toInt()) continue
-            if (Character.isWhitespace(codePoint)) continue
-            if (!allowed.allows(codePoint)) continue
-            out.appendCodePoint(codePoint)
+        raw.forEach { char ->
+            val codePoint = char.code
+            if (char.isISOControl() || char.isWhitespace()) return@forEach
+            if (!allowed.allows(codePoint)) return@forEach
+            out.append(char)
             count++
         }
         if (count == 0 || count > maxLength) return null
@@ -117,10 +107,8 @@ object RecognitionSanitizer {
         var hasHan = false
         var hasKana = false
         var hasHangul = false
-        var index = 0
-        while (index < word.length) {
-            val codePoint = word.codePointAt(index)
-            index += Character.charCount(codePoint)
+        word.forEach { char ->
+            val codePoint = char.code
             hasHan = hasHan || isHan(codePoint)
             hasKana = hasKana || isKana(codePoint)
             hasHangul = hasHangul || isHangul(codePoint)
@@ -152,15 +140,14 @@ object RecognitionSanitizer {
             KANA -> isKana(codePoint)
             HAN_OR_KANA -> isHan(codePoint) || isKana(codePoint)
             HANGUL_OR_HAN -> isHangul(codePoint) || isHan(codePoint)
-            ANY -> !Character.isISOControl(codePoint)
+            ANY -> codePoint !in 0..0x1F
         }
     }
 
     private fun targetScript(target: String?, mode: StudyMode): ScriptSet {
         val codePoint = target
-            ?.codePointCount(0, target.length)
-            ?.takeIf { it == 1 }
-            ?.let { target.codePointAt(0) }
+            ?.takeIf { it.length == 1 }
+            ?.let { it[0].code }
         if (codePoint != null) {
             return when {
                 isHangul(codePoint) -> ScriptSet.HANGUL

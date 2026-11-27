@@ -1,4 +1,4 @@
-platform :ios, '16.0'
+platform :ios, '18.0'
 
 # ML Kit ships on iOS as a CocoaPod. Gradle builds BihuaKit only; Xcode
 # compiles Swift against the pod. No KMP CocoaPods plugin, so there is no
@@ -24,10 +24,10 @@ end
 
 post_install do |installer|
   # Xcode 27 refuses pods that still declare iOS 9-12 deployment targets.
-  # Bihua's floor is iOS 16, so lift every pod to it.
+  # Bihua's floor is iOS 18, so lift every pod to it.
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '18.0'
     end
   end
 end

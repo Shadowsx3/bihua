@@ -1,6 +1,15 @@
 package com.bassmd.bihua.practice
 
+import androidx.compose.ui.graphics.Color
 import com.bassmd.bihua.spellbook.SpellFamilies
+import com.bassmd.bihua.ui.theme.Butter
+import com.bassmd.bihua.ui.theme.Coral
+import com.bassmd.bihua.ui.theme.Gem
+import com.bassmd.bihua.ui.theme.Lilac
+import com.bassmd.bihua.ui.theme.Mint
+import com.bassmd.bihua.ui.theme.Peach
+import com.bassmd.bihua.ui.theme.Rose
+import com.bassmd.bihua.ui.theme.Sky
 
 /**
  * The first word of a gloss, for the word on the scroll: "horse; to get on" reads
@@ -96,3 +105,17 @@ internal fun definitionGloss(
 /** The family shown on the result card: a book pick, the cast, then the scene spell. */
 internal fun activeFamily(picked: String?, cast: String, scene: String): String =
     picked ?: cast.ifEmpty { scene }
+
+
+internal fun chapterColor(category: String) = when (category) {
+    "Tides" -> Sky
+    "Flame" -> Peach
+    "Sky" -> Lilac
+    "Ground" -> Mint
+    "Creatures" -> Butter
+    "Craft" -> Rose
+    "Mind" -> Gem
+    "Time" -> Coral
+    "Arcana" -> Color(0xFFE879F9)
+    else -> Color(0xFF94A3B8)
+}

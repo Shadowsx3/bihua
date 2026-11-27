@@ -54,9 +54,9 @@ Avoid 18+: several regions now block 18+ downloads without adult confirmation.
 | Support URL | `https://shadowsx3.github.io/bihua/support.html` | support page |
 | Marketing URL | `https://shadowsx3.github.io/bihua/` | landing page |
 | Data collected by the developer | None. No name, photo, account, developer analytics, or ads. | Architecture; `docs/compliance.md` |
-| Third-party SDK collection | None in the first iOS build. ML Kit is not linked; no model download. | Podfile, build phase |
-| Data linked to the user | No. No account and no identity link. | App Privacy answers |
-| App Privacy answer | **Data Not Collected.** Do not select Diagnostics for iOS 1.0. Revisit if a later build links ML Kit. | App Privacy answers |
+| Third-party SDK collection | Google ML Kit Digital Ink: on-device recognition, optional model download, and limited SDK diagnostics/usage data. | Podfile, build phase |
+| Data linked to the user | No. No account, no identity link, and the SDK data is not linked to the learner. | App Privacy answers |
+| App Privacy answer | **Yes** → Diagnostics (Other Diagnostic Data), Identifiers (Device ID), Usage Data (Product Interaction, Other Usage Data); not linked, not tracking; App Functionality + Analytics. | App Privacy answers |
 | Tracking | No; no advertising identifier, no ATT prompt | `PrivacyInfo.xcprivacy` (`NSPrivacyTracking=false`) |
 | Tracking domains | None | manifest |
 | Privacy manifest | Shipped at `iosApp/Bihua/PrivacyInfo.xcprivacy`; the ML Kit pods ship their own | build bundle |
@@ -88,20 +88,22 @@ Avoid 18+: several regions now block 18+ downloads without adult confirmation.
    and it is ready.
 2. The first launch works fully offline: reach Home, tap Learn 5 new, write on
    the ink pad, reveal the reference, and grade the attempt.
-3. The first iOS build uses self-grading against the reference. There is no
-   handwriting-model download and no ML Kit reader in this build, so nothing is
-   sent to Google from the app itself.
-4. Local sync, home-screen widgets, foldable layouts, PDF reports, and crash
-   attachment are absent from this build, not shown as "Android only" inside
-   the app. The deferred WidgetKit code is not an Xcode target.
+3. The iOS build uses the ML Kit reader for handwriting evidence and still
+   leaves the grade to the learner. The model downloads about 20 MB per script;
+   the app works without it. ML Kit's limited SDK diagnostics are declared in
+   App Privacy and the live policy.
+4. Local sync, home-screen widgets, foldable layouts, and crash attachment are
+   absent from this build, not shown as "Android only" inside the app. The
+   deferred WidgetKit code is not an Xcode target.
 5. The app is universal: test on iPhone and iPad, portrait and landscape. The
    profile uses drawn pet looks and asks for no personal data.
 6. Mature dictionary glosses are off by default and gated behind a
    confirmation; the rating is 16+.
 7. Privacy policy: https://shadowsx3.github.io/bihua/privacy.html
    Choices: https://shadowsx3.github.io/bihua/privacy.html#rights
-8. App Privacy: **Data Not Collected**. The first iOS build does not link ML
-   Kit and downloads no model. Android separately declares ML Kit diagnostics.
+8. App Privacy: **Yes → Diagnostics, Identifiers, Usage Data**, not linked and
+   not tracking, for App Functionality and Analytics. Android declares the same
+   ML Kit SDK data in Play Data safety.
 
 ## Screenshots and artwork
 

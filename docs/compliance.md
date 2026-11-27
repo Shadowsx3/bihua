@@ -5,11 +5,12 @@ document that proves them, and the checks that still need a person. The
 automated part is `make compliance`; the manual part is listed at the end.
 
 Status: Android 1.1.2 is built and held until iOS is submitted. The iOS client
-is a working study app: onboarding, real content, persisted FSRS progress,
-review, Characters, Dictionary, Practice, Word practice, Progress, Settings,
-study lists, speech, reminders, and JSON backup export/import. Widgets, sync,
-PDF, spell quest, compare, the ML Kit reader, and sounds are absent. The iOS 1.0
-binary does not link ML Kit, so App Privacy is **Data Not Collected**.
+is a full study app: onboarding, real content, persisted FSRS progress, the
+Android lesson and practice screens, word practice, the spell quest and
+grimoire, Characters, Dictionary, Progress and PDFs, Compare, Settings, study
+lists, speech, sounds, reminders, JSON backup, and the ML Kit reader. Widgets,
+sync, and foldables are deliberately out. The iOS binary links ML Kit, so App
+Privacy is **Yes → Diagnostics, Identifiers, and Usage Data**.
 
 ## Product facts (both stores)
 
@@ -45,19 +46,27 @@ binary does not link ML Kit, so App Privacy is **Data Not Collected**.
 
 ## App Store
 
-**App Store Connect → App Privacy → Data Collection: choose “No, we do not
-collect data from this app” for the first iOS build.** The binary contains no
-ML Kit pod, no analytics SDK, no ads, no account, and no tracking. The policy
-must say the same thing (it does: the iOS 1.0 build does not include ML Kit).
-If a later build links ML Kit, change the answer to Yes → Diagnostics, not
-linked, not tracking, purposes App Functionality and Analytics, and update the
-policy in the same release.
+**App Store Connect → App Privacy → Data Collection: choose “Yes, we collect
+data from this app.”** The linked ML Kit pod reports limited SDK diagnostics.
+Declare, all **not linked to the user** and **not used for tracking**, with
+purposes **App Functionality** and **Analytics**:
+
+- **Diagnostics → Other Diagnostic Data** — device model/OS, app version,
+  performance, API configuration, feature events, and error codes.
+- **Identifiers → Device ID** — the per-installation SDK identifier.
+- **Usage Data → Product Interaction** — feature initializations, model
+  downloads, recognition events, and configured recognition languages.
+- **Usage Data → Other Usage Data** — the remaining SDK configuration and
+  error metadata.
+
+The live policy says the same thing. The app has no account, analytics SDK,
+ads, or tracking, and no developer server receives the diagnostics.
 
 
 | Requirement | Answer | Proof |
 |---|---|---|
 | Privacy policy | Same page, iOS-aware | `PRIVACY.md`, `docs/privacy.html` |
-| App Privacy | **Data Not Collected.** The iOS 1.0 build does not link ML Kit, has no account, analytics, ads, or tracking. Android separately declares ML Kit **Diagnostics** in Play Data safety. | `docs/ios-app-store-checklist.md`, `PRIVACY.md` |
+| App Privacy | **Yes → Diagnostics, Identifiers, Usage Data**, not linked, not tracking, App Functionality + Analytics, through ML Kit only. No developer collection, account, ads, or tracking. Android declares the same SDK diagnostics in Play Data safety. | `docs/ios-app-store-checklist.md`, `PRIVACY.md` |
 | Privacy manifest | `PrivacyInfo.xcprivacy`, tracking false; user defaults, file timestamps, disk space, boot time | Built bundle, `make compliance` |
 | Dynamic Type | All twelve content-size categories, xS to AX5, live update | `IosDynamicType`, `iosSimulatorArm64Test`, Home screenshot at Accessibility Large |
 | Pointer / trackpad | Indirect input events on | `Info.plist`, `make compliance` |

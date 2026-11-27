@@ -57,7 +57,7 @@ fun DrawScope.drawGuideLine(
     points: List<Offset>,
     color: Color,
     width: Float,
-    taper: (Float) -> Float = { 0.55f + 0.45f * kotlin.math.sin(Math.PI.toFloat() * it) },
+    taper: (Float) -> Float = { 0.55f + 0.45f * kotlin.math.sin(kotlin.math.PI.toFloat() * it) },
 ) {
     drawBrushStroke(points = points, widthAt = { t -> width * taper(t) }, color = color, alpha = 0.90f)
     drawBrushStroke(
@@ -74,7 +74,7 @@ fun DrawScope.drawGuideLine(
  */
 fun calligraphyTaper(t: Float): Float {
     val position = t.coerceIn(0f, 1f)
-    val body = 0.55f + 0.45f * kotlin.math.sin(Math.PI.toFloat() * position).pow(0.35f)
+    val body = 0.55f + 0.45f * kotlin.math.sin(kotlin.math.PI.toFloat() * position).pow(0.35f)
     val entry = 0.84f + 0.16f * (position / 0.12f).coerceIn(0f, 1f)
     val exit = 0.80f + 0.20f * ((1f - position) / 0.16f).coerceIn(0f, 1f)
     return body * entry * exit

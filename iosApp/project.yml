@@ -2,7 +2,7 @@ name: Bihua
 options:
   bundleIdPrefix: com.bassmd
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "18.0"
   createIntermediateGroups: true
 
 settings:
@@ -64,6 +64,8 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           cd "$SRCROOT/.."
+          # Xcode GUI does not inherit the shell that has JDK 17 on PATH.
+          . scripts/env.sh
           case "$SDK_NAME" in
             iphoneos*)
               if [ "$CONFIGURATION" = "Release" ]; then
@@ -81,6 +83,14 @@ targets:
               ;;
           esac
           ./gradlew "$TASK" --console=plain
+          case "$SDK_NAME" in
+            iphoneos*) ARCH=iosArm64 ;;
+            *) ARCH=iosSimulatorArm64 ;;
+          esac
+          CONFIG=debug
+          [ "$CONFIGURATION" = "Release" ] && CONFIG=release
+          python3 scripts/patch-kotlin-header.py \
+            "composeApp/build/bin/$ARCH/${CONFIG}Framework/BihuaKit.framework/Headers/BihuaKit.h"
 
   BihuaUITests:
     type: bundle.ui-testing

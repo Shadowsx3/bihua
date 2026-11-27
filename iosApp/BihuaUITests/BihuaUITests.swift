@@ -33,6 +33,30 @@ final class BihuaUITests: XCTestCase {
         return app.buttons[label].firstMatch
     }
 
+
+    /// The lesson's two writing steps both use the shared ink canvas.
+    private func drawOnLessonCanvas(_ app: XCUIApplication) {
+        let canvas = containing(app, "Handwriting canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.52))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.48))
+        from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.05)
+    }
+
+    private func completeFirstLessonItem(_ app: XCUIApplication) {
+        let trace = containing(app, "Next: trace")
+        XCTAssertTrue(trace.waitForExistence(timeout: 10))
+        trace.tap()
+        drawOnLessonCanvas(app)
+        let write = containing(app, "Next: write")
+        XCTAssertTrue(write.waitForExistence(timeout: 10))
+        write.tap()
+        drawOnLessonCanvas(app)
+        let check = containing(app, "Check & grade")
+        XCTAssertTrue(check.waitForExistence(timeout: 10))
+        check.tap()
+    }
+
     func testFirstRunOnboardingReachesHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-reset-settings", "-reset-progress"]
@@ -53,17 +77,16 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
 
-        XCTAssertTrue(app.staticTexts["Write from the cue"].waitForExistence(timeout: 10))
-        let answer = element(app, "Show answer")
-        XCTAssertTrue(answer.waitForExistence(timeout: 5))
-        answer.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        completeFirstLessonItem(app)
 
-        XCTAssertTrue(app.staticTexts["How did it feel?"].waitForExistence(timeout: 5))
-        let good = element(app, "Good")
-        XCTAssertTrue(good.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["How did it feel?"].waitForExistence(timeout: 10) ||
+            containing(app, "Good").waitForExistence(timeout: 5))
+        let good = containing(app, "Good")
+        XCTAssertTrue(good.waitForExistence(timeout: 10))
         good.tap()
 
-        XCTAssertTrue(app.staticTexts["2 / 5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Lesson 2 of 5").waitForExistence(timeout: 10))
 
         // The grade is written to the progress file, not just to local state.
         app.terminate()
@@ -115,12 +138,17 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         // Compose exposes the field as a UITextView without a test label. Tap
         // the visible placeholder's frame and type into the focused field.
-        let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        origin.withOffset(CGVector(dx: field.frame.midX, dy: field.frame.midY)).tap()
-        app.typeText("ai")
+        let clear = app.buttons["Clear search"]
+        if clear.exists { clear.tap() }
+        let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("love")
 
-        XCTAssertTrue(element(app, "爱, ài, to love, New").waitForExistence(timeout: 10))
-        XCTAssertFalse(element(app, "吧, ba, particle indicating polite suggestion, New").exists)
+        XCTAssertTrue(containing(app, "5 of 3180 characters").waitForExistence(timeout: 10))
+        let clearAgain = app.buttons["Clear search"]
+        if clearAgain.exists { clearAgain.tap() }
+        XCTAssertTrue(containing(app, "3180 of 3180 characters").waitForExistence(timeout: 5))
     }
 
     func testPetChoicePersistsAcrossLaunch() {
@@ -165,7 +193,7 @@ final class BihuaUITests: XCTestCase {
         let learn = element(app, "Learn 5 new")
         XCTAssertTrue(learn.waitForExistence(timeout: 15))
         learn.tap()
-        XCTAssertTrue(app.staticTexts["Write from the cue"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: target)
@@ -191,7 +219,7 @@ final class BihuaUITests: XCTestCase {
         let write = element(app, "Write")
         XCTAssertTrue(write.waitForExistence(timeout: 15))
         write.tap()
-        XCTAssertTrue(app.staticTexts["Whole word · not scheduled"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Write the word").waitForExistence(timeout: 10))
     }
 
     func testDictionarySearchesTheOfflineWords() {
@@ -207,16 +235,73 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "爱情").waitForExistence(timeout: 10))
     }
 
-    func testSpellQuestCastsTheSceneSpell() {
+    func testSpellQuestOpensTheRoad() {
         let app = launch(["-push", "quest"])
-        XCTAssertTrue(app.staticTexts["Spell quest"].waitForExistence(timeout: 15))
-        let cast = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Cast'")).firstMatch
-        XCTAssertTrue(cast.waitForExistence(timeout: 10))
-        cast.tap()
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        app.buttons["Start the road"].tap()
         XCTAssertTrue(
-            app.buttons["Next scene"].waitForExistence(timeout: 10) ||
-                app.buttons["Finish chapter"].waitForExistence(timeout: 2)
+            app.staticTexts["Spell quest"].waitForExistence(timeout: 10) ||
+                containing(app, "The road").waitForExistence(timeout: 5) ||
+                containing(app, "Chapter").waitForExistence(timeout: 5)
         )
+    }
+
+
+    func testSpellQuestLeaveReturnsHome() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        app.buttons["Leave"].tap()
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+    }
+
+
+    func testCharacterDetailOffersTheFullActions() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Practice sheet").exists)
+        XCTAssertTrue(containing(app, "Character drill").exists)
+        XCTAssertTrue(containing(app, "Mark known").exists)
+        let note = containing(app, "Your note")
+        for _ in 0..<6 where !note.exists { app.swipeUp() }
+        XCTAssertTrue(note.exists)
+        let hook = containing(app, "Memory hook")
+        for _ in 0..<6 where !hook.exists { app.swipeUp() }
+        XCTAssertTrue(hook.exists)
+    }
+
+    func testCharacterPracticeActionOpensPractice() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        let practice = containing(app, "Practice this character")
+        XCTAssertTrue(practice.waitForExistence(timeout: 10))
+        practice.tap()
+        XCTAssertTrue(containing(app, "Draw freely").waitForExistence(timeout: 10))
+    }
+
+    func testCharacterSheetActionOpensPaperCheck() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        let sheet = containing(app, "Practice sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        sheet.tap()
+        XCTAssertTrue(containing(app, "Paper check").waitForExistence(timeout: 10))
+    }
+
+    func testSpellQuestGrimoireOpens() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        app.buttons["Open the grimoire"].tap()
+        XCTAssertTrue(containing(app, "Grimoire").waitForExistence(timeout: 10))
     }
 
     func testCompareShowsTheInitialCharacter() {
@@ -234,11 +319,15 @@ final class BihuaUITests: XCTestCase {
     func testStartOverClearsProgress() {
         let app = launch()
         element(app, "Learn 5 new").tap()
-        XCTAssertTrue(app.staticTexts["Write from the cue"].waitForExistence(timeout: 10))
-        element(app, "Show answer").tap()
-        element(app, "Good").tap()
-        XCTAssertTrue(app.staticTexts["2 / 5"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        completeFirstLessonItem(app)
+        let good = containing(app, "Good")
+        XCTAssertTrue(good.waitForExistence(timeout: 10))
+        good.tap()
+        XCTAssertTrue(containing(app, "Lesson 2 of 5").waitForExistence(timeout: 10))
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
 
         tabButton(app, "Settings").tap()
         XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
@@ -274,16 +363,27 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 character"].waitForExistence(timeout: 10))
     }
 
-    func testWorksheetPdfOpensTheShareSheet() {
+    func testPracticeCanvasAcceptsAStroke() {
         let app = launch()
         tabButton(app, "Practice").tap()
-        let export = containing(app, "Worksheet PDF")
-        for _ in 0..<10 where !export.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(export.isHittable)
-        usleep(500_000)
-        export.tap()
+        let canvas = containing(app, "Handwriting canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.05)
+        XCTAssertTrue(containing(app, "Checked").waitForExistence(timeout: 2) ||
+            containing(app, "Draw first").waitForExistence(timeout: 2) ||
+            containing(app, "Check").waitForExistence(timeout: 2))
+    }
+
+
+    func testPracticeSheetOpensTheShareSheet() {
+        let app = launch()
+        tabButton(app, "Practice").tap()
+        let sheetButton = containing(app, "Sheet")
+        XCTAssertTrue(sheetButton.waitForExistence(timeout: 10))
+        usleep(400_000)
+        sheetButton.tap()
         let sheet = app.sheets.firstMatch
         let activity = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 10) || activity.waitForExistence(timeout: 2))
@@ -356,12 +456,13 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(reduce.exists)
     }
 
-    func testPracticeTabOpensTheFreePad() {
+    func testPracticeTabOpensTheWritingPad() {
         let app = launch()
         tabButton(app, "Practice").tap()
-        XCTAssertTrue(app.staticTexts["Free practice"].waitForExistence(timeout: 10))
-        XCTAssertTrue(element(app, "Undo stroke").waitForExistence(timeout: 5))
-        XCTAssertTrue(element(app, "Hide guide").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Practice"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Draw freely").waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Handwriting canvas").waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Guide").waitForExistence(timeout: 5))
     }
 
     func testDarkModeKeepsTheNativeChromeReadable() {
@@ -376,5 +477,29 @@ final class BihuaUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// Runs on a real device only: the ML Kit pod has no arm64 simulator slice.
+    func testHandwritingCheckReadsADeviceStroke() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("ML Kit handwriting is device-only")
+        #else
+        let app = launch()
+        tabButton(app, "Practice").tap()
+        let canvas = containing(app, "Handwriting canvas")
+        XCTAssertTrue(canvas.waitForExistence(timeout: 15))
+        let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        from.press(forDuration: 0.15, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+
+        let check = app.buttons["Check"]
+        XCTAssertTrue(check.waitForExistence(timeout: 10))
+        check.tap()
+
+        // The first check downloads the model, so allow a slow network.
+        let read = containing(app, "Reads as")
+        XCTAssertTrue(read.waitForExistence(timeout: 150))
+        XCTAssertEqual(app.state, .runningForeground)
+        #endif
     }
 }

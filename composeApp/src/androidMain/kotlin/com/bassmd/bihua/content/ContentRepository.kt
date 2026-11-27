@@ -17,10 +17,10 @@ import java.nio.ByteOrder
  * Read-only content. Progress never lives in this database, so a content update
  * can replace it without touching a learner's cards.
  */
-interface ContentRepository {
+interface ContentRepository : GuideSource, VariantSource {
     suspend fun characters(mode: StudyMode): List<CharacterEntry>
     suspend fun find(id: String): CharacterEntry?
-    suspend fun variants(character: String): Set<String>
+    override suspend fun variants(character: String): Set<String>
 
     /**
      * The same calendar day and mode return the same word for every learner,
@@ -35,7 +35,7 @@ interface ContentRepository {
 
     suspend fun words(characterId: String, includeMature: Boolean = false): List<WordContext>
     suspend fun word(mode: StudyMode, word: String): WordContext?
-    suspend fun guide(characterId: String): CharacterGuide?
+    override suspend fun guide(characterId: String): CharacterGuide?
     suspend fun sharedModes(characterId: String): List<StudyMode>
     suspend fun meta(character: String): CharacterMeta?
     suspend fun family(character: String, mode: StudyMode, limit: Int = 24): CharacterFamily?
@@ -246,10 +246,7 @@ class SqliteContentRepository(
     }
 
     override suspend fun guide(characterId: String): CharacterGuide? = withContext(Dispatchers.IO) {
-        val groupId = database.rawQuery(
-            "SELECT glyph_group_id FROM character WHERE id=?",
-            arrayOf(characterId),
-        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: return@withContext null
+        val groupId = characterId
 
         database.rawQuery(
             "SELECT points, path, path_source FROM glyph_stroke WHERE glyph_group_id=? ORDER BY idx",

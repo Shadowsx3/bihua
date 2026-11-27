@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -21,7 +22,7 @@ import androidx.compose.ui.unit.dp
 val LocalEdgeToEdge = staticCompositionLocalOf { false }
 
 @Composable
-fun Modifier.appStatusBarsPadding(): Modifier =
+actual fun Modifier.appStatusBarsPadding(): Modifier =
     if (LocalEdgeToEdge.current) statusBarsPadding() else this
 
 /**
@@ -29,10 +30,15 @@ fun Modifier.appStatusBarsPadding(): Modifier =
  * bar closer to the gesture area without overlapping the system buttons.
  */
 @Composable
-fun Modifier.appNavigationBarsPadding(trim: Dp = 0.dp): Modifier {
+actual fun Modifier.appNavigationBarsPadding(trim: Dp): Modifier {
     if (!LocalEdgeToEdge.current) return this
     val density = LocalDensity.current
     val inset = WindowInsets.navigationBars.getBottom(density)
     val trimmed = (inset - with(density) { trim.roundToPx() }).coerceAtLeast(0)
     return padding(bottom = with(density) { trimmed.toDp() })
+}
+
+@Composable
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    BackHandler(enabled = enabled, onBack = onBack)
 }

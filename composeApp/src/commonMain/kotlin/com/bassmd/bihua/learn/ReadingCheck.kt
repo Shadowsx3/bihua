@@ -4,7 +4,6 @@ import com.bassmd.bihua.content.Hangul
 import com.bassmd.bihua.content.Pinyin
 import com.bassmd.bihua.content.Romaji
 import com.bassmd.bihua.content.StudyMode
-import java.text.Normalizer
 
 data class ReadingCheckResult(
     val correct: Boolean,
@@ -63,15 +62,13 @@ object ReadingCheck {
     }
 
     private fun checkKorean(answers: List<String>, typed: String): ReadingCheckResult {
-        val input = Normalizer.normalize(typed, Normalizer.Form.NFC)
-            .lowercase()
+        val input = typed.lowercase()
             .replace(" ", "")
             .replace("-", "")
             .replace("'", "")
             .replace("’", "")
         val correct = answers.any { raw ->
-            val answer = Normalizer.normalize(raw, Normalizer.Form.NFC)
-                .lowercase()
+            val answer = raw.lowercase()
                 .replace(" ", "")
             input == answer || romanKey(input) == romanKey(Hangul.romanise(answer))
         }

@@ -7,6 +7,8 @@ package com.bassmd.bihua.content
  */
 data class LearnItem(
     val id: String,
+    /** Stable glyph identity used by the shared stroke guides. */
+    val glyphGroupId: String = id,
     val character: String,
     val reading: String,
     val meaning: String,

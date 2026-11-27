@@ -4,6 +4,11 @@
 package com.bassmd.bihua.ui
 
 import kotlinx.datetime.toKotlinLocalDate
+import com.bassmd.bihua.spellbook.PuzzleParts
+import com.bassmd.bihua.spellbook.QuestData
+import com.bassmd.bihua.spellbook.QuestSpell
+import com.bassmd.bihua.spellbook.Spellbook
+import com.bassmd.bihua.spellbook.load
 import com.bassmd.bihua.settings.DayBoundaryJava
 import android.app.Activity
 import android.widget.Toast
@@ -86,6 +91,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bassmd.bihua.content.ContentRepository
 import com.bassmd.bihua.content.LocalContentRepository
+import com.bassmd.bihua.content.LocalGuideSource
+import com.bassmd.bihua.content.LocalVariantSource
 import com.bassmd.bihua.content.SqliteContentRepository
 import com.bassmd.bihua.content.DayActivity
 import com.bassmd.bihua.content.LearnItem
@@ -99,6 +106,9 @@ import com.bassmd.bihua.progress.LocalProgressStore
 import com.bassmd.bihua.progress.ProgressStore
 import com.bassmd.bihua.progress.ReviewUndo
 import com.bassmd.bihua.ai.InkRecognitionService
+import com.bassmd.bihua.audio.Ambient
+import com.bassmd.bihua.audio.QuestSound
+import com.bassmd.bihua.audio.Sfx
 import com.bassmd.bihua.audio.Speech
 import com.bassmd.bihua.backup.BackupArchive
 import com.bassmd.bihua.backup.BackupCodec
@@ -149,8 +159,8 @@ private enum class Tab(
 ) {
     HOME("Home", "Home", Icons.Rounded.Home),
     CHARACTERS("Characters", "Chars", Icons.Rounded.GridView),
-    PROGRESS("Progress", "Stats", Icons.Rounded.Insights),
     PRACTICE("Practice", "Draw", Icons.Rounded.Brush),
+    PROGRESS("Progress", "Stats", Icons.Rounded.Insights),
     SETTINGS("Settings", "More", Icons.Rounded.Settings),
 }
 
@@ -1734,6 +1744,8 @@ fun BihuaApp(
         BihuaBackground {
             CompositionLocalProvider(
                 LocalContentRepository provides repository,
+                LocalGuideSource provides repository,
+                LocalVariantSource provides repository,
                 LocalProgressStore provides progressStore,
             ) {
             CompareScreen(
@@ -1765,10 +1777,15 @@ fun BihuaApp(
     }
 
     BihuaBackground(decorated = !inSession) {
-        CompositionLocalProvider(LocalContentRepository provides repository) {
+        CompositionLocalProvider(
+            LocalContentRepository provides repository,
+            LocalGuideSource provides repository,
+            LocalVariantSource provides repository,
+        ) {
         CompositionLocalProvider(
             LocalPinyinNumbers provides settings.pinyinNumbers,
             LocalHangulRomanization provides settings.showHangulRomanization,
+            com.bassmd.bihua.audio.LocalQuestSound provides ::playCue,
         ) {
         CompositionLocalProvider(LocalProgressStore provides progressStore) {
         if (inSession) {
@@ -1836,6 +1853,10 @@ fun BihuaApp(
                         progressStore.mnemonic(mode.name, character)
                     },
                     onLoadMeta = { character -> repository?.meta(character) },
+                    onLoadWords = { item, mature ->
+                        repository?.words(item.id, mature).orEmpty()
+                    },
+                    onLoadVariants = { character -> repository?.variants(character).orEmpty() },
                     palacePegs = palacePegs,
                     onSaveMnemonic = { entry ->
                         progressStore.saveMnemonic(entry)
@@ -2392,20 +2413,42 @@ fun BihuaApp(
         BackHandler { showQuest = false }
         // The quest is a storybook: it keeps its own light paper even when the
         // app around it is dark, so every card, circle, and page reads the same.
+        val questCharacters = characters.orEmpty()
+        val questSpells = remember(mode) {
+            Spellbook.forScript(Spellbook.load(context), mode.name)
+        }
+        val questParts = remember { PuzzleParts.load(context) }
+        val questData = remember(questCharacters, questSpells, questParts) {
+            QuestData(
+                parts = questParts,
+                spells = questSpells,
+                byGlyph = questCharacters.associate { entry ->
+                    entry.character to QuestSpell(
+                        character = entry.character,
+                        family = questSpells.firstOrNull { it.character == entry.character }?.family.orEmpty(),
+                        reading = entry.reading,
+                        meaning = entry.meaning,
+                    )
+                },
+            )
+        }
         CompositionLocalProvider(LocalBihuaPalette provides LightPalette) {
             com.bassmd.bihua.practice.SpellQuestScreen(
                 mode = mode,
-                characters = characters.orEmpty(),
+                characters = questCharacters,
+                data = questData,
                 reduceMotion = settings.reduceMotion,
                 onSpeak = { text -> speak(text) },
                 onClose = { showQuest = false },
-                repository = repository,
                 // A starting tool; the quest keeps its own copy and never writes back.
                 brush = settings.brush,
                 // Quest pages and the chapter are part of the progress database.
                 progress = progressStore,
                 dark = false,
-                recognitionService = handwriting,
+                reader = handwriting,
+                onSound = ::playCue,
+                onAmbientStart = { Ambient.start() },
+                onAmbientStop = { Ambient.stop() },
             )
         }
     }
@@ -2718,6 +2761,26 @@ private fun AppContent(
     }
 }
 
+
+private fun playCue(cue: QuestSound) {
+    Sfx.play(
+        when (cue) {
+            QuestSound.TICK -> Sfx.Effect.TICK
+            QuestSound.POP -> Sfx.Effect.POP
+            QuestSound.CAST -> Sfx.Effect.CAST
+            QuestSound.WRONG -> Sfx.Effect.WRONG
+            QuestSound.GIFT -> Sfx.Effect.GIFT
+            QuestSound.REVEAL -> Sfx.Effect.REVEAL
+            QuestSound.WALK -> Sfx.Effect.WALK
+            QuestSound.CHAPTER -> Sfx.Effect.CHAPTER
+            QuestSound.TOUR_TALK -> Sfx.Effect.TOUR_TALK
+            QuestSound.CHECK -> Sfx.Effect.CHECK
+            QuestSound.GRADE -> Sfx.Effect.GRADE
+            QuestSound.SESSION -> Sfx.Effect.SESSION
+        },
+    )
+}
+
 /** The content and reading locals every full-screen practice route expects. */
 @Composable
 private fun BihuaLocals(
@@ -2727,9 +2790,12 @@ private fun BihuaLocals(
     content: @Composable () -> Unit,
 ) = CompositionLocalProvider(
     LocalContentRepository provides repository,
+    LocalGuideSource provides repository,
+    LocalVariantSource provides repository,
     LocalProgressStore provides progressStore,
     LocalPinyinNumbers provides settings.pinyinNumbers,
     LocalHangulRomanization provides settings.showHangulRomanization,
+    com.bassmd.bihua.audio.LocalQuestSound provides ::playCue,
     content = content,
 )
 

@@ -275,7 +275,7 @@ fun WorksheetScreen(
     suspend fun optionsFor(export: WorksheetExport): WorksheetOptions {
         val sheet = withContext(Dispatchers.IO) {
             export.characters.map { entry ->
-                val guide = runCatching { repository?.guide(entry.id) }.getOrNull()
+                val guide = runCatching { repository?.guide(entry.glyphGroupId) }.getOrNull()
                 WorksheetCharacter(
                     character = entry.character,
                     reading = Pinyin.display(entry.reading, entry.mode, pinyinNumbers),

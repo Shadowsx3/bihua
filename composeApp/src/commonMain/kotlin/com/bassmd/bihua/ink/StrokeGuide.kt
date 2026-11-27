@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -35,7 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.bassmd.bihua.content.CharacterGuide
 import com.bassmd.bihua.content.GuideStroke
-import com.bassmd.bihua.content.LocalContentRepository
+import com.bassmd.bihua.content.LocalGuideSource
 import com.bassmd.bihua.ui.theme.GuideGreen
 import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +42,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun rememberStrokeGuide(characterId: String?): CharacterGuide? {
-    val repository = LocalContentRepository.current
+    val repository = LocalGuideSource.current
     val guide by produceState<CharacterGuide?>(initialValue = null, characterId, repository) {
         // Clear the previous page at once. A new gift must never draw the last
         // character while its own guide is still decoding.
@@ -51,7 +50,7 @@ fun rememberStrokeGuide(characterId: String?): CharacterGuide? {
         value = if (characterId == null || repository == null) {
             null
         } else {
-            withContext(Dispatchers.IO) { repository.guide(characterId) }
+            withContext(Dispatchers.Default) { repository.guide(characterId) }
         }
     }
     return guide
@@ -515,7 +514,7 @@ private fun DrawScope.drawGuideStroke(
 
 /** Width along a stroke: softer at the ends, fuller in the middle. */
 private fun brushProfile(t: Float): Float =
-    0.36f + 0.64f * kotlin.math.sin(Math.PI.toFloat() * t.coerceIn(0f, 1f)).let {
+    0.36f + 0.64f * kotlin.math.sin(kotlin.math.PI.toFloat() * t.coerceIn(0f, 1f)).let {
         it * it * (3f - 2f * it)
     }
 

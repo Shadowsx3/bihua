@@ -72,8 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.bassmd.bihua.ai.InkRecognitionService
-import com.bassmd.bihua.ai.ModelDownloads
+import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
@@ -137,7 +136,7 @@ fun WordPracticeScreen(
     nextLabel: String = "Next word",
     onAddToList: (() -> Unit)? = null,
     addedToList: Boolean = false,
-    recognitionService: InkRecognitionService? = null,
+    recognitionService: InkReader? = null,
     onBrushChange: (DrawingTool) -> Unit = {},
     onBack: () -> Unit,
 ) {
@@ -150,10 +149,10 @@ fun WordPracticeScreen(
     var round by remember(word.word) { mutableIntStateOf(0) }
     val entry = characters.getOrNull(index) ?: characters.first()
     val ink = remember(word.word, index, round) { InkState() }
-    val player = rememberStrokeOrderPlayer(entry.id)
+    val player = rememberStrokeOrderPlayer(entry.glyphGroupId)
     var showBrushMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val cachedAtOpen = com.bassmd.bihua.ai.ModelDownloads.cachedReady(mode)
+    val cachedAtOpen: Boolean? = null
     var wholeWord by remember(word.word) {
         mutableStateOf(characters.size > 1 && cachedAtOpen == true)
     }
@@ -167,18 +166,13 @@ fun WordPracticeScreen(
     var cluePlaying by remember(word.word) { mutableStateOf(false) }
     val totalClueStrokes = characters.sumOf { it.strokeCount.coerceAtLeast(0) }
     var wordModelReady by remember(word.word, mode) { mutableStateOf(cachedAtOpen) }
-    LaunchedEffect(recognitionService, mode, word.word, ModelDownloads.completed) {
+    LaunchedEffect(recognitionService, mode, word.word) {
         val service = recognitionService
         // The page opens in one-by-one mode immediately; this check runs behind
         // it. A full readiness check is allowed here because it never blocks the
         // page, and a slow first Play Services answer must not hide whole-word
         // mode when the model is actually present.
-        val cached = com.bassmd.bihua.ai.ModelDownloads.cachedReady(mode)
-        val ready = if (cached == true) {
-            true
-        } else {
-            service != null && service.isModelReady(mode)
-        }
+        val ready = service != null && service.isModelReady(mode)
         wordModelReady = ready
         if (!ready && wholeWord) {
             wholeWord = false
@@ -863,7 +857,7 @@ fun WordPracticeScreen(
                                     !service.canReadNow(mode) -> RecognitionResult(
                                         emptyList(),
                                         false,
-                                        preparing = ModelDownloads.stateFor(mode).preparing,
+                                        preparing = false,
                                     )
                                     else -> service.recognizeWord(
                                         wholeInk.strokes.toList(),
@@ -959,7 +953,7 @@ private fun WordGuideCell(
         Spacer(Modifier.size(side))
         return
     }
-    val player = rememberStrokeOrderPlayer(entry.id)
+    val player = rememberStrokeOrderPlayer(entry.glyphGroupId)
     Box(Modifier.size(side), contentAlignment = Alignment.Center) {
         if (showOutline) {
             OutlineGuide(
@@ -1136,5 +1130,4 @@ private fun BrushSwatch(tool: DrawingTool, selected: Boolean) {
 }
 
 private fun normalizeWord(text: String): String =
-    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC)
-        .filter { it.isLetterOrDigit() }
+    text.lowercase().filter { it.isLetterOrDigit() }

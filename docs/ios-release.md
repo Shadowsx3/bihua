@@ -7,13 +7,15 @@ Nothing here uploads by itself; the upload is a separate, confirmed action.
 
 1. `make verify-ui` is green on iPhone and iPad simulators.
 2. `make ios-content-check` is green.
-3. `make compliance` is green; no widget `.appex`, no App Group, no ML Kit in
-   the first build.
+3. `make compliance` is green; no widget `.appex`, no App Group. The archive
+   links the ML Kit digital-ink pod for device handwriting.
 4. The live policy matches the binary:
    - Privacy policy: <https://shadowsx3.github.io/bihua/privacy.html>
    - User privacy choices: <https://shadowsx3.github.io/bihua/privacy.html#rights>
 5. App Store Connect:
-   - **Data Collection:** “No, we do not collect data from this app.”
+   - **Data Collection:** “Yes.” Declare Diagnostics (Other Diagnostic Data),
+     Identifiers (Device ID), and Usage Data (Product Interaction, Other Usage
+     Data), all not linked and not tracking, for App Functionality + Analytics.
    - **Age rating:** 16+ (mature glosses are off by default and gated).
    - Privacy policy URL and choices URL above.
    - Screenshots from `.qa/ios/store/iPhone-17-Pro-Max/` and
@@ -68,6 +70,7 @@ used for review, including a clean install with no network.
 
 ## What not to claim
 
-The first iOS build has no widgets, local sync, foldables, PDF reports, spell
-quest, compare, ML Kit reader, or sounds. The listing and screenshots must not
-show or mention them. Post-1.0 work is tracked in `docs/ios-feature-parity.md`.
+The first iOS build has no widgets, local sync, foldables, or crash attachment.
+It does include the full Android lesson and practice screens, word practice,
+spell quest and grimoire, compare, PDF reports, sounds, and the ML Kit reader.
+Post-1.0 work is tracked in `docs/ios-feature-parity.md`.

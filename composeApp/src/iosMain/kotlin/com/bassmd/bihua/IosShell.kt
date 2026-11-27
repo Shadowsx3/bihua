@@ -32,6 +32,7 @@ import com.bassmd.bihua.content.IosContentRepository
 import com.bassmd.bihua.content.IosGuideRepository
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.WordContext
+import com.bassmd.bihua.platform.IosInkCheck
 import com.bassmd.bihua.platform.IosReminders
 import com.bassmd.bihua.platform.IosSfx
 import com.bassmd.bihua.platform.IosSpeech
@@ -43,29 +44,41 @@ import com.bassmd.bihua.progress.ProgressPdfData
 import com.bassmd.bihua.progress.WorksheetPdfCharacter
 import com.bassmd.bihua.progress.WorksheetPdfData
 import com.bassmd.bihua.progress.PlayerStats
+import com.bassmd.bihua.audio.QuestSound
+import com.bassmd.bihua.content.GuideSource
+import com.bassmd.bihua.content.LocalGuideSource
+import com.bassmd.bihua.content.LocalVariantSource
+import com.bassmd.bihua.content.VariantSource
+import com.bassmd.bihua.platform.IosInkReader
+import com.bassmd.bihua.practice.DrillScreen
+import com.bassmd.bihua.practice.PaperDrillScreen
+import com.bassmd.bihua.practice.SpellQuestScreen
 import com.bassmd.bihua.spellbook.IosQuestRepository
 import com.bassmd.bihua.settings.IosSettingsStore
 import com.bassmd.bihua.settings.IosStudyListStore
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.settings.currentLocalDate
 import com.bassmd.bihua.ui.CharacterDetailOverviewScreen
+import com.bassmd.bihua.ui.CharacterHistoryEntry
 import com.bassmd.bihua.ui.CompareOverviewScreen
-import com.bassmd.bihua.ui.WordPracticeScreen
 import com.bassmd.bihua.ui.CharactersOverviewScreen
 import com.bassmd.bihua.ui.DictionaryOverviewScreen
 import com.bassmd.bihua.ui.LocalHangulRomanization
 import com.bassmd.bihua.ui.LocalPinyinNumbers
 import com.bassmd.bihua.ui.IosOnboardingScreen
-import com.bassmd.bihua.ui.PracticeOverviewScreen
+import com.bassmd.bihua.practice.PracticeScreen
+import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressOverviewScreen
-import com.bassmd.bihua.ui.QuestScreen
-import com.bassmd.bihua.ui.ReviewOverviewScreen
+import com.bassmd.bihua.learn.LearnScreen
+import com.bassmd.bihua.learn.NoRecommender
 import com.bassmd.bihua.ui.SettingsOverviewScreen
 import com.bassmd.bihua.ui.StudyListDetailScreen
 import com.bassmd.bihua.ui.StrokeOrderScreen
 import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.components.BihuaBackground
 import com.bassmd.bihua.ui.theme.BihuaTheme
+import com.bassmd.bihua.ui.theme.LightPalette
+import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import kotlinx.datetime.LocalDate
 
 /** Routes the native tab bar asks the shared shell to render. */
@@ -82,7 +95,7 @@ enum class IosRoute(val id: String) {
     }
 }
 
-private object IosDesk {
+internal object IosDesk {
     val store = IosSettingsStore()
     val content = IosContentRepository()
     val progress = IosProgressStore()
@@ -91,7 +104,32 @@ private object IosDesk {
     val studyLists = IosStudyListStore()
     val guides = IosGuideRepository()
     val quests = IosQuestRepository()
+    fun play(cue: QuestSound) {
+        val effect = when (cue) {
+            QuestSound.TICK -> IosSfx.Effect.TICK
+            QuestSound.POP -> IosSfx.Effect.POP
+            QuestSound.CAST -> IosSfx.Effect.CHECK
+            QuestSound.WRONG -> IosSfx.Effect.WRONG
+            QuestSound.GIFT -> IosSfx.Effect.ADD
+            QuestSound.REVEAL -> IosSfx.Effect.REVEAL
+            QuestSound.WALK -> IosSfx.Effect.TICK
+            QuestSound.CHAPTER -> IosSfx.Effect.SESSION
+            QuestSound.TOUR_TALK -> IosSfx.Effect.TICK
+            QuestSound.CHECK -> IosSfx.Effect.CHECK
+            QuestSound.GRADE -> IosSfx.Effect.GRADE
+            QuestSound.SESSION -> IosSfx.Effect.SESSION
+        }
+        sfx.play(effect)
+    }
+
+    val guideSource: GuideSource = object : GuideSource {
+        override suspend fun guide(characterId: String) = guides.guide(characterId)
+    }
+    val variantSource: VariantSource = object : VariantSource {
+        override suspend fun variants(character: String): Set<String> = emptySet()
+    }
     var pendingWord: WordContext? = null
+    var pendingReviewIds: List<String>? = null
 }
 
 @Composable
@@ -106,6 +144,7 @@ fun IosRouteScreen(
     onOnboardingChanged: (Boolean) -> Unit = {},
     onRenderProgressPdf: (String) -> Unit = {},
     onRenderWorksheetPdf: (String) -> Unit = {},
+    onRequestInkCheck: (String) -> Unit = {},
 ) {
     val route = IosRoute.from(routeId)
     val settings = IosDesk.store.settings
@@ -168,12 +207,29 @@ fun IosRouteScreen(
             if (quest == null) {
                 Loading()
             } else {
-                QuestScreen(
-                    data = quest!!,
-                    onCastSound = { good ->
-                        IosDesk.sfx.play(if (good) IosSfx.Effect.CHECK else IosSfx.Effect.WRONG)
-                    },
-                )
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalPinyinNumbers provides false,
+                    LocalHangulRomanization provides true,
+                    LocalBihuaPalette provides LightPalette,
+                ) {
+                    SpellQuestScreen(
+                        mode = mode,
+                        characters = loaded.orEmpty(),
+                        data = quest!!,
+                        reduceMotion = settings.reduceMotion,
+                        onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                        onClose = onPop,
+                        brush = settings.brush,
+                        progress = IosDesk.progress,
+                        dark = settings.themeMode == ThemeMode.DARK,
+                        reader = reader,
+                        onSound = { cue -> IosDesk.play(cue) },
+
+                    )
+                }
             }
         }
         return
@@ -255,13 +311,109 @@ fun IosRouteScreen(
         }
         return
     }
+    if (routeId?.startsWith("practice/") == true) {
+        val id = routeId.removePrefix("practice/")
+        Themed(settings.themeMode, maxWidth = 1100.dp) {
+            val entry = decorated?.firstOrNull { it.id == id }
+            if (entry == null) {
+                Loading()
+            } else {
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                PracticeScreen(
+                    mode = mode,
+                    characters = decorated.orEmpty(),
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    showStrokeNumbers = settings.showStrokeNumbers,
+                    writingSize = settings.writingSize,
+                    drawingTool = settings.drawingTool,
+                    brush = settings.brush,
+                    allowFinger = settings.allowFingerDrawing,
+                    pinyinNumbers = settings.pinyinNumbers,
+                    guideMode = settings.guideMode,
+                    recognitionService = reader,
+                    initialCharacter = entry,
+                )
+            }
+        }
+        return
+    }
+    if (routeId?.startsWith("paper/") == true) {
+        val id = routeId.removePrefix("paper/")
+        Themed(settings.themeMode, maxWidth = 900.dp) {
+            val entry = decorated?.firstOrNull { it.id == id }
+            if (entry == null) {
+                Loading()
+            } else {
+                PaperDrillScreen(
+                    entries = listOf(entry),
+                    mode = mode,
+                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    speechEnabled = settings.readAloud,
+                    onClose = onPop,
+                )
+            }
+        }
+        return
+    }
+    if (routeId?.startsWith("drill/") == true) {
+        val id = routeId.removePrefix("drill/")
+        Themed(settings.themeMode, maxWidth = 900.dp) {
+            val entry = decorated?.firstOrNull { it.id == id }
+            if (entry == null) {
+                Loading()
+            } else {
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                DrillScreen(
+                    entries = listOf(entry),
+                    mode = mode,
+                    brush = settings.brush,
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    showStrokeNumbers = settings.showStrokeNumbers,
+                    writingSize = settings.writingSize,
+                    allowFinger = settings.allowFingerDrawing,
+                    recognitionService = reader,
+                    onClose = onPop,
+                )
+            }
+        }
+        return
+    }
     if (routeId == "word-practice") {
         Themed(settings.themeMode) {
             val word = IosDesk.pendingWord
-            if (word == null) {
+            val loaded = characters
+            if (word == null || loaded == null) {
                 Loading()
             } else {
-                WordPracticeScreen(word = word, onDone = onPop)
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                val chars = remember(word, loaded) {
+                    loaded
+                        .filter { word.word.contains(it.character) }
+                        .sortedBy { word.word.indexOf(it.character) }
+                }
+                PracticeWordScreen(
+                    word = word,
+                    characters = chars,
+                    mode = mode,
+                    brush = settings.brush,
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    showStrokeNumbers = settings.showStrokeNumbers,
+                    writingSize = settings.writingSize,
+                    allowFinger = settings.allowFingerDrawing,
+                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    speechEnabled = settings.readAloud,
+                    recognitionService = reader,
+                    onBack = onPop,
+                )
             }
         }
         return
@@ -294,18 +446,91 @@ fun IosRouteScreen(
             if (loaded == null) {
                 Loading()
             } else {
-                val sessionCards = remember(loaded) {
-                    IosDesk.progress.dueCards(loaded, settings, limit = 20)
+                val pending = IosDesk.pendingReviewIds
+                val items = remember(loaded, pending) {
+                    loaded
+                        .let { all ->
+                            pending?.let { ids -> all.filter { it.id in ids } }
+                                ?: IosDesk.progress.dueCards(all, settings, limit = 20)
+                        }
+                        .map { entry ->
+                            entry.toLearnItem(IosDesk.progress.stateFor(entry.id)?.reps ?: 0)
+                        }
                 }
-                ReviewOverviewScreen(
-                    cards = sessionCards,
-                    onDone = onPop,
-                    startRevealed = platform.Foundation.NSProcessInfo.processInfo.arguments
-                        .contains("-review-answer"),
-                    onGrade = { entry, grade ->
-                        IosDesk.progress.grade(entry, grade, settings)
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    IosDesk.pendingReviewIds = null
+                }
+                val reader = remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                LearnScreen(
+                    items = items,
+                    mode = mode,
+                    recommender = NoRecommender,
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    showStrokeNumbers = settings.showStrokeNumbers,
+                    writingSize = settings.writingSize,
+                    drawingTool = settings.drawingTool,
+                    brush = settings.brush,
+                    allowFinger = settings.allowFingerDrawing,
+                    showCounters = settings.showCounters,
+                    reduceMotion = settings.reduceMotion,
+                    pronunciationPractice = settings.pronunciationPractice,
+                    meaningPractice = settings.meaningPractice,
+                    writingPractice = settings.writingPractice,
+                    reviewReasonsEnabled = settings.reviewReasonsEnabled,
+                    memoryHooksEnabled = settings.memoryHooksEnabled,
+                    revealWriting = settings.revealWriting,
+                    revealPronunciation = settings.revealPronunciation,
+                    revealMeaning = settings.revealMeaning,
+                    meaningSynonyms = settings.meaningSynonyms,
+                    onlyAgainAndGood = settings.onlyAgainAndGood,
+                    recognitionService = reader,
+                    pinyinNumbers = settings.pinyinNumbers,
+                    guideMode = settings.guideMode,
+                    guideInRecall = settings.guideInRecall,
+                    recallCue = settings.recallCue,
+                    showHangulRomanization = settings.showHangulRomanization,
+                    includeMatureContent = settings.includeMatureContent,
+                    showGradeIntervals = settings.showGradeIntervals,
+                    gradeIntervals = { emptyMap() },
+                    mnemonicMode = settings.mnemonicMode,
+                    sessionOrder = settings.sessionOrder,
+                    sessionProgress = settings.sessionProgress,
+                    resume = IosDesk.progress.session()?.takeIf { state ->
+                        state.mode == mode && state.itemIds.all { id -> items.any { it.id == id } }
+                    },
+                    onSessionChanged = { state ->
+                        if (state.pending.isEmpty()) {
+                            IosDesk.progress.clearSession()
+                        } else {
+                            IosDesk.progress.saveSession(state)
+                        }
+                    },
+                    onClose = { onPop() },
+                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    speechEnabled = settings.readAloud,
+                    onGrade = { item, grade, _, _, _ ->
+                        loaded.firstOrNull { it.id == item.id }?.let { entry ->
+                            IosDesk.progress.grade(entry, grade.ordinal + 1, settings)
+                        }
                         IosDesk.sfx.play(IosSfx.Effect.GRADE)
                     },
+                    onAddReason = { item, reason ->
+                        IosDesk.progress.setLatestReason(item.id, reason)
+                    },
+                    onLoadMnemonic = { character ->
+                        IosDesk.progress.mnemonic(mode.name, character)
+                    },
+                    palacePegs = IosDesk.progress.palacePegs(mode.name),
+                    onSaveMnemonic = { entry -> IosDesk.progress.saveMnemonic(entry) },
+                    onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
+                    onLoadWords = { item, mature ->
+                        loaded.firstOrNull { it.id == item.id }?.words.orEmpty()
+                            .filter { mature || !it.mature }
+                    },
+                    onLoadVariants = { emptySet() },
                 )
             }
         }
@@ -318,10 +543,59 @@ fun IosRouteScreen(
             val entry = decorated?.firstOrNull { it.id == id }
             when {
                 decorated == null -> Loading()
-                entry != null -> CharacterDetailOverviewScreen(
-                    entry = entry,
-                    onStrokeOrder = { onPush("stroke/${entry.id}") },
-                )
+                entry != null -> {
+                    val note = IosDesk.progress.note(entry.id)
+                    val history = IosDesk.progress.history(entry.id).map {
+                        CharacterHistoryEntry(it.atMs, it.grade, it.task)
+                    }
+                    val meta by androidx.compose.runtime.produceState<com.bassmd.bihua.content.CharacterMeta?>(
+                        initialValue = null,
+                        entry.character,
+                    ) {
+                        value = IosDesk.content.meta(mode, entry.character)
+                    }
+                    val mnemonic = IosDesk.progress.mnemonic(mode.name, entry.character)
+                    CharacterDetailOverviewScreen(
+                        entry = entry,
+                        note = note,
+                        history = history,
+                        meta = meta,
+                        mnemonic = mnemonic,
+                        palacePegs = IosDesk.progress.palacePegs(mode.name),
+                        inStudyList = IosDesk.studyLists.contains(entry.id),
+                        includeMature = settings.includeMatureContent,
+                        onStrokeOrder = { onPush("stroke/${entry.id}") },
+                        onCompare = { onPush("compare/${entry.id}") },
+                        onPractice = { onPush("practice/${entry.id}") },
+                        onPaper = { onPush("paper/${entry.id}") },
+                        onDrill = { onPush("drill/${entry.id}") },
+                        onReview = {
+                            IosDesk.pendingReviewIds = listOf(entry.id)
+                            onPush("review")
+                        },
+                        onSaveNote = { text ->
+                            IosDesk.progress.saveNote(entry.id, text)
+                            IosDesk.sfx.play(IosSfx.Effect.POP)
+                        },
+                        onToggleStudyList = {
+                            val added = IosDesk.studyLists.toggle(entry.id, mode)
+                            IosDesk.sfx.play(if (added) IosSfx.Effect.ADD else IosSfx.Effect.TICK)
+                        },
+                        onSetStatus = { status ->
+                            IosDesk.progress.setStatus(entry.id, status)
+                            IosDesk.sfx.play(IosSfx.Effect.TICK)
+                        },
+                        onMatureChange = { include ->
+                            IosDesk.store.updateSettings { it.copy(includeMatureContent = include) }
+                        },
+                        onOpenWord = { word ->
+                            IosDesk.pendingWord = word
+                            onPush("word-practice")
+                        },
+                        onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
+                        onSaveMnemonic = { saved -> IosDesk.progress.saveMnemonic(saved) },
+                    )
+                }
                 else -> Text("That character is not in this course.")
             }
         }
@@ -399,40 +673,59 @@ fun IosRouteScreen(
             return@Themed
         }
         when (route) {
-            IosRoute.CHARACTERS -> CharactersOverviewScreen(
-                mode = mode,
-                characters = loaded.orEmpty(),
-                onOpen = { entry -> onPush("character/${entry.id}") },
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            IosRoute.PRACTICE -> PracticeOverviewScreen(
-                modeLabel = mode.label,
-                guide = loaded?.firstOrNull(),
-                onStrokeOrder = loaded?.firstOrNull()?.let { entry ->
-                    { onPush("stroke/${entry.id}") }
-                },
-                onWorksheetPdf = {
-                    val entries = loaded.orEmpty().take(12)
-                    val data = WorksheetPdfData(
-                        title = "Bihua practice sheet",
-                        subtitle = "${mode.label} · write each character, then write it from memory.",
-                        characters = entries.map { entry ->
-                            WorksheetPdfCharacter(
-                                character = entry.character,
-                                reading = entry.reading,
-                                meaning = entry.meaning,
-                            )
-                        },
-                    )
-                    val text = kotlinx.serialization.json.Json { encodeDefaults = true }
-                        .encodeToString(WorksheetPdfData.serializer(), data)
-                    val name = "bihua-worksheet.json"
-                    if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                        onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
-                    }
-                },
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            IosRoute.CHARACTERS -> {
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                CharactersOverviewScreen(
+                    mode = mode,
+                    characters = loaded.orEmpty(),
+                    onOpen = { entry -> onPush("character/${entry.id}") },
+                    recognitionService = reader,
+                    brush = settings.brush,
+                    allowFinger = settings.allowFingerDrawing,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            IosRoute.PRACTICE -> {
+                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                    IosInkReader(onRequestInkCheck)
+                }
+                PracticeScreen(
+                    mode = mode,
+                    characters = loaded.orEmpty(),
+                    widthScale = settings.inkWidth.scale,
+                    gridStyle = settings.gridStyle,
+                    showStrokeNumbers = settings.showStrokeNumbers,
+                    writingSize = settings.writingSize,
+                    drawingTool = settings.drawingTool,
+                    brush = settings.brush,
+                    allowFinger = settings.allowFingerDrawing,
+                    pinyinNumbers = settings.pinyinNumbers,
+                    guideMode = settings.guideMode,
+                    recognitionService = reader,
+                    onWorksheetPdf = {
+                        val entries = loaded.orEmpty().take(12)
+                        val data = WorksheetPdfData(
+                            title = "Bihua practice sheet",
+                            subtitle = "${mode.label} · write each character, then write it from memory.",
+                            characters = entries.map { entry ->
+                                WorksheetPdfCharacter(
+                                    character = entry.character,
+                                    reading = entry.reading,
+                                    meaning = entry.meaning,
+                                )
+                            },
+                        )
+                        val text = kotlinx.serialization.json.Json { encodeDefaults = true }
+                            .encodeToString(WorksheetPdfData.serializer(), data)
+                        val name = "bihua-worksheet.json"
+                        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                            onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
+                        }
+                    },
+                )
+            }
             IosRoute.PROGRESS -> ProgressOverviewScreen(
                 mode = mode,
                 characters = loaded.orEmpty(),

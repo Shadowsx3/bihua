@@ -84,6 +84,7 @@ data class CharacterEntry(
 ) {
     fun toLearnItem(reps: Int = 0) = LearnItem(
         id = id,
+        glyphGroupId = glyphGroupId,
         character = character,
         reading = reading,
         meaning = meaning,

@@ -23,20 +23,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.atomic.AtomicInteger
 
-data class RecognitionResult(
-    val candidates: List<String>,
-    val modelReady: Boolean,
-    /** True when the model is still downloading, so the check skipped the wait. */
-    val preparing: Boolean = false,
-) {
-    val best: String? get() = candidates.firstOrNull()
-}
-
 /**
  * On-device handwriting evidence. It never grades; LearnScreen shows the
  * candidates and the learner still picks Again, Hard, Good, or Easy.
  */
-class InkRecognitionService {
+class InkRecognitionService : InkReader {
 
     // Shared by the whole app, so screens can recognize and preload at once.
     private val recognizers =
@@ -67,7 +58,7 @@ class InkRecognitionService {
         }
     }
 
-    suspend fun isModelReady(mode: StudyMode): Boolean {
+    override suspend fun isModelReady(mode: StudyMode): Boolean {
         if (QaFlags.noInkModel || QaFlags.missingMode == mode) {
             ModelDownloads.recordReady(mode, false)
             return false
@@ -82,7 +73,7 @@ class InkRecognitionService {
      * cached result is instant; a missing or stale result gets one 900 ms
      * probe. This is the path every check uses, never the 20 s download wait.
      */
-    suspend fun canReadNow(mode: StudyMode): Boolean {
+    override suspend fun canReadNow(mode: StudyMode): Boolean {
         if (QaFlags.noInkModel || QaFlags.missingMode == mode) {
             ModelDownloads.recordReady(mode, false)
             return false
@@ -104,7 +95,7 @@ class InkRecognitionService {
         }.getOrDefault(false)
     }
 
-    suspend fun prepare(mode: StudyMode): Boolean {
+    override suspend fun prepare(mode: StudyMode): Boolean {
         if (closed) return false
         if (QaFlags.noInkModel) {
             ModelDownloads.recordReady(mode, false)
@@ -187,7 +178,12 @@ class InkRecognitionService {
     suspend fun recognize(
         strokes: List<InkStroke>,
         mode: StudyMode,
-        target: String? = null,
+    ): RecognitionResult = recognize(strokes, mode, null)
+
+    override suspend fun recognize(
+        strokes: List<InkStroke>,
+        mode: StudyMode,
+        target: String?,
     ): RecognitionResult = recognizeInternal(
         strokes = strokes,
         mode = mode,
@@ -200,7 +196,7 @@ class InkRecognitionService {
      * whole ink and can return a multi-character candidate; this path keeps
      * that candidate instead of reducing it to one glyph.
      */
-    suspend fun recognizeWord(
+    override suspend fun recognizeWord(
         strokes: List<InkStroke>,
         word: String,
         mode: StudyMode,
@@ -286,7 +282,7 @@ class InkRecognitionService {
         }.getOrElse { RecognitionResult(emptyList(), false) }
     }
 
-    fun close() {
+    override fun close() {
         closed = true
         recognizers.values.forEach { runCatching { it.close() } }
         recognizers.clear()

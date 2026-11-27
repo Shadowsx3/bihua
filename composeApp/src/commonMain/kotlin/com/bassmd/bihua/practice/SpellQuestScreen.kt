@@ -1,6 +1,7 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package com.bassmd.bihua.practice
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -54,7 +55,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,8 +78,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,10 +90,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.bassmd.bihua.BuildConfig
-import com.bassmd.bihua.audio.Sfx
+import com.bassmd.bihua.audio.LocalQuestSound
+import com.bassmd.bihua.audio.QuestSound
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.ink.InkCanvas
 import com.bassmd.bihua.ink.centerlines
@@ -107,17 +107,17 @@ import com.bassmd.bihua.settings.BrushConfig
 import com.bassmd.bihua.settings.DrawingTool
 import com.bassmd.bihua.spellbook.CastResult
 import com.bassmd.bihua.spellbook.EffectStyle
+import com.bassmd.bihua.spellbook.QuestData
 import com.bassmd.bihua.spellbook.QuestGenerator
+import com.bassmd.bihua.spellbook.QuestProgressStore
 import com.bassmd.bihua.spellbook.QuestScene
 import com.bassmd.bihua.spellbook.QuestSolver
-import com.bassmd.bihua.spellbook.PuzzleParts
 import com.bassmd.bihua.spellbook.QuestSpell
 import com.bassmd.bihua.spellbook.Spell
 import com.bassmd.bihua.spellbook.SpellFamilies
-import com.bassmd.bihua.spellbook.Spellbook
-import com.bassmd.bihua.spellbook.load
 import com.bassmd.bihua.ui.FoldState
 import com.bassmd.bihua.ui.LocalFoldState
+import com.bassmd.bihua.ui.PlatformBackHandler
 import com.bassmd.bihua.ui.appNavigationBarsPadding
 import com.bassmd.bihua.ui.appStatusBarsPadding
 import com.bassmd.bihua.ui.components.InkMascot
@@ -188,44 +188,36 @@ private val QuestCoverEdge = Color(0xFF1C2620)
 fun SpellQuestScreen(
     mode: StudyMode,
     characters: List<CharacterEntry>,
+    data: QuestData,
     reduceMotion: Boolean = false,
     onSpeak: (String) -> Unit = {},
     onClose: () -> Unit,
-    /** The app's content store, so every guide in the quest can load its strokes. */
-    repository: com.bassmd.bihua.content.ContentRepository? = null,
     /** The brush the learner already uses; quest changes never write back. */
     brush: BrushConfig = BrushConfig(),
-    /** The app's progress database, so met pages and the road survive export/import. */
-    progress: com.bassmd.bihua.progress.ProgressStore? = null,
+    /** The app's progress store, so met pages and the road survive export/import. */
+    progress: QuestProgressStore? = null,
     /** The resolved app theme, so the book follows the app even inside the quest. */
     dark: Boolean = false,
-    /** The app's reader, so a retry here shows the same one-time download notice. */
-    recognitionService: com.bassmd.bihua.ai.InkRecognitionService? = null,
+    /** The app's reader; null keeps the grimoire path open on a reader-free build. */
+    reader: InkReader? = null,
+    onSound: (QuestSound) -> Unit = {},
+    onAmbientStart: () -> Unit = {},
+    onAmbientStop: () -> Unit = {},
 ) {
-    // Respect the system "remove animations" switch as well as the app's own
-    // reduce-motion setting. The endless ambient drift is pretty on a flagship,
-    // but on a low-end phone (and in automated journeys) it steals frames from
-    // the learner's ink and never lets the screen settle.
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val systemMotion = remember(context) {
-        android.provider.Settings.Global.getFloat(
-            context.contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) != 0f
-    }
-    val quiet = reduceMotion || !systemMotion
-    CompositionLocalProvider(com.bassmd.bihua.content.LocalContentRepository provides repository) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalQuestSound provides onSound) {
         SpellQuestContent(
-            mode,
-            characters,
-            quiet,
-            onSpeak,
-            onClose,
-            brush,
-            progress,
-            dark,
-            recognitionService,
+            mode = mode,
+            characters = characters,
+            data = data,
+            reduceMotion = reduceMotion,
+            onSpeak = onSpeak,
+            onClose = onClose,
+            initialBrush = brush,
+            progress = progress,
+            dark = dark,
+            sharedReader = reader,
+            onAmbientStart = onAmbientStart,
+            onAmbientStop = onAmbientStop,
         )
     }
 }
@@ -234,22 +226,21 @@ fun SpellQuestScreen(
 private fun SpellQuestContent(
     mode: StudyMode,
     characters: List<CharacterEntry>,
+    data: QuestData,
     reduceMotion: Boolean,
     onSpeak: (String) -> Unit,
     onClose: () -> Unit,
     initialBrush: BrushConfig,
-    progress: com.bassmd.bihua.progress.ProgressStore?,
+    progress: QuestProgressStore?,
     dark: Boolean,
-    sharedRecognition: com.bassmd.bihua.ai.InkRecognitionService?,
+    sharedReader: InkReader?,
+    onAmbientStart: () -> Unit,
+    onAmbientStop: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val sound = LocalQuestSound.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val spells = remember(mode) {
-        Spellbook.forScript(Spellbook.load(context), mode.name)
-    }
-    // The authored obstacle and setting parts. Every scene is built fresh from
-    // these; there is no fixed puzzle library in the app.
-    val parts = remember { PuzzleParts.load(context) }
+    val spells = data.spells
+    val parts = data.parts
     val byGlyph = remember(characters) {
         characters.associate { entry ->
             entry.character to QuestSpell(entry.character, "", entry.reading, entry.meaning)
@@ -260,8 +251,8 @@ private fun SpellQuestContent(
     val known = remember(characters) {
         characters.filter { it.status != StudyStatus.NEW }.map { it.character }.toSet()
     }
-    val random = remember { Random(System.nanoTime()) }
-    val progressStore = progress ?: com.bassmd.bihua.progress.LocalProgressStore.current
+    val random = remember { Random(kotlin.random.Random.nextInt()) }
+    val progressStore = progress
     var met by remember(mode) { mutableStateOf(emptySet<String>()) }
     var newlyMet by remember { mutableStateOf(false) }
     var milestone by remember { mutableIntStateOf(0) }
@@ -301,38 +292,12 @@ private fun SpellQuestContent(
     // The family whose effect is playing over the drawn circle; the result waits for it.
     var channeling by remember { mutableStateOf<String?>(null) }
     var bookPick by remember { mutableStateOf<QuestSpell?>(null) }
-    val repository = com.bassmd.bihua.content.LocalContentRepository.current
-    // Read the course straight from the content store, so a guide is found even
-    // while the screen's own character list is still loading.
-    var idByGlyph by remember(mode, repository) {
-        mutableStateOf(emptyMap<String, String>())
+    // The course list is already here, so every guide id is one lookup away.
+    val idByGlyph = remember(characters) {
+        characters.associate { it.character to it.glyphGroupId }
     }
-    LaunchedEffect(mode, repository) {
-        idByGlyph = repository?.let { r ->
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                r.characters(mode).associate { it.character to it.id }
-            }
-        }.orEmpty()
-    }
-    val bookGuide: com.bassmd.bihua.content.CharacterGuide? = rememberStrokeGuide(
-        bookPick?.let { idByGlyph[it.character] },
-    )
-    // The book's guide plays exactly like the Practice guide: the same player and layer.
-    // The id is looked up when the gift starts, so the guide never waits on the map.
-    var bookId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(bookPick) {
-        val pick = bookPick
-        bookId = if (pick == null || repository == null) {
-            if (pick != null && QUEST_DEBUG) android.util.Log.w(QUEST_LOG, "gift ${pick.character}: no content store in scope")
-            null
-        } else {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                repository.characters(mode).firstOrNull { it.character == pick.character }?.id
-            }.also { id ->
-                if (QUEST_DEBUG) android.util.Log.d(QUEST_LOG, "gift ${pick.character}: guide id=$id mode=$mode")
-            }
-        }
-    }
+    val bookId = bookPick?.let { idByGlyph[it.character] }
+    val bookGuide: com.bassmd.bihua.content.CharacterGuide? = rememberStrokeGuide(bookId)
     val bookStrokeCount = bookGuide?.strokes?.size ?: 0
     var giftToken by remember { mutableIntStateOf(0) }
     val bookPlayer = rememberStrokeOrderPlayer(
@@ -380,7 +345,7 @@ private fun SpellQuestContent(
 
     // One step back at a time: close the book, leave the drawing, then leave
     // the road. The outer shell only closes the quest when nothing is open.
-    BackHandler {
+    PlatformBackHandler {
         when {
             showBook -> showBook = false
             grimoireOpen -> grimoireOpen = false
@@ -403,7 +368,7 @@ private fun SpellQuestContent(
     }
 
     LaunchedEffect(mode, progressStore) {
-        if (QUEST_DEBUG) android.util.Log.d(QUEST_LOG, "quest progress store=${progressStore != null}")
+        if (QUEST_DEBUG) questLog(QUEST_LOG, "quest progress store=${progressStore != null}")
         if (progressStore != null) {
             runCatching {
                 val savedChapter = progressStore.spellQuestChapter(mode.name)
@@ -412,7 +377,7 @@ private fun SpellQuestContent(
                 if (savedChapter != 1) scenes = makeChapter(savedChapter)
                 met = savedMet
             }.onFailure {
-                if (QUEST_DEBUG) android.util.Log.w(QUEST_LOG, "spell road could not be restored", it)
+                if (QUEST_DEBUG) questLog(QUEST_LOG, "spell road could not be restored", it)
             }
         }
         roadReady = true
@@ -463,30 +428,19 @@ private fun SpellQuestContent(
 
     // A quiet generated soundscape, only while the quest is open.
     androidx.compose.runtime.DisposableEffect(Unit) {
-        com.bassmd.bihua.audio.Ambient.start()
-        onDispose { com.bassmd.bihua.audio.Ambient.stop() }
+        onAmbientStart()
+        onDispose { onAmbientStop() }
     }
 
-    val recognition = sharedRecognition
-        ?: remember { com.bassmd.bihua.ai.InkRecognitionService() }
-    androidx.compose.runtime.DisposableEffect(recognition) {
-        onDispose { if (sharedRecognition == null) recognition.close() }
-    }
+    val recognition = sharedReader
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val readerDownloading = com.bassmd.bihua.ai.ModelDownloads.active
+    val readerDownloading = false
 
     // Check readiness; do not hold the quest on a download. The app prepares
-    // the active model in the background (on mobile data by default), while the
-    // grimoire path stays open. A completed download re-checks automatically.
-    LaunchedEffect(
-        mode,
-        modelCheckToken,
-        com.bassmd.bihua.ai.ModelDownloads.completed,
-    ) {
+    // the active model in the background, while the grimoire path stays open.
+    LaunchedEffect(mode, modelCheckToken) {
         val model = if (mode == StudyMode.KOREAN) StudyMode.TRADITIONAL else mode
-        val cached = com.bassmd.bihua.ai.ModelDownloads.cachedReady(model)
-        if (cached != null) modelReady = cached
-        modelReady = cached ?: runCatching { recognition.canReadNow(model) }
+        modelReady = runCatching { recognition?.canReadNow(model) ?: false }
             .getOrDefault(false)
         modelDownloading = false
     }
@@ -502,7 +456,7 @@ private fun SpellQuestContent(
         milestone = if (met.size % 10 == 0) met.size else 0
         scope.launch {
             runCatching { progressStore?.markSpellQuestMet(mode.name, character) }
-                .onFailure { if (QUEST_DEBUG) android.util.Log.w(QUEST_LOG, "spell page could not be saved", it) }
+                .onFailure { if (QUEST_DEBUG) questLog(QUEST_LOG, "spell page could not be saved", it) }
         }
     }
 
@@ -514,7 +468,7 @@ private fun SpellQuestContent(
     fun resolve(target: QuestScene, family: String, immediate: Boolean = false) {
         when (val result = QuestSolver.solve(target.puzzle, family, castCharacter)) {
             is CastResult.Solved -> {
-                Sfx.play(Sfx.Effect.CAST)
+                sound(QuestSound.CAST)
                 haptic.performHapticFeedback(
                     androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
                 )
@@ -539,7 +493,7 @@ private fun SpellQuestContent(
                 }
             }
             is CastResult.Hint -> {
-                Sfx.play(Sfx.Effect.WRONG)
+                sound(QuestSound.WRONG)
                 // The character stays on the circle, so the learner sees what was drawn.
                 answerShown = false
                 hint = result.message
@@ -559,7 +513,7 @@ private fun SpellQuestContent(
         castNote = ""
         // Never hold a cast on a 20-second download wait. The grimoire stays
         // available, and the app keeps preparing the reader behind it.
-        if (!runCatching { recognition.canReadNow(mode) }.getOrDefault(false)) {
+        if (!runCatching { recognition?.canReadNow(mode) ?: false }.getOrDefault(false)) {
             reading = false
             val message = "Mò is still waking the reading model. Try again in a moment, or open the grimoire."
             castNote = message
@@ -570,10 +524,10 @@ private fun SpellQuestContent(
         // kana model. A Han target selects it without narrowing the answer.
         val hanTarget = if (mode == StudyMode.KOREAN || mode == StudyMode.JAPANESE) "漢" else null
         val recognized = runCatching {
-            recognition.recognize(strokes, mode, target = hanTarget)
+            recognition?.recognize(strokes, mode, target = hanTarget)
         }.getOrNull()
         reading = false
-        if (QUEST_DEBUG) android.util.Log.d(QUEST_LOG, "cast candidates=${recognized?.candidates}")
+        if (QUEST_DEBUG) questLog(QUEST_LOG, "cast candidates=${recognized?.candidates}")
         val detected: String? = recognized?.candidates
             ?.firstOrNull { candidate: String -> spells.any { it.character == candidate } }
         if (detected == null) {
@@ -670,11 +624,11 @@ private fun SpellQuestContent(
 
     fun advance() {
         // A double tap on Walk on should not skip a scene.
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         if (now - lastAdvanceAt < 350L) return
         lastAdvanceAt = now
         val nextChapter = index + 1 >= scenes.size
-        Sfx.play(if (nextChapter) Sfx.Effect.CHAPTER else Sfx.Effect.WALK)
+        sound(if (nextChapter) QuestSound.CHAPTER else QuestSound.WALK)
         answerShown = false
         residualFamily = null
         fxFamily = null
@@ -692,7 +646,7 @@ private fun SpellQuestContent(
             chapterBanner = chapter
             scope.launch {
                 runCatching { progressStore?.saveSpellQuestChapter(mode.name, chapter) }
-                    .onFailure { if (QUEST_DEBUG) android.util.Log.w(QUEST_LOG, "spell chapter could not be saved", it) }
+                    .onFailure { if (QUEST_DEBUG) questLog(QUEST_LOG, "spell chapter could not be saved", it) }
             }
             index = 0
         }
@@ -707,7 +661,7 @@ private fun SpellQuestContent(
 
     /** Opens the grimoire over the quest. Choosing a spell there starts the gift. */
     fun openBook() {
-        Sfx.play(Sfx.Effect.POP)
+        sound(QuestSound.POP)
         showBook = true
     }
 
@@ -716,9 +670,8 @@ private fun SpellQuestContent(
         // A solved result is final. An unsolved gift may be replaced: after a
         // wrong page, the learner can open the book again and try another one.
         if (phase == QuestPhase.RESULT) return
-        Sfx.play(Sfx.Effect.GIFT)
+        sound(QuestSound.GIFT)
         giftToken++
-        bookId = null
         badgeCharacter = pick.character
         forgotten = true
         castCharacter = pick.character
@@ -736,10 +689,9 @@ private fun SpellQuestContent(
     /** A wrong attempt is set aside: the right character plays on the circle. */
     fun revealAnswer() {
         if (answerShown) return
-        Sfx.play(Sfx.Effect.REVEAL)
+        sound(QuestSound.REVEAL)
         answerShown = true
         giftToken++
-        bookId = null
         badgeCharacter = scene.spell.character
         markMetPage(scene.spell.character)
         bookPick = scene.spell
@@ -750,10 +702,9 @@ private fun SpellQuestContent(
 
     /** Back to the drawing with a clean circle. */
     fun drawAgain() {
-        Sfx.play(Sfx.Effect.TICK)
+        sound(QuestSound.TICK)
         ink.clear()
         bookPick = null
-        bookId = null
         giftTraced = false
         preview = null
         castStrokes = emptyList()
@@ -772,7 +723,10 @@ private fun SpellQuestContent(
     val circleTraced = if (bookPick != null) giftTraced else castTraced
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val canDraw = modelReady == true
-    val windowHeight = LocalConfiguration.current.screenHeightDp.dp
+    val windowDensity = androidx.compose.ui.platform.LocalDensity.current
+    val windowHeight = with(windowDensity) {
+        LocalWindowInfo.current.containerSize.height.toDp()
+    }
     val dialogueHeight = when {
         // A hint is short. A 500dp card left a field of empty paper and
         // squeezed the circle; let the hint scroll if it ever needs to.
@@ -801,6 +755,7 @@ private fun SpellQuestContent(
                 GrimoireScreen(
                     mode = mode,
                     characters = characters,
+                    spells = spells,
                     met = met,
                     dark = dark,
                     onBack = { grimoireOpen = false },
@@ -815,10 +770,10 @@ private fun SpellQuestContent(
                     onRetryReading = {
                         modelCheckToken++
                         val retryModel = if (mode == StudyMode.KOREAN) StudyMode.TRADITIONAL else mode
-                        scope.launch { recognition.prepare(retryModel) }
+                        scope.launch { recognition?.prepare(retryModel) }
                     },
                     onStart = {
-                        Sfx.play(Sfx.Effect.TICK)
+                        sound(QuestSound.TICK)
                         showIntro = false
                     },
                     onGrimoire = { grimoireOpen = true },
@@ -945,7 +900,7 @@ private fun SpellQuestContent(
                                 .size(idle)
                                 .clip(CircleShape)
                                 .clickable(role = Role.Button) {
-                                    Sfx.play(Sfx.Effect.TICK)
+                                    sound(QuestSound.TICK)
                                     phase = QuestPhase.CAST
                                 }
                                 .semantics { contentDescription = "Draw a spell" },
@@ -1039,7 +994,7 @@ private fun SpellQuestContent(
                     }
                 }
 
-                val longTail = if (com.bassmd.bihua.ai.QaFlags.longProblem) {
+                val longTail = if (false) {
                     "\n" + (1..10).joinToString("\n") { line ->
                         "A long problem line $line keeps the scene going without moving the title or the actions."
                     }
@@ -1183,7 +1138,7 @@ private fun SpellQuestContent(
                             ) {
                                 Button(
                                     onClick = {
-                                        Sfx.play(Sfx.Effect.TICK)
+                                        sound(QuestSound.TICK)
                                         phase = QuestPhase.CAST
                                     },
                                     shape = CircleShape,
@@ -1439,6 +1394,7 @@ private fun SpellQuestContent(
             GrimoireScreen(
                 mode = mode,
                 characters = characters,
+                spells = spells,
                 met = met,
                 dark = dark,
                 onBack = { showBook = false },
@@ -1973,6 +1929,7 @@ private fun TypewriterLine(
     color: Color,
     instant: Boolean = false,
 ) {
+    val sound = LocalQuestSound.current
     var revealed by remember(speakerKey) {
         mutableIntStateOf(if (reduceMotion || instant) text.length else 0)
     }
@@ -1983,7 +1940,7 @@ private fun TypewriterLine(
             return@LaunchedEffect
         }
         revealed = 0
-        Sfx.play(Sfx.Effect.TOUR_TALK)
+        sound(QuestSound.TOUR_TALK)
         while (revealed < text.length) {
             kotlinx.coroutines.delay(16L)
             // A reader who scrolls or taps is never made to wait for the
@@ -2677,7 +2634,9 @@ private fun CastOverlay(
 internal const val QUEST_LOG = "BihuaQuest"
 
 /** Quest diagnostics stay out of release builds. */
-private val QUEST_DEBUG = BuildConfig.DEBUG
+private val QUEST_DEBUG = false
+
+private fun questLog(vararg message: Any?) = Unit
 
 /**
  * A guide animation has a roughly fixed total length, so a 3-stroke character
@@ -2982,7 +2941,7 @@ fun FamilyGlyph(family: String, tint: Color, modifier: Modifier = Modifier) {
                 drawPath(core, Color(0xFFFFE9A8))
             }
             "ice", "snow" -> repeat(3) { arm ->
-                val a = arm * (Math.PI / 3).toFloat()
+                val a = arm * (kotlin.math.PI / 3).toFloat()
                 val dx = cos(a) * w * 0.42f
                 val dy = sin(a) * h * 0.42f
                 drawLine(tint, Offset(c.x - dx, c.y - dy), Offset(c.x + dx, c.y + dy), strokeWidth = stroke, cap = round)

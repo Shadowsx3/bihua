@@ -1,4 +1,4 @@
-@file:OptIn(
+@file:OptIn(kotlin.time.ExperimentalTime::class,
     androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.foundation.ExperimentalFoundationApi::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
@@ -108,7 +108,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
@@ -127,7 +127,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
-import com.bassmd.bihua.ai.InkRecognitionService
+import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.content.Hangul
 import com.bassmd.bihua.content.LearnItem
@@ -237,7 +237,9 @@ fun LearnScreen(
     onAddMeaningSynonym: (String, String) -> Unit = { _, _ -> },
     onRemoveMeaningSynonym: (String, String) -> Unit = { _, _ -> },
     onlyAgainAndGood: Boolean = false,
-    recognitionService: com.bassmd.bihua.ai.InkRecognitionService? = null,
+    recognitionService: com.bassmd.bihua.ai.InkReader? = null,
+    onLoadWords: suspend (LearnItem, Boolean) -> List<com.bassmd.bihua.content.WordContext> = { _, _ -> emptyList() },
+    onLoadVariants: suspend (String) -> Set<String> = { emptySet() },
     pinyinNumbers: Boolean = false,
     guideMode: GuideMode = GuideMode.FADE,
     guideInRecall: Boolean = false,
@@ -264,6 +266,10 @@ fun LearnScreen(
     palacePegs: List<com.bassmd.bihua.progress.PalacePeg> = emptyList(),
     onSaveMnemonic: suspend (MnemonicEntry) -> Unit = {},
 ) {
+    val appSound = com.bassmd.bihua.audio.LocalQuestSound.current
+    androidx.compose.runtime.SideEffect {
+        com.bassmd.bihua.audio.AppSound.play = appSound
+    }
     // Items repeat until they pass. Only the first grade of an item is
     // scheduled; later passes are practice and never touch FSRS or XP.
     // At least one task always remains. The settings model already enforces
@@ -348,7 +354,7 @@ fun LearnScreen(
     }
     // A reading review never needs the stroke guide, so skip loading it.
     val player = rememberStrokeOrderPlayer(
-        if (task == ReviewTask.WRITE) currentItem?.id else null
+        if (task == ReviewTask.WRITE) currentItem?.glyphGroupId else null
     )
     val playback = rememberStrokePlayback(ink.strokes)
     val reveal = if (playback.isManualCursor || playback.isPlaying) playback.progress else null
@@ -385,10 +391,9 @@ fun LearnScreen(
     }
     // One app-scoped reader keeps a single recognizer cache and one download
     // state; a standalone screen can still create its own.
-    val reader = recognitionService ?: remember { InkRecognitionService() }
+    val reader = recognitionService
     var recognition by remember { mutableStateOf<RecognitionResult?>(null) }
     var recallStartedAt by remember { mutableLongStateOf(0L) }
-    val repository = com.bassmd.bihua.content.LocalContentRepository.current
     LaunchedEffect(currentItem?.id) {
         userMnemonic = if (
             memoryHooksEnabled &&
@@ -399,8 +404,8 @@ fun LearnScreen(
             null
         }
     }
-    LaunchedEffect(currentItem?.id, repository, userMnemonic) {
-        val meta = currentItem?.let { item -> repository?.meta(item.character) }
+    LaunchedEffect(currentItem?.id, userMnemonic) {
+        val meta = currentItem?.let { item -> onLoadMeta(item.character) }
         val hook = userMnemonic?.takeIf { it.hasContent() }?.hookText()?.takeIf { it.isNotBlank() }
         mnemonic = hook ?: meta?.etymology?.takeIf { it.isNotBlank() }
         mnemonicLabel = when {
@@ -410,9 +415,9 @@ fun LearnScreen(
         }
     }
     var introWords by remember { mutableStateOf(emptyList<com.bassmd.bihua.content.WordContext>()) }
-    LaunchedEffect(currentItem?.id, repository, includeMatureContent) {
+    LaunchedEffect(currentItem?.id, includeMatureContent) {
         introWords = currentItem?.let { item ->
-            repository?.words(item.id, includeMatureContent).orEmpty()
+            onLoadWords(item, includeMatureContent)
                 .visible(includeMatureContent)
                 .filter { it.word.length > 1 && it.word != item.character }
                 .distinctBy { it.word }
@@ -439,9 +444,6 @@ fun LearnScreen(
     }
     var recognizing by remember { mutableStateOf(false) }
 
-    DisposableEffect(reader) {
-        onDispose { if (recognitionService == null) reader.close() }
-    }
     fun visibleInk(): List<com.bassmd.bihua.ink.InkStroke> {
         if (!playback.isManualCursor && !playback.isPlaying) return ink.strokes.toList()
         val count = ink.strokes.size
@@ -468,11 +470,11 @@ fun LearnScreen(
                 // Never hold a review on a 20-second download wait. If the
                 // reader is not ready now, show shape and order feedback and
                 // let the grade proceed; the model keeps preparing behind it.
-                if (!reader.canReadNow(mode)) {
+                if (reader == null || !reader.canReadNow(mode)) {
                     recognition = RecognitionResult(
                         emptyList(),
                         false,
-                        preparing = com.bassmd.bihua.ai.ModelDownloads.activeModes.contains(mode),
+                        preparing = false,
                     )
                     return@launch
                 }
@@ -497,14 +499,14 @@ fun LearnScreen(
     }
     fun advance(item: LearnItem, itemIndex: Int, grade: Grade) {
         // A double tap on a grade must not grade the next card too.
-        val now = android.os.SystemClock.elapsedRealtime()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
         if (now - lastGradeAt < 300L) return
         lastGradeAt = now
         val effectiveGrade = grade
         val elapsedMs = if (recallStartedAt == 0L) {
             0L
         } else {
-            (System.currentTimeMillis() - recallStartedAt).coerceIn(0L, 15 * 60_000L)
+            (kotlin.time.Clock.System.now().toEpochMilliseconds() - recallStartedAt).coerceIn(0L, 15 * 60_000L)
         }
         val attempt = (attempts[itemIndex] ?: 0) + 1
         if (attempt == 1) {
@@ -561,7 +563,7 @@ fun LearnScreen(
                 learned = learned,
                 xpEarned = xpEarned,
                 leveledUp = leveledUp,
-                savedAtMs = System.currentTimeMillis(),
+                savedAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
             )
         )
     }
@@ -574,7 +576,7 @@ fun LearnScreen(
     }
     LaunchedEffect(index, stepOrdinal, drawingRound) {
         recognition = null
-        if (step == Step.RECALL) recallStartedAt = System.currentTimeMillis()
+        if (step == Step.RECALL) recallStartedAt = kotlin.time.Clock.System.now().toEpochMilliseconds()
     }
     LaunchedEffect(lastGraded) {
         val graded = lastGraded ?: return@LaunchedEffect
@@ -594,10 +596,10 @@ fun LearnScreen(
         revealed = snapshot.task == ReviewTask.WRITE
         gradeUndo = null
     }
-    LaunchedEffect(index, repository, task) {
+    LaunchedEffect(index, task) {
         targetVariants = if (task == ReviewTask.WRITE) {
             items.getOrNull(index)?.character
-                ?.let { repository?.variants(it) }
+                ?.let { onLoadVariants(it) }
                 .orEmpty()
         } else {
             emptySet()
@@ -733,9 +735,9 @@ fun LearnScreen(
             var cueWord by remember(item.id) {
                 mutableStateOf<com.bassmd.bihua.content.WordContext?>(null)
             }
-            LaunchedEffect(item.id, repository, cue, includeMatureContent) {
+            LaunchedEffect(item.id, cue, includeMatureContent) {
                 if (cue == RecallCue.WORD) {
-                    cueWord = repository?.words(item.id, includeMatureContent).orEmpty()
+                    cueWord = onLoadWords(item, includeMatureContent)
                         .visible(includeMatureContent)
                         .firstOrNull { it.word.length > 1 && it.word != item.character }
                 }
@@ -943,7 +945,7 @@ fun LearnScreen(
                                 stepOrdinal++
                                 resetDrawing()
                             } else {
-                                com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+                                com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
                                 revealed = true
                             }
                         },
@@ -1187,7 +1189,7 @@ fun LearnScreen(
                                 stepOrdinal++
                                 resetDrawing()
                             } else {
-                                com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+                                com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
                                 revealed = true
                             }
                         },
@@ -1649,7 +1651,10 @@ private fun IntroWords(
 ) {
     val shown = words.take(limit)
     if (shown.isEmpty()) return
-    val columns = if (LocalConfiguration.current.screenWidthDp >= 720) 3 else 2
+    val widthDp = with(androidx.compose.ui.platform.LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    val columns = if (widthDp >= 720.dp) 3 else 2
     Spacer(Modifier.height(18.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -2231,7 +2236,7 @@ private fun GradeChoices(
             Surface(
                 onClick = {
                     haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                    com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.GRADE)
+                    com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.GRADE)
                     onGrade(grade)
                 },
                 enabled = enabled,
@@ -2318,7 +2323,7 @@ private fun RevealWritingRecall(
                 com.bassmd.bihua.ui.components.PrimaryAction(
                     text = "Show answer",
                     onClick = {
-                        com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+                        com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
                         onReveal()
                     },
                     icon = Icons.Rounded.Visibility,
@@ -2448,7 +2453,7 @@ private fun MeaningReview(
         if (revealed) return
         revealed = true
         keyboard?.hide()
-        com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+        com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
     }
     Column(
         modifier = Modifier
@@ -2775,7 +2780,7 @@ private fun MeaningReview(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { addOpen = false },
             modifier = Modifier.imePadding(),
-            properties = DialogProperties(decorFitsSystemWindows = false),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
             title = { Text("Add a synonym") },
             text = {
                 Column {
@@ -2801,7 +2806,7 @@ private fun MeaningReview(
                         val cleaned = com.bassmd.bihua.settings.MeaningSanitizer.synonym(draft, gloss)
                         if (cleaned != null) {
                             onAddSynonym(cleaned)
-                            com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+                            com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
                             haptic.performHapticFeedback(
                                 androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress,
                             )
@@ -2880,7 +2885,7 @@ private fun PronunciationReview(
 
     fun check() {
         if (input.isBlank()) return
-        com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+        com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
         result = ReadingCheck.check(mode, item.reading, input)
             .copy(expected = expected)
         revealed = false
@@ -2894,7 +2899,7 @@ private fun PronunciationReview(
     }
 
     fun showAnswer() {
-        com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.CHECK)
+        com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
         result = ReadingCheckResult(correct = false, toneOnly = false, expected = expected)
         revealed = true
         keyboard?.hide()
@@ -3250,7 +3255,7 @@ private fun DonePanel(
 ) {
     Box(Modifier.fillMaxSize()) {
     LaunchedEffect(Unit) {
-        com.bassmd.bihua.audio.Sfx.play(com.bassmd.bihua.audio.Sfx.Effect.SESSION)
+        com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.SESSION)
     }
     if (!reduceMotion) {
         com.bassmd.bihua.ui.components.ConfettiBurst(token = 1, modifier = Modifier.fillMaxSize())
@@ -3631,14 +3636,6 @@ private fun ActionRow(
         )
     }
 }
-
-private val Grade.label: String
-    get() = when (this) {
-        Grade.AGAIN -> "Again"
-        Grade.HARD -> "Hard"
-        Grade.GOOD -> "Good"
-        Grade.EASY -> "Easy"
-    }
 
 private val Grade.consequence: String
     get() = when (this) {

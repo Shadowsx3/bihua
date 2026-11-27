@@ -27,7 +27,7 @@ object RecallPrompt {
     fun choose(setting: RecallCue, seed: Int): RecallCue =
         if (setting == RecallCue.MIXED) {
             val options = listOf(RecallCue.MEANING, RecallCue.READING, RecallCue.WORD)
-            options[Math.floorMod(seed, options.size)]
+            options[((seed % options.size) + options.size) % options.size]
         } else {
             setting
         }
@@ -70,7 +70,7 @@ object RecallPrompt {
             }
             if (mode == StudyMode.JAPANESE &&
                 !word.isNullOrEmpty() &&
-                word.codePointCount(0, word.length) > 1 &&
+                word.length > 1 &&
                 !target.isNullOrEmpty() &&
                 word.contains(target)
             ) {
@@ -95,7 +95,7 @@ object RecallPrompt {
                     ),
                 )
             } else if (!wordReading.isNullOrBlank() && !wordMeaning.isNullOrBlank() &&
-                word != null && word.codePointCount(0, word.length) > 1 &&
+                word != null && word.length > 1 &&
                 (position >= 0 || highlight != null)
             ) {
                 // Korean word readings are Hangul syllables in the same order

@@ -86,7 +86,7 @@ fun RecognitionResultView(
     compact: Boolean = false,
     summary: Boolean = false,
 ) {
-    val repository = com.bassmd.bihua.content.LocalContentRepository.current
+    val repository = com.bassmd.bihua.content.LocalVariantSource.current
     var variants by remember(target) { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(target, repository) {
         variants = target?.let { repository?.variants(it) }.orEmpty()

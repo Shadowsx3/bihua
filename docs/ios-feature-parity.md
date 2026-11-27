@@ -13,19 +13,19 @@ design).
 | Onboarding pages | Yes | shared | done | Welcome, loop, course, pet; Skip and Start persist the choice |
 | Guided tour | Yes | **not in 1.0** | — | Deferred; the Home invitation is hidden, so no dead control |
 | Home | Yes | shared | done | Today, resume, word of the day, stats, calendar, pet; sample state until the shared stores land |
-| Review session | Yes | shared | in progress | Real due cards, FSRS-7 grading, reveal, sticky grade bar, persisted history; recognition check and reasons follow |
+| Review session | Yes | shared | done | The same Android lesson screen: Meet, Trace, Write, FSRS grade bar, reasons, mnemonics, pronunciation/meaning tasks, study words; real guides and persisted history |
 | Pronunciation / meaning tasks | Yes | shared | P3 | Optional modes, no canvas |
 | Characters grid and detail | Yes | shared | in progress | Real catalog, search, status filters, detail, example words, structure meta, and a sequential stroke-order guide; notes, synonyms, and review history UI follow |
 | Stroke-order guide | Yes | shared + content export | done | Sequential playback from the Android glyph data; points animate, KanjiVG/Make Me a Hanzi outlines reveal in order; entry from Characters and Practice |
-| Review loop | Yes | shared | in progress | Cue, ink, reveal, grade, next; sample cards and local advance until the shared FSRS/progress store lands |
+| Review loop | Yes | shared | done | Repeat-until-pass lesson queue, two ink steps, check and grade, session progress, reason capture, and a flowing session header |
 | Dictionary | Yes | shared | done | Real offline word search for the active course; mature examples opt-in |
-| Practice canvas | Yes | shared | done | Free pad with guide toggle, clear, undo, and a smooth local stroke; per-character brush sizes follow |
+| Practice canvas | Yes | shared | done | The same Android Practice screen: character picker, full guide/order/outline modes, brush and eraser, undo/redo, stroke playback, local shape and order evidence, and the ML Kit check |
 | Compare | Yes | shared | done | Up to four characters side by side, search to add, remove; entry from character detail |
-| Word practice | Yes | shared | done | Whole-word pad from Home and Dictionary; never scheduled |
-| Spell quest and grimoire | Yes | shared domain + UI | in progress | Real authored spellbook and puzzle parts, six-scene chapters, any honest family/category/character answer, grimoire by chapter, cast sounds; no grading |
+| Word practice | Yes | shared | done | The same Android whole-word screen: per-character and whole-word checks, cues, brush tray, guide playback, and next-word flow |
+| Spell quest and grimoire | Yes | shared | done | The full Android visual-novel quest: illustrated scenes, typewriter dialogue, drawing circle, recognition, effects, gifts, chapter road, and the complete illustrated grimoire |
 | Progress | Yes | shared | in progress | Real level, known/review/new, calendar, learned chart, and study days; range selector and PDF follow |
 | Progress PDF | Yes | shared model + Swift writer | done | Real local stats and characters, US Letter PDF through the share sheet; entry at the end of Progress |
-| Worksheet PDF | Yes | shared model + Swift writer | done | Twelve-character tracing sheet from Practice, US Letter, share sheet |
+| Worksheet PDF | Yes | shared model + Swift writer | done | Twelve-character tracing sheet from the Practice header, US Letter, share sheet |
 | Study lists | Yes | shared | in progress | Create, rename, add/remove, persist; Android-format import/export follows |
 | Known-list import | Yes | **not in 1.0** | — | Deferred |
 | Backup export/import | Yes | shared JSON + picker | done | iOS JSON backup of settings, pet, and progress; system share sheet and Files picker. The Android database format is not read yet. |
@@ -33,7 +33,7 @@ design).
 | Reminders | Yes | seam | done | Optional local weekday notifications at the saved time; no server. Time/day picker follows. |
 | Speech | Yes | seam | done | `AVSpeechSynthesizer` with a course-matched voice |
 | Sounds | Yes | seam | done | Shared synthesis recipe ported to AVAudioPlayer; quiet ticks, add, grade, reveal, session; toggle in Settings |
-| Reader / handwriting model | ML Kit Android | **not in 1.0** | — | Deferred; the iOS review is self-graded and downloads no model |
+| Reader / handwriting model | ML Kit Android | seam | done | The ML Kit pod is linked for device builds and the shared screens call it through `InkReader`; model download and recognition verified on an iPad. Simulator builds stay reader-free |
 | Ink pressure | Android stylus + finger | **not in 1.0** | — | Uniform width; Pencil pressure deferred |
 | File picker | SAF | seam | P4 | `UIDocumentPickerViewController` |
 | Share sheet | Intent | seam | P4 | `UIActivityViewController` |

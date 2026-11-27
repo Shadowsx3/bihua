@@ -16,7 +16,11 @@ struct RootTabsView: UIViewControllerRepresentable {
             controller.selectedIndex = index
         }
         let pop: () -> Void = { [weak controller] in
-            (controller?.selectedViewController as? UINavigationController)?.popViewController(animated: true)
+            let navigation = controller?.selectedViewController as? UINavigationController
+            navigation?.popViewController(animated: true)
+            navigation?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
+            navigation?.viewControllers.forEach { $0.view.isHidden = false }
+            controller?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
         }
         let shareFile: (String) -> Void = { [weak controller] path in
             guard
@@ -57,6 +61,14 @@ struct RootTabsView: UIViewControllerRepresentable {
             if let pdf = WorksheetPdfRenderer.make(from: path) {
                 shareFile(pdf)
             }
+        }
+        #if !targetEnvironment(simulator)
+        InkRecognitionService.shared.activate()
+        #endif
+        let inkCheck: (String) -> Void = { path in
+            #if !targetEnvironment(simulator)
+            InkRecognitionService.shared.handle(path: path)
+            #endif
         }
         let onboardingChanged: (KotlinBoolean) -> Void = { [weak controller] visible in
             controller?.tabBar.isHidden = visible.boolValue
@@ -114,19 +126,30 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onRequestFilePicker: requestFilePicker,
                 onOnboardingChanged: onboardingChanged,
                 onRenderProgressPdf: renderProgressPdf,
-                onRenderWorksheetPdf: renderWorksheetPdf
+                onRenderWorksheetPdf: renderWorksheetPdf,
+                onRequestInkCheck: inkCheck
             )
             screen.navigationItem.title = Self.title(for: route)
-            screen.hidesBottomBarWhenPushed = route == "review"
             screen.navigationItem.largeTitleDisplayMode = .never
+            let immersive = route == "quest" || route == "review"
+            screen.hidesBottomBarWhenPushed = immersive
+            (navigation as? RootNavigationController)?.immersiveController = immersive ? screen : nil
+            if route == "quest" {
+                let night = UIColor(red: 0.078, green: 0.106, blue: 0.165, alpha: 1)
+                screen.overrideUserInterfaceStyle = .dark
+                screen.view.backgroundColor = night
+                navigation.view.backgroundColor = night
+                controller.view.backgroundColor = night
+                navigation.viewControllers.last?.view.isHidden = true
+            }
             navigation.pushViewController(screen, animated: true)
         }
         controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf),
+            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
+            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
+            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck),
         ]
 
         let ink = UIColor(red: 0.12, green: 0.17, blue: 0.14, alpha: 1)
@@ -163,7 +186,8 @@ struct RootTabsView: UIViewControllerRepresentable {
         onRequestFilePicker: @escaping () -> Void,
         onOnboardingChanged: @escaping (KotlinBoolean) -> Void,
         onRenderProgressPdf: @escaping (String) -> Void,
-        onRenderWorksheetPdf: @escaping (String) -> Void
+        onRenderWorksheetPdf: @escaping (String) -> Void,
+        onRequestInkCheck: @escaping (String) -> Void
     ) -> UINavigationController {
         var screen: UIViewController!
         let navigation = RootNavigationController()
@@ -180,7 +204,8 @@ struct RootTabsView: UIViewControllerRepresentable {
             onRequestFilePicker: onRequestFilePicker,
             onOnboardingChanged: onOnboardingChanged,
             onRenderProgressPdf: onRenderProgressPdf,
-            onRenderWorksheetPdf: onRenderWorksheetPdf
+            onRenderWorksheetPdf: onRenderWorksheetPdf,
+            onRequestInkCheck: onRequestInkCheck
         )
         screen.navigationItem.title = title
         navigation.setViewControllers([screen], animated: false)
@@ -231,6 +256,8 @@ struct RootTabsView: UIViewControllerRepresentable {
 final class RootNavigationController: UINavigationController,
     UINavigationControllerDelegate, UIGestureRecognizerDelegate {
     var hidesBarAtRoot = false
+    /// A full-screen game or reader hides the native bar even when pushed.
+    weak var immersiveController: UIViewController?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -247,7 +274,8 @@ final class RootNavigationController: UINavigationController,
         animated: Bool
     ) {
         let atRoot = viewController === viewControllers.first
-        setNavigationBarHidden(hidesBarAtRoot && atRoot, animated: animated)
+        let immersive = viewController === immersiveController
+        setNavigationBarHidden(immersive || (hidesBarAtRoot && atRoot), animated: animated)
     }
 
     func navigationController(
@@ -258,6 +286,7 @@ final class RootNavigationController: UINavigationController,
         // Never let the root be popped by the edge gesture, even after a
         // cancelled transition.
         interactivePopGestureRecognizer?.isEnabled = viewControllers.count > 1
+        viewControllers.forEach { $0.view.isHidden = false }
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {

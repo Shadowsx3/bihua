@@ -1,0 +1,75 @@
+package com.bassmd.bihua.platform
+
+import androidx.compose.ui.geometry.Offset
+import com.bassmd.bihua.ai.InkCandidate
+import com.bassmd.bihua.ai.InkReader
+import com.bassmd.bihua.ai.RecognitionSanitizer
+import com.bassmd.bihua.ai.RecognitionResult
+import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.ink.InkStroke
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The iOS reader, bridging to the ML Kit pod through the Swift seam. One
+ * recognition runs at a time; the bridge writes JSON to the app's files and
+ * calls back through `onRequest`.
+ */
+class IosInkReader(
+    private val onRequest: (String) -> Unit,
+) : InkReader {
+    private val mutex = Mutex()
+    private var sequence = 0
+
+    override suspend fun canReadNow(mode: StudyMode): Boolean = IosInkCheck.available
+
+    override suspend fun prepare(mode: StudyMode): Boolean = IosInkCheck.available
+
+    override suspend fun recognize(
+        strokes: List<InkStroke>,
+        mode: StudyMode,
+        target: String?,
+    ): RecognitionResult = mutex.withLock {
+        if (!IosInkCheck.available || strokes.isEmpty()) {
+            return@withLock RecognitionResult(emptyList(), IosInkCheck.available)
+        }
+        sequence += 1
+        val name = "ink-check-$sequence.json"
+        val json = IosInkCheck.requestJson(
+            mode = mode,
+            expected = target.orEmpty(),
+            strokes = strokes.map { stroke ->
+                stroke.points.map { Offset(it.x, it.y) }
+            },
+        )
+        if (!Services.current.files.writeBytes(name, json.encodeToByteArray())) {
+            return@withLock RecognitionResult(emptyList(), false)
+        }
+        val deferred = CompletableDeferred<InkCheckResponse>()
+        IosInkCheck.pending = { response -> deferred.complete(response) }
+        onRequest("${Services.current.files.filesDir}/$name")
+        val response = withTimeoutOrNull(120_000L) { deferred.await() }
+        IosInkCheck.pending = null
+        when {
+            response == null -> RecognitionResult(emptyList(), false)
+            !response.available -> RecognitionResult(emptyList(), false)
+            else -> {
+                val raw = response.candidates.map { InkCandidate(it, null) }
+                val cleaned = if (target != null && target.length > 1) {
+                    RecognitionSanitizer.sanitizeWord(raw, target, mode)
+                } else {
+                    RecognitionSanitizer.sanitize(raw, target, mode)
+                }
+                RecognitionResult(
+                    candidates = cleaned,
+                    modelReady = response.error == null,
+                    preparing = response.error != null,
+                )
+            }
+        }
+    }
+
+    override fun close() = Unit
+}
