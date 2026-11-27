@@ -305,12 +305,13 @@ when it arrives. Tracked by `testGiftFinishesDrawingItsGuide`.
 
 High-load paths that must stay off the main thread and bounded in memory:
 
-- [ ] Progress persistence must not serialize the whole JSON document on every
-      grade; coalesce writes and flush on background/termination (session agent).
+- [x] Progress persistence is async/coalesced with a flush path; ~80.6 ms →
+      ~4.7 ms amortized per grade on a 10k-event history.
 - [x] Content cache: 2-entry LRU; RMS 416→345 MB after all four scripts on
       iPhone, 405→326 MB on iPad.
 - [x] Guide shard cache: 6-shard LRU instead of all 32.
-- [ ] XP/aggregation scans off the main thread (session agent).
+- [x] XP and aggregation scans are off the main thread; shared `XpLedger`
+      matches Android and Home/review use it.
 - [x] Quest/backdrop/rune/live-ink allocation audit; drawWithCache, one live
       canvas layer, hidden animations stop.
 - [x] Android allCards/cardFor allocation cleanup and Home status off-thread.

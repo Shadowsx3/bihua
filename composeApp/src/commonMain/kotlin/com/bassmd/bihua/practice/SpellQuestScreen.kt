@@ -3345,11 +3345,13 @@ private val RuneStrokes: List<List<List<Offset>>> = listOf(
 )
 
 /** Unit-box rune outlines, built once instead of once per rune per frame. */
-private val RunePaths: List<List<Path>> = RuneStrokes.map { rune ->
-    rune.map { polyline ->
-        Path().apply {
-            polyline.forEachIndexed { index, point ->
-                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+private val RunePaths: List<List<Path>> by lazy {
+    RuneStrokes.map { rune ->
+        rune.map { polyline ->
+            Path().apply {
+                polyline.forEachIndexed { index, point ->
+                    if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                }
             }
         }
     }
