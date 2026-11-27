@@ -1095,3 +1095,23 @@ signed build.
 - **Android is the referee.** Any change to `commonMain` must keep
   `make check`, `make lint`, and the Android APK audit green before an iOS
   change is considered done.
+
+## iOS feature-complete release gate
+
+When the iOS app reaches feature and polish parity, do this in the same change:
+
+1. **Privacy must match the binary.** Update `docs/privacy.html` and
+   `PRIVACY.md` for every linked SDK and network/model-download path, then set
+   the App Store Connect App Privacy answers to the same facts. Re-run
+   `make compliance`.
+2. **Landing page and README must match the app.** Update
+   `docs/index.html`, `README.md`, the feature badges, and the iOS status copy.
+   Do not leave “in progress” or “not in 1.0” language when the build ships.
+3. **Store metadata must match the screenshots.** Refresh the iPhone 6.9-inch
+   and iPad 13-inch screenshot sets, the version/build copy, the minimum iOS
+   version, and both store listings.
+4. **Verify the binary, not the docs.** Confirm ML Kit, the privacy manifest,
+   the minimum iOS version, and the absence of sync/widgets/foldables in the
+   archive before claiming parity.
+5. **Do not declare done while an Android source-of-truth screen or flow is
+   still missing on iOS.** Track it in `docs/ios-parity-todo.md`.
