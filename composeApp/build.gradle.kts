@@ -80,6 +80,13 @@ android {
         noCompress += "db"
     }
 
+    // The KMP Android target keeps Kotlin in androidDebug, but AGP's manifest
+    // merger only reads the standard build-type source set. Point it at the
+    // debug-only receiver manifest so the local journey harness can reach it.
+    sourceSets.getByName("debug").manifest.srcFile(
+        "src/androidDebug/AndroidManifest.xml",
+    )
+
     sourceSets.getByName("main").assets.srcDir(
         layout.buildDirectory.dir("generated/legalAssets"),
     )

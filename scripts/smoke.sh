@@ -16,6 +16,15 @@ step() { printf '  %-22s\n' "$1"; }
 
 ui() { scripts/device.sh ui; }
 has() { ui | grep -qF "$1"; }
+has_greeting() { ui | grep -qE 'Good (morning|afternoon|evening)|Hi there|Hello'; }
+wait_for_greeting() {
+  local i
+  for i in $(seq 1 40); do
+    if has_greeting; then return 0; fi
+    sleep 0.5
+  done
+  return 1
+}
 wait_for() {
   local text="$1" i
   for i in $(seq 1 40); do
@@ -52,7 +61,7 @@ fi
 
 step "home"
 tap "Home"
-wait_for "Hello" || fail "Home did not return"
+wait_for_greeting || fail "Home did not return"
 
 step "practice"
 if has "Practice"; then
