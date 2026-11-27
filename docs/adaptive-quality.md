@@ -22,7 +22,7 @@ Source: Android Developers blog, 18 Nov 2026,
 
 ## Current status
 
-- `targetSdk` / `compileSdk` 36. API 37 bump is still ahead (August 2027).
+- `targetSdk` / `compileSdk` **37** now; the API 37 platform is installed and the Android debug build compiles against it.
 - `android:resizeableActivity="true"` is now explicit; no manifest
   `screenOrientation` lock and no compatibility-mode opt-out.
 - The shell already has a wide navigation rail, fold-state awareness
@@ -40,6 +40,5 @@ Source: Android Developers blog, 18 Nov 2026,
       inner 1:1, inner 4:3, and folded outer 10:16.
 - [ ] Verify fold/unfold and multi-window at 1:1 and 4:3 without losing the
       current tab, scroll position, or typed text.
-- [ ] Bump `targetSdk` to 37 when the SDK is available.
 - [ ] Optional Tier 2/1: keyboard/mouse/stylus pass, book/tabletop postures,
       and badging application.

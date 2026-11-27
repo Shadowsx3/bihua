@@ -16,12 +16,12 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.bassmd.bihua"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.bassmd.bihua"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 23
         versionName = "1.1.2"
         ndk {
