@@ -250,7 +250,10 @@ Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
       model-ready run.
 - [x] Full guided tour: 10 real stops across Home, Characters, Practice and Settings (`87cf076`, merged).
 - [x] Android backup-format import, staging validation, unsupported-key report, list import preview and delete confirmation (`5a358f9`, merged).
-- [ ] ML Kit model management/download UI and Apple Pencil pressure support.
+- [ ] ML Kit model management / download UI (iOS has only a lazy download inside
+      `recognize`; `prepare()` is a no-op, `canReadNow()` returns true before the
+      model exists, and there is no progress/retry/offline notice).
+- [ ] Apple Pencil pressure support.
 - [x] Mnemonic Studio and memory-palace screens (`e4eba73`, merged; focused XCUITest still to run).
 - [x] Known-list import (`87eab80`, merged).
 - [x] Clipboard actions and writing-flow orientation lock (`87eab80`, merged).
