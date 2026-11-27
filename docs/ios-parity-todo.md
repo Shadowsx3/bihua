@@ -208,3 +208,18 @@ screenshot-verified.
 - [ ] Do not regress the grimoire guide, which currently works.
 - [ ] Verify on iPhone and iPad with screenshots: gate → road → grimoire gift
       guide → cast → result → next scene.
+
+## Word practice check dialog bug (after parity)
+
+Evidence: `.qa/word-practice-dialog-bug.png` (iPad landscape, current build).
+
+- [ ] The “Handwriting check” result must be a real modal dialog/sheet, not an
+      inline overlay that shifts/rotates the writing canvas.
+- [ ] Keep the canvas fixed in place; open the result above it without
+      reflowing the header, tabs, or drawing area.
+- [ ] Make the dialog responsive on iPad portrait and landscape; no vertical
+      “Try again / Show answer” strip or detached card.
+- [ ] Preserve the one-by-one/whole-word modes and the real recognition/order
+      feedback.
+- [ ] Add iPhone portrait/landscape and iPad portrait/landscape screenshots as
+      regression evidence.
