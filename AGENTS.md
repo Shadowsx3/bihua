@@ -1133,6 +1133,26 @@ When the iOS app reaches feature and polish parity, do this in the same change:
 - An unverified test-harness optimization is not production tooling. Keep the
   current suite working until a faster runner is measured and proven.
 
+## Real iOS devices
+
+The developer has approved app-data resets on the paired iPad and iPhone, and
+real-device runs avoid simulator RAM. Prefer them for the focused journeys.
+
+- iPad 9th gen `00008030-000318521413C02E`
+- iPhone 17e `00008150-00013D8E1453401C`
+- Device builds need ML Kit pods and signing:
+  `scripts/ios.sh device-build ipad` (installs `BIHUA_MLKIT=1 pod install`
+  automatically), then
+  `xcodebuild build-for-testing -workspace iosApp/Bihua.xcworkspace -scheme Bihua
+  -destination "id=<udid>" -allowProvisioningUpdates
+  DEVELOPMENT_TEAM=DUST62RX27 CODE_SIGNING_ALLOWED=YES`.
+- Run focused device tests with `test-without-building` and the same signing
+  flags; `-only-testing:` one journey at a time.
+- Device UI tests reset settings/progress via the launch arguments. That is
+  expected here, not a bug.
+- Keep at most two agents, one device or simulator each; do not run two Xcode
+  builds at once.
+
 ## CocoaPods state
 
 - Never hand-copy or revert `Podfile.lock` without `Pods/Manifest.lock`; that
