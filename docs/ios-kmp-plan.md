@@ -1,7 +1,7 @@
 # Bihua iOS plan — Compose Multiplatform, native shell, deferred widgets
 
-Status: **complete and in TestFlight** (1.0 build 3), awaiting App Store
-review. `composeApp/` and `iosApp/` sit side by side in this repository. Home,
+Status: **complete and submitted for App Review** (1.0 build 5, 28 November
+2026). `composeApp/` and `iosApp/` sit side by side in this repository. Home,
 Characters, Practice, Progress, and Settings render on iPhone and iPad behind a
 native tab bar or iPad sidebar; review, dictionary, and the rest use native
 pushes. Android 1.1.2 is shipped. The Apple Developer Program is renewed through
@@ -88,7 +88,7 @@ Before P0:
 | D4 | No local sync on iOS | Removes the only Kotlin/Native-hostile piece (`java.net.ServerSocket`, `javax.net.ssl`, NSD). Android keeps it. |
 | D5 | No crash attachment on iOS at launch | AGENTS already states this. `CrashLog`/`CrashHandler` stay Android. The report composer ships without the checkbox. |
 | D6 | No SKIE | With a shared UI, Swift never consumes Kotlin flows or suspend functions. Seams are callback-based interfaces exported as ObjC protocols. |
-| D7 | iOS 16.0 minimum, iPhone and iPad, all orientations | ML Kit digital ink needs 15+; 16 is the sane floor. All orientations are required for iPad multitasking. |
+| D7 | iOS 18.0 minimum, iPhone and iPad, all orientations | ML Kit digital ink needs 15+; 18 is the floor used by the shipped build. All orientations are required for iPad multitasking. |
 | D8 | One app target, one bundle id: `com.bassmd.bihua` | No App Group, no extensions, so no second identifier. |
 | D9 | No CloudKit, no iCloud sync, no push, no sign-in, no purchase | The product promise. |
 
@@ -103,7 +103,7 @@ Applies to the iOS build only. Android keeps its own Play rules.
 
 | Guideline | Requirement | What Bihua does | Proof |
 |---|---|---|---|
-| 2.1(a) | Final build, no crashes, tested on device, review notes for non-obvious features | Full journey pass before submission; notes explain the offline first run and the optional model | Goldens + TestFlight |
+| 2.1(a) | Final build, no crashes, tested on device, review notes for non-obvious features | Full journey pass before submission; notes explain the offline first run and the automatic model download | Goldens + TestFlight |
 | 2.3.1(a) | New features described specifically in Notes for Review | Short list: no account, no purchase, offline, optional reader, mature words off by default | Review notes |
 | 2.3.3 | Screenshots show the app in use | Real iOS captures of Home, review, spell quest, Progress; no splash, no widget art | `simctl` set |
 | 2.3.6 | Honest age rating | 16+ with "Infrequent/Mild Sexual Content and Nudity", no location sharing, no dating | Questionnaire |
@@ -832,7 +832,7 @@ Updated 26 November 2026: `PRIVACY.md` and `docs/privacy.html` now cover both
 platforms (Android-only sync, iOS Application Support and no iCloud backup, ML
 Kit AI/third-party SDK, both permission sets, App Store rating row). The landing
 page marks foldables and sync as Android, states that widgets are on Android
-and built for iOS, and that iOS is in progress, and adds no App Store link before the build exists. The App Store
+and built for iOS, and that iOS is submitted for review, and adds the App Store link once it is released. The App Store
 checklist and local listing are in `docs/ios-app-store-checklist.md` and
 `store/ios-listing.md`. Deploy `docs/` before linking the policy from either
 store.
@@ -844,7 +844,7 @@ places, with line references from today's file:
 
 | Line | Today | Required change |
 |---|---|---|
-| 7 | meta description mentions "local sync" | "local progress, optional model download, no account, no analytics"; sync marked Android |
+| 7 | meta description mentions "local sync" | "local progress, automatic model download, no account, no analytics"; sync marked Android |
 | 26 | "Local Wi-Fi sync between two devices" | "Android only" |
 | 52 | "Internet and network state: handwriting-model downloads and local sync" | iOS: model download only; Android: both |
 | 80, 94 | "Android cloud backup … disabled in the app manifest" | Add: iOS stores data outside iCloud backup, same promise |
@@ -866,7 +866,7 @@ learner taps; the App Store page is opened by the OS.
 | Line | Today | Change |
 |---|---|---|
 | 74 | kicker "Android · pen or finger · offline" | "Android and iOS · pen or finger · offline" |
-| 88 | "Android 10+ · arm64" | Add "iOS 16+" beside it |
+| 88 | "Android 10+ · arm64" | Add "iOS 18+" beside it |
 | 193 | "the widgets use the same paper-ink pet" | "on Android"; iOS widgets are deferred |
 | 239 | "Apple Pencil is not supported because Bihua is an Android app." | Replace with the truth: Pencil draws; pressure detail is Android-only until the force spike lands |
 | 522–538 | foldables section | Mark Android-only, or move under an Android heading |

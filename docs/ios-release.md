@@ -37,17 +37,10 @@ The archive itself succeeds on the tested tree:
 build/ios/Bihua.xcarchive
 ```
 
-Export currently stops with:
-
-```text
-error: exportArchive No Accounts
-error: No profiles for 'com.bassmd.bihua' were found
-```
-
-That is an account/provisioning blocker, not a code failure. Sign in under
-Xcode → Settings → Accounts, enable automatic signing for `com.bassmd.bihua`,
-and re-run the script. The first iOS build needs no App Group, widgets, or ML
-Kit capability.
+Export uses an App Store Connect API key plus the distribution identity in the
+login keychain. The distribution certificate and App Store profile are created
+through the API when missing. The iOS app needs no App Group or widget
+capability; ML Kit is linked for the handwriting reader.
 
 ## Upload
 
@@ -68,6 +61,8 @@ used for review, including a clean install with no network.
 
 ## What not to claim
 
-The first iOS build has no widgets, local sync, foldables, PDF reports, spell
-quest, compare, ML Kit reader, or sounds. The listing and screenshots must not
-show or mention them. Parity is complete; the intentional absences are listed in `README.md`.
+The iOS app has no widgets, local sync, foldables, or crash attachment. PDF
+reports, the worksheet PDF, spell quest, compare, the ML Kit reader, and sounds
+are present. Parity is complete; the intentional absences are listed in
+`README.md`. Version 1.0 build 5 was submitted for App Review on 28 November
+2026 and is waiting for review, with a manual release.

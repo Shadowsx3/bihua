@@ -8,8 +8,8 @@
 
 **An offline, handwriting-first app for learning to write and read Simplified
 Chinese, Traditional Chinese, Japanese, and Korean (Hangul and Hanja). Android
-is shipped; the iPhone and iPad app is complete and in TestFlight, awaiting
-App Store review.**
+is shipped; the iPhone and iPad app is complete and submitted for App
+Review (version 1.0, build 5).**
 
 The hand is the interface. Bihua asks the learner to produce a character from a
 cue, fades the reference guide over time, and schedules the next review with
@@ -63,8 +63,8 @@ App Store submission is waiting for final approval. Build with `make ios` or
   and lessons as done and total, with one plain next-hours line. A dedicated
   Week ahead widget shows the next seven days. Word of the Day stays its own
   card. They refresh at day-part and study-day boundaries, on app changes, and
-  on clock/date changes. iOS widgets are deferred from the first iOS build, so
-  the App Store review stays focused on the core study app.
+  on clock/date changes. This release has no iOS home-screen widgets, keeping
+  the review focused on the core study app.
 - **Progress gained All time and a year map.** All time is a real window, not a
   renamed year. Year and All use a GitHub-style mint heatmap with month labels,
   a weekday gutter, a legend, and horizontal scrolling.

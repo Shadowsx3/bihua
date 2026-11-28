@@ -33,10 +33,11 @@ make perf           # gfxinfo snapshot for Characters and a daily session
   `ModelDownloadNoticeTest`, `StudyToolsSheetTest`) run on the JVM with
   Robolectric, including 1.5x text and tablet width.
 
-## iOS port (ios/kmp)
+## iOS
 
-P0 complete, P1 in progress. iOS compares against iOS, never against Android:
-text metrics and rendering differ.
+Complete; version 1.0 build 5 was submitted for App Review on 28 November 2026.
+iOS compares against iOS, never against Android: text metrics and rendering
+differ.
 
 | Layer | Command | What |
 |---|---|---|

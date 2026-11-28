@@ -24,10 +24,10 @@ binary does not link ML Kit, so App Privacy is **Data Not Collected**.
 | Third-party SDK that processes data | Google ML Kit Digital Ink, on-device recognition; limited diagnostics and usage metrics |
 | Tracking | No. No ATT prompt, no advertising identifier, no tracking domains |
 | User-generated public content | None. Notes and lists stay local. |
-| Widgets | Android only. Deferred from the first iOS build; no App Group, no `.appex`, no widget screenshots. |
+| Widgets | Android only. The iOS app has no widgets, App Group, `.appex`, or widget screenshots. |
 | Account deletion | Not applicable; there is no account |
-| Age rating | 16+; mature dictionary glosses off by default and gated |
-| Encryption | Standard HTTPS for the optional model download; `ITSAppUsesNonExemptEncryption=false` |
+| Age rating | 13+; mature dictionary words and definitions off by default and gated |
+| Encryption | Standard HTTPS for the automatic model download; `ITSAppUsesNonExemptEncryption=false` |
 
 ## Google Play
 
@@ -45,13 +45,14 @@ binary does not link ML Kit, so App Privacy is **Data Not Collected**.
 
 ## App Store
 
-**App Store Connect → App Privacy → Data Collection: choose “No, we do not
-collect data from this app” for the first iOS build.** The binary contains no
-ML Kit pod, no analytics SDK, no ads, no account, and no tracking. The policy
-must say the same thing (it does: the iOS 1.0 build does not include ML Kit).
-If a later build links ML Kit, change the answer to Yes → Diagnostics, not
-linked, not tracking, purposes App Functionality and Analytics, and update the
-policy in the same release.
+**App Store Connect → App Privacy → Data Collection: choose “Yes, we collect
+data from this app.”** The binary links Google ML Kit Digital Ink, which
+processes limited SDK diagnostics and usage data. Declare Diagnostics (Other
+Diagnostic Data), Identifiers (Device ID), and Usage Data (Product Interaction
+and Other Usage Data), all not linked and not tracking, for App Functionality
+and Analytics. The developer receives none of it. The policy says the same.
+If a later build removes ML Kit, change the answer to No and update the policy
+in the same release.
 
 
 | Requirement | Answer | Proof |

@@ -215,7 +215,7 @@ This is the working list for the 1.1.2 stabilization window. Keep it short and
 honest: move an item to Done only after its proof (test, journey, screenshot, or
 release artifact) exists.
 
-## iOS port (`ios/kmp`) — P0 complete, P1 in progress
+## iOS port (`ios/kmp`) — complete, submitted for App Review
 
 The port runs on `ios/kmp`, branched from the tagged 1.1.2 candidate
 `android-1.1.2-rc23` and kept current with `main`. Android stays shippable on

@@ -7,11 +7,10 @@ Legend: **A** automated, **P** partially automated, **M** manual pass required, 
 Every screen should be checked on phone, fold/phone-width, tablet, light, and dark where the
 layout can differ. Landscape and large font scale are separate passes.
 
-Platform note: Android is the shipped client. The iOS port runs on `ios/kmp`
-and is summarized in `README.md`. Sync, widgets, foldable book
-layouts, and crash attachment are Android-only and absent from the iOS UI, not
-labelled inside the app. Shared rows apply to both clients once the phase in
-`docs/ios-kmp-plan.md` lands.
+Platform note: Android and iOS ship the same shared client. The iOS app is
+complete and submitted for App Review. Sync, widgets, foldable book layouts,
+and crash attachment are Android-only and absent from the iOS UI, not labelled
+inside the app. Shared rows apply to both clients.
 
 
 ## App shell

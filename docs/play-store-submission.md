@@ -31,7 +31,7 @@ Paste these into App access / review notes:
   available, Check still returns local stroke and shape feedback and Show
   answer is always there. Spell quest scenes can be answered from the
   grimoire, which ships with the app and needs no download.
-- **A quiet model notice is expected.** It explains the optional download; it
+- **A quiet model notice is expected.** It explains the automatic download; it
   is not an error and does not stop the learner. The download can complete
   later when the device is online.
 - **Crash reports are local and user-initiated.** A crash may be saved in

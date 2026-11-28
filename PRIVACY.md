@@ -34,7 +34,7 @@ sync instead.
 App data is written to the app's Application Support directory and excluded
 from iCloud backup, so the promise above holds on iOS too. `UIFileSharingEnabled`
 is false, so the app's data is not browsable in the Files app. Bihua has no
-CloudKit, iCloud sync, push, or sign-in. The first iOS build has no home-screen
+CloudKit, iCloud sync, push, or sign-in. The iOS app has no home-screen
 or lock-screen widgets. A backup leaves the app only when the
 learner chooses Export and picks a destination in the system file picker.
 
@@ -47,9 +47,9 @@ Bihua does not operate a server. Network access is used for:
 
 1. **Handwriting model download.** ML Kit Digital Ink downloads the recognition
    model for the active script. The model runs on the device. The download uses
-   HTTPS, may use mobile data, is about 20 MB per script, and is optional: the
-   app stays usable without it and still gives local shape and stroke-order
-   feedback. On Android the download is handled by Google Play services; on iOS
+   HTTPS, may use mobile data, and is about 20 MB per script. It starts
+   automatically for the active script; if it cannot complete, the app stays
+   usable and still gives local shape and stroke-order feedback. On Android the download is handled by Google Play services; on iOS
    it is handled by the Google ML Kit pod.
 2. **Local Wi-Fi sync, Android only.** Two Android devices on the same network
    can exchange a backup over a short-lived TLS connection. While the sync
@@ -109,7 +109,8 @@ composer.
 ## Third-party SDKs and AI
 
 On Android, Bihua includes Google ML Kit Digital Ink for handwriting candidates.
-The first iOS build does not link ML Kit; its review is self-graded against the
+The iOS app links ML Kit Digital Ink for on-device recognition; grading is still
+self-assessed against the
 reference and downloads no recognition model. The ink and
 the recognition candidates are processed on the device. Bihua does not send the
 ink itself, notes, review history, or study list to Google.
@@ -250,7 +251,7 @@ complain to a local data-protection authority.
 
 Where data-protection law requires a legal basis, the developer relies on its
 legitimate interests in providing and securing a functioning app, and on consent
-or an explicit request for optional actions: downloading a handwriting model,
+or an explicit request for optional actions: using the handwriting model,
 starting a local sync, exporting a backup, or sending a report. ML Kit's
 diagnostics are processed by Google under Google's terms as a service provider;
 the developer does not receive them. Bihua does not use data for automated
