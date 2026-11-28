@@ -56,11 +56,18 @@ data class IosReviewEvent(
     val elapsedMs: Long = 0L,
     /** Strokes written during a WRITE review; zero for spoken or meaning reviews. */
     val strokes: Int = 0,
+    /**
+     * The course this review belongs to. Older documents leave it blank; the
+     * store fills it from the card and the card id when it loads them.
+     */
+    val mode: String = "",
 )
 
 @Serializable
 data class IosCardState(
     val id: String,
+    /** Course that owns this card, so the progress views never blend scripts. */
+    val mode: String = "",
     val status: StudyStatus = StudyStatus.NEW,
     val reps: Int = 0,
     val lapses: Int = 0,
@@ -293,6 +300,30 @@ class IosProgressStore(
         return file.cards["glyph:${entry.glyphGroupId}"]
     }
 
+    /** Course of a stored card, falling back to the mode prefix of its id. */
+    private fun modeOf(id: String, card: IosCardState): StudyMode? {
+        card.mode.takeIf { it.isNotBlank() }?.let { name ->
+            return StudyMode.entries.firstOrNull { it.name == name }
+        }
+        return modeFromId(id)
+    }
+
+    private fun modeFromId(id: String): StudyMode? {
+        val prefix = id.substringBefore(':')
+        return StudyMode.entries.firstOrNull { it.name == prefix }
+    }
+
+    /** The stored review's own course, or the card's when an older row has none. */
+    private fun eventMode(event: IosReviewEvent, id: String, card: IosCardState): StudyMode? {
+        event.mode.takeIf { it.isNotBlank() }?.let { name ->
+            return StudyMode.entries.firstOrNull { it.name == name }
+        }
+        return modeOf(id, card)
+    }
+
+    private fun matchesMode(id: String, card: IosCardState, mode: StudyMode?): Boolean =
+        mode == null || modeOf(id, card) == mode
+
     /**
      * Cards introduced in the current study day. This honours [AppSettings.dayStartHour]
      * and counts a shared glyph once, matching Android's daily new allowance.
@@ -355,7 +386,8 @@ class IosProgressStore(
         }
     }
 
-    fun learnedTodayCount(): Int = learnedOn(currentLocalDate().toEpochDays().toInt())
+    fun learnedTodayCount(mode: StudyMode? = null): Int =
+        learnedOn(currentLocalDate().toEpochDays().toInt(), mode)
 
     @OptIn(ExperimentalTime::class)
     fun grade(
@@ -464,11 +496,14 @@ class IosProgressStore(
             intervalDays = intervalDays,
             elapsedMs = elapsedMs.coerceAtLeast(0L),
             strokes = strokes.coerceAtLeast(0),
+            mode = entry.mode.name,
         )
         val next = (current ?: IosCardState(
             id = entry.id,
+            mode = entry.mode.name,
             firstAtMs = now,
         )).copy(
+            mode = current?.mode?.takeIf { it.isNotBlank() } ?: entry.mode.name,
             status = status,
             reps = (current?.reps ?: 0) + 1,
             lapses = (current?.lapses ?: 0) + if (grade == 1) 1 else 0,
@@ -665,15 +700,16 @@ class IosProgressStore(
     }.getOrDefault(false)
 
     fun importJson(text: String): Boolean = runCatching {
-        val next = json.decodeFromString(IosProgressFile.serializer(), text)
-        file = if (next.version < CURRENT_PROGRESS_VERSION) {
-            next.copy(
+        val decoded = json.decodeFromString(IosProgressFile.serializer(), text)
+        val shape = if (decoded.version < CURRENT_PROGRESS_VERSION) {
+            decoded.copy(
                 version = CURRENT_PROGRESS_VERSION,
-                palace = next.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
+                palace = decoded.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
             )
         } else {
-            next
+            decoded
         }
+        file = normalizeModes(shape)
         revision += 1
         save()
         true
@@ -683,7 +719,7 @@ class IosProgressStore(
         file.cards[id]?.note?.takeIf { it.isNotBlank() } ?: file.notes[id].orEmpty()
 
     fun setStatus(id: String, status: StudyStatus) {
-        val current = file.cards[id] ?: IosCardState(id = id)
+        val current = file.cards[id] ?: IosCardState(id = id, mode = modeFromId(id)?.name.orEmpty())
         file = file.copy(cards = file.cards + (id to current.copy(status = status)))
         revision += 1
         save()
@@ -717,7 +753,11 @@ class IosProgressStore(
             val current = file.cards[entry.id]
             file = file.copy(
                 cards = file.cards + (
-                    entry.id to (current ?: IosCardState(id = entry.id)).copy(
+                    entry.id to (current ?: IosCardState(
+                        id = entry.id,
+                        mode = entry.mode.name,
+                    )).copy(
+                        mode = current?.mode?.takeIf { it.isNotBlank() } ?: entry.mode.name,
                         status = current?.status ?: StudyStatus.REVIEW,
                         sLong = stability,
                         sShort = stability * 0.8f,
@@ -754,7 +794,12 @@ class IosProgressStore(
             val stability = KnownImport.stabilityDays(character, offset)
             val memory = FsrsMemory(sLong = stability, sShort = stability * 0.8f, difficulty = 5f)
             val sbd = com.bassmd.bihua.fsrs.Sbd7.fromFsrs(memory)
-            cards[character.id] = (cards[character.id] ?: IosCardState(id = character.id)).copy(
+            cards[character.id] = (cards[character.id] ?: IosCardState(
+                id = character.id,
+                mode = character.mode.name,
+            )).copy(
+                mode = cards[character.id]?.mode?.takeIf { it.isNotBlank() }
+                    ?: character.mode.name,
                 status = StudyStatus.KNOWN,
                 reps = 0,
                 lapses = 0,
@@ -779,7 +824,7 @@ class IosProgressStore(
 
     fun saveNote(id: String, note: String) {
         val clean = note.take(2_000)
-        val current = file.cards[id] ?: IosCardState(id = id)
+        val current = file.cards[id] ?: IosCardState(id = id, mode = modeFromId(id)?.name.orEmpty())
         file = file.copy(
             cards = file.cards + (id to current.copy(note = clean)),
             notes = if (clean.isBlank()) file.notes - id else file.notes + (id to clean),
@@ -795,6 +840,7 @@ class IosProgressStore(
         days: Int = 35,
         endDaysAgo: Int = 0,
         dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+        mode: StudyMode? = null,
     ): List<DayActivity> {
         val endDate = DayBoundary.date(nowMs(), dayStartHour)
             .minus(endDaysAgo.coerceAtLeast(0), DateTimeUnit.DAY)
@@ -804,9 +850,12 @@ class IosProgressStore(
         val endMs = DayBoundary.startMs(endDate.plus(1, DateTimeUnit.DAY), dayStartHour)
         val reviews = mutableMapOf<LocalDate, Int>()
         val learned = mutableMapOf<LocalDate, Int>()
-        file.cards.values.forEach { card ->
+        file.cards.forEach { (id, card) ->
+            if (!matchesMode(id, card, mode)) return@forEach
             card.history.forEach { event ->
-                if (event.atMs >= (startMs ?: Long.MIN_VALUE) && event.atMs < endMs) {
+                if (event.atMs >= (startMs ?: Long.MIN_VALUE) && event.atMs < endMs &&
+                    (mode == null || eventMode(event, id, card) == mode)
+                ) {
                     val day = DayBoundary.date(event.atMs, dayStartHour)
                     reviews[day] = (reviews[day] ?: 0) + 1
                 }
@@ -838,6 +887,7 @@ class IosProgressStore(
         days: Int = 120,
         endDaysAgo: Int = 0,
         dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+        mode: StudyMode? = null,
     ): List<DayActivity> {
         val endDate = DayBoundary.date(nowMs(), dayStartHour)
             .minus(endDaysAgo.coerceAtLeast(0), DateTimeUnit.DAY)
@@ -849,9 +899,12 @@ class IosProgressStore(
         var running = if (startMs == null) {
             0
         } else {
-            file.cards.values.count { it.firstAtMs in 1 until startMs }
+            file.cards.entries.count { (id, card) ->
+                matchesMode(id, card, mode) && card.firstAtMs in 1 until startMs
+            }
         }
-        file.cards.values.forEach { card ->
+        file.cards.forEach { (id, card) ->
+            if (!matchesMode(id, card, mode)) return@forEach
             if (card.firstAtMs > 0 && card.firstAtMs >= (startMs ?: Long.MIN_VALUE) && card.firstAtMs < endMs) {
                 val day = DayBoundary.date(card.firstAtMs, dayStartHour)
                 perDay[day] = (perDay[day] ?: 0) + 1
@@ -1030,6 +1083,37 @@ class IosProgressStore(
         )
     }
 
+    /**
+     * The characters this learner most often got wrong, newest evidence first.
+     * A confusion is an Again grade on a writing, pronunciation, or meaning
+     * recall; the same count/order/limit as Android's `topConfusions`, read from
+     * the stored review history instead of a separate evidence table.
+     */
+    fun topConfusions(characters: List<CharacterEntry>, limit: Int = 12): List<CharacterEntry> {
+        val counts = mutableMapOf<String, ConfusionCount>()
+        file.cards.forEach { (id, card) ->
+            card.history.forEach { event ->
+                if (event.grade != 1) return@forEach
+                if (event.task.ifBlank { "WRITE" } !in CONFUSION_TASKS) return@forEach
+                val current = counts[id]
+                counts[id] = ConfusionCount(
+                    count = (current?.count ?: 0) + 1,
+                    lastAtMs = maxOf(current?.lastAtMs ?: 0L, event.atMs),
+                )
+            }
+        }
+        val byId = characters.associateBy { it.id }
+        return counts.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, ConfusionCount>> { it.value.count }
+                    .thenByDescending { it.value.lastAtMs },
+            )
+            .take(limit)
+            .mapNotNull { entry -> byId[entry.key] }
+    }
+
+    private data class ConfusionCount(val count: Int, val lastAtMs: Long)
+
     private fun forEachEvent(fromMs: Long?, toMs: Long, block: (IosReviewEvent) -> Unit) {
         file.cards.values.forEach { card ->
             card.history.forEach { event ->
@@ -1160,9 +1244,12 @@ class IosProgressStore(
     fun knownCount(characters: List<CharacterEntry>): Int =
         characters.count { file.cards[it.id]?.status == StudyStatus.KNOWN }
 
-    private fun learnedOn(epochDay: Int): Int = file.cards.values.count { card ->
-        card.firstAtMs > 0 && dayOf(card.firstAtMs) == epochDay
-    }
+    private fun learnedOn(epochDay: Int, mode: StudyMode? = null): Int =
+        file.cards.entries.count { (id, card) ->
+            card.firstAtMs > 0 &&
+                matchesMode(id, card, mode) &&
+                dayOf(card.firstAtMs) == epochDay
+        }
 
     private fun dayOf(atMs: Long): Int =
         Instant.fromEpochMilliseconds(atMs)
@@ -1176,22 +1263,54 @@ class IosProgressStore(
         val decoded = runCatching {
             json.decodeFromString(IosProgressFile.serializer(), bytes.decodeToString())
         }.getOrElse { return IosProgressFile() }
-        if (decoded.version >= CURRENT_PROGRESS_VERSION) return decoded
-        // Version 1 predates palace ordering and the shared studio. Older
-        // documents (including a JSON backup from the first iOS build) keep
-        // every page and anchor, and gain a stable position so the new studio
-        // can move, remove, and reuse them without losing anything.
-        val migrated = decoded.copy(
-            version = CURRENT_PROGRESS_VERSION,
-            palace = decoded.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
-        )
-        runCatching {
-            files.writeBytes(
-                FILE_NAME,
-                json.encodeToString(IosProgressFile.serializer(), migrated).encodeToByteArray(),
+        val shaped = if (decoded.version >= CURRENT_PROGRESS_VERSION) {
+            decoded
+        } else {
+            // Version 1 predates palace ordering and the shared studio. Older
+            // documents (including a JSON backup from the first iOS build) keep
+            // every page and anchor, and gain a stable position so the new studio
+            // can move, remove, and reuse them without losing anything.
+            decoded.copy(
+                version = CURRENT_PROGRESS_VERSION,
+                palace = decoded.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
             )
         }
+        val migrated = normalizeModes(shaped)
+        if (migrated != decoded) {
+            runCatching {
+                files.writeBytes(
+                    FILE_NAME,
+                    json.encodeToString(IosProgressFile.serializer(), migrated).encodeToByteArray(),
+                )
+            }
+        }
         return migrated
+    }
+
+    /**
+     * Fills the course of cards and review events written before mode scoping
+     * existed. The content ids start with the course name, so no review is
+     * dropped and no history needs a second version of the document.
+     */
+    private fun normalizeModes(document: IosProgressFile): IosProgressFile {
+        var changed = false
+        val cards = document.cards.mapValues { (id, card) ->
+            val mode = card.mode.ifBlank { modeFromId(id)?.name.orEmpty() }
+            val history = if (mode.isNotBlank() && card.history.any { it.mode.isBlank() }) {
+                card.history.map { event ->
+                    if (event.mode.isBlank()) event.copy(mode = mode) else event
+                }
+            } else {
+                card.history
+            }
+            if (mode == card.mode && history == card.history) {
+                card
+            } else {
+                changed = true
+                card.copy(mode = mode, history = history)
+            }
+        }
+        return if (changed) document.copy(cards = cards) else document
     }
 
     private fun normalizePalaceOrder(pegs: List<PalacePeg>): List<PalacePeg> =
@@ -1243,5 +1362,6 @@ class IosProgressStore(
 
     private companion object {
         const val FILE_NAME = "bihua_progress.json"
+        val CONFUSION_TASKS = setOf("WRITE", "PRONOUNCE", "MEANING", "READ")
     }
 }

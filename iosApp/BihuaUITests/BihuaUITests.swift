@@ -1054,8 +1054,72 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10) || activity.waitForExistence(timeout: 2))
     }
 
-    func testBackupExportOpensTheShareSheet() {
-        let app = launch()
+    func testProgressShowsCharactersYouMixUp() {
+        let app = launch(["-theme-light"])
+        let start = element(app, "Learn 5 new")
+        XCTAssertTrue(start.waitForExistence(timeout: 15))
+        start.tap()
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
+        completeFirstLessonItem(app)
+
+        let again = containing(app, "Again")
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        again.tap()
+        // Again keeps the failed card in the lesson, so wait for the grade
+        // panel to settle instead of expecting the next lesson number.
+        sleep(2)
+
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        tabButton(app, "Progress").tap()
+        let confusions = app.staticTexts["Characters you mix up"]
+        for _ in 0..<30 where !confusions.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(confusions.isHittable)
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "progress-confusions-light"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testRemindersOfferATestNotification() {
+        let app = launch(["-theme-light"])
+        addUIInterruptionMonitor(withDescription: "Notification permission") { alert in
+            for label in ["Allow", "Allow Notifications"] {
+                let button = alert.buttons[label]
+                if button.exists {
+                    button.tap()
+                    return true
+                }
+            }
+            return false
+        }
+
+        openSettingsSection(app, "Reminders")
+        let test = app.buttons["Send a test notification"]
+        XCTAssertTrue(test.waitForExistence(timeout: 10))
+        test.tap()
+        app.tap()
+
+        let scheduled = app.staticTexts["Test notification scheduled in 5 seconds."]
+        let denied = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Notifications are off for Bihua")
+        ).firstMatch
+        XCTAssertTrue(
+            scheduled.waitForExistence(timeout: 15) || denied.waitForExistence(timeout: 2),
+            "the test action must report either a scheduled notification or a denied permission"
+        )
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "settings-reminders-test-light"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testBackupExportOpensTheShareSheet() {        let app = launch()
         openSettingsSection(app, "Data")
         let export = app.buttons["Export"]
         for _ in 0..<8 where !export.isHittable {

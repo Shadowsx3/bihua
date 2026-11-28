@@ -15,6 +15,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.serialization.json.Json
 
 class IosProgressMetricsTest {
     private lateinit var store: IosProgressStore
@@ -126,15 +131,135 @@ class IosProgressMetricsTest {
         assertEquals(setOf(a.id, b.id, c.id), listOnly.map { it.id }.toSet())
     }
 
+    @Test
+    fun progressIsScopedToTheSelectedCourse() {
+        val settings = AppSettings()
+        val now = localNoon()
+        val simToday = entry(id = "SIMPLIFIED:U+6C34", glyph = "水")
+        val simYesterday = entry(id = "SIMPLIFIED:U+706B", glyph = "火")
+        val jpToday = entry(id = "JAPANESE:U+6C34", glyph = "水", mode = StudyMode.JAPANESE)
+        val jpEarlier = entry(id = "JAPANESE:U+706B", glyph = "火", mode = StudyMode.JAPANESE)
+        val day = 86_400_000L
+
+        store.grade(simToday, grade = 3, settings = settings, nowMs = now)
+        store.grade(simYesterday, grade = 3, settings = settings, nowMs = now - day)
+        store.grade(jpToday, grade = 3, settings = settings, nowMs = now)
+        store.grade(jpEarlier, grade = 3, settings = settings, nowMs = now - 3 * day)
+
+        val simplified = store.activity(7, mode = StudyMode.SIMPLIFIED)
+        val japanese = store.activity(7, mode = StudyMode.JAPANESE)
+        val all = store.activity(7)
+
+        assertEquals(2, simplified.sumOf { it.reviewed })
+        assertEquals(2, simplified.sumOf { it.learned })
+        assertEquals(2, japanese.sumOf { it.reviewed })
+        assertEquals(2, japanese.sumOf { it.learned })
+        assertEquals(4, all.sumOf { it.reviewed })
+        assertEquals(4, all.sumOf { it.learned })
+
+        assertEquals(2, simplified.count { it.reviewed + it.learned > 0 })
+        assertEquals(2, japanese.count { it.reviewed + it.learned > 0 })
+        assertEquals(3, all.count { it.reviewed + it.learned > 0 })
+
+        assertEquals(1, store.learnedTodayCount(StudyMode.SIMPLIFIED))
+        assertEquals(1, store.learnedTodayCount(StudyMode.JAPANESE))
+        assertEquals(2, store.learnedTodayCount())
+
+        val simplifiedHistory = store.learnedHistory(7, mode = StudyMode.SIMPLIFIED)
+        val japaneseHistory = store.learnedHistory(7, mode = StudyMode.JAPANESE)
+        val allHistory = store.learnedHistory(7)
+        assertEquals(2, simplifiedHistory.sumOf { it.learned })
+        assertEquals(2, simplifiedHistory.last().reviewed)
+        assertEquals(2, japaneseHistory.sumOf { it.learned })
+        assertEquals(2, japaneseHistory.last().reviewed)
+        assertEquals(4, allHistory.sumOf { it.learned })
+        assertEquals(4, allHistory.last().reviewed)
+
+        assertEquals(2, studyStreak(simplified))
+        assertEquals(1, studyStreak(japanese))
+        assertEquals(2, studyStreak(all))
+    }
+
+    @Test
+    fun confusionsOrderByCountAndLastSeen() {
+        val settings = AppSettings()
+        val now = localNoon()
+        val a = entry(id = "SIMPLIFIED:U+672A", glyph = "未")
+        val b = entry(id = "SIMPLIFIED:U+672B", glyph = "末")
+        val c = entry(id = "SIMPLIFIED:U+571F", glyph = "土")
+        val d = entry(id = "SIMPLIFIED:U+58EB", glyph = "士")
+
+        store.grade(a, grade = 1, settings = settings, task = "WRITE", nowMs = now - 4_000)
+        store.grade(a, grade = 1, settings = settings, task = "MEANING", nowMs = now - 1_000)
+        store.grade(c, grade = 1, settings = settings, task = "WRITE", nowMs = now - 2_000)
+        store.grade(c, grade = 1, settings = settings, task = "PRONOUNCE", nowMs = now - 500)
+        store.grade(b, grade = 1, settings = settings, task = "PRONOUNCE", nowMs = now - 3_000)
+        store.grade(d, grade = 3, settings = settings, task = "WRITE", nowMs = now - 400)
+
+        val ordered = store.topConfusions(listOf(a, b, c, d), limit = 12)
+        assertEquals(listOf(c.id, a.id, b.id), ordered.map { it.id })
+        assertEquals(listOf(c.id, a.id), store.topConfusions(listOf(a, b, c, d), limit = 2).map { it.id })
+    }
+
+    @Test
+    fun legacyDocumentsKeepReviewsAndGainTheirCourse() {
+        val now = localNoon()
+        val legacy = IosProgressFile(
+            version = 2,
+            cards = mapOf(
+                "SIMPLIFIED:U+6C34" to IosCardState(
+                    id = "SIMPLIFIED:U+6C34",
+                    firstAtMs = now,
+                    lastAtMs = now,
+                    history = listOf(IosReviewEvent(atMs = now, grade = 3, task = "WRITE")),
+                ),
+                "JAPANESE:U+6C34" to IosCardState(
+                    id = "JAPANESE:U+6C34",
+                    firstAtMs = now - 1_000,
+                    lastAtMs = now - 1_000,
+                    history = listOf(IosReviewEvent(atMs = now - 1_000, grade = 1, task = "WRITE")),
+                ),
+            ),
+        )
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        assertTrue(store.importJson(json.encodeToString(IosProgressFile.serializer(), legacy)))
+
+        assertEquals(2, store.totalReviews)
+        assertEquals(
+            1,
+            store.activity(7, mode = StudyMode.SIMPLIFIED).sumOf { it.reviewed },
+        )
+        assertEquals(
+            1,
+            store.activity(7, mode = StudyMode.JAPANESE).sumOf { it.reviewed },
+        )
+        assertEquals(1, store.learnedTodayCount(StudyMode.SIMPLIFIED))
+        assertEquals(1, store.topConfusions(store.decorate(listOf(
+            entry(id = "SIMPLIFIED:U+6C34", glyph = "水"),
+            entry(id = "JAPANESE:U+6C34", glyph = "水", mode = StudyMode.JAPANESE),
+        )), limit = 12).size)
+    }
+
+    private fun localNoon(): Long {
+        val date = DayBoundary.date(
+            Clock.System.now().toEpochMilliseconds(),
+            DayBoundary.DEFAULT_HOUR,
+        )
+        return LocalDateTime(date, LocalTime(12, 0))
+            .toInstant(TimeZone.currentSystemDefault())
+            .toEpochMilliseconds()
+    }
+
     private fun entry(
         id: String = "han-1",
         glyph: String = "汉",
+        mode: StudyMode = StudyMode.SIMPLIFIED,
     ) = CharacterEntry(
         id = id,
         character = glyph,
         reading = "han4",
         meaning = "Han",
-        mode = StudyMode.SIMPLIFIED,
+        mode = mode,
         level = 1,
         levelLabel = "HSK 1",
     )
