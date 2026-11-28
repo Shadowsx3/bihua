@@ -36,6 +36,7 @@ import com.bassmd.bihua.diagnostics.CrashInfo
 import com.bassmd.bihua.diagnostics.CrashLog
 import com.bassmd.bihua.support.ReportFacts
 import com.bassmd.bihua.ui.ReportComposerScreen
+import com.bassmd.bihua.ui.ReportDraftState
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.PaperWarm
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,7 @@ fun ReportSheet(
     crash: CrashEntry?,
     onDismiss: () -> Unit,
     onCrashConsumed: () -> Unit,
+    draftState: ReportDraftState? = null,
 ) {
     val context = LocalContext.current
     var crashText by remember(crash?.file?.name) { mutableStateOf<String?>(null) }
@@ -149,6 +151,7 @@ fun ReportSheet(
                             onCopy = ::copy,
                             onClose = onDismiss,
                             crashText = crashText,
+                            draftState = draftState,
                         )
                     }
                 }

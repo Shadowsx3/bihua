@@ -32,13 +32,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,6 +59,43 @@ import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
 import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
+import kotlinx.coroutines.flow.first
+
+/**
+ * The report draft that must survive a rotation from the phone shell to the
+ * wide shell. It lives above the shell branch in [BihuaApp], so the words and
+ * the kind are not recreated when the composition location changes.
+ */
+@Stable
+class ReportDraftState(
+    initialKindName: String = ReportKind.PROBLEM.name,
+    initialWords: String = "",
+) {
+    var kindName by mutableStateOf(initialKindName)
+    var words by mutableStateOf(initialWords)
+
+    fun reset() {
+        kindName = ReportKind.PROBLEM.name
+        words = ""
+    }
+
+    companion object {
+        val Saver = listSaver<ReportDraftState, Any?>(
+            save = { listOf(it.kindName, it.words) },
+            restore = { saved ->
+                ReportDraftState(
+                    initialKindName = saved.getOrNull(0) as? String
+                        ?: ReportKind.PROBLEM.name,
+                    initialWords = (saved.getOrNull(1) as? String).orEmpty(),
+                )
+            },
+        )
+    }
+}
+
+@Composable
+fun rememberReportDraftState(): ReportDraftState =
+    rememberSaveable(saver = ReportDraftState.Saver) { ReportDraftState() }
 
 /**
  * The shared report composer used by iOS and Android. It shows the exact report
@@ -67,15 +111,26 @@ fun ReportComposerScreen(
     onCopy: (String) -> Boolean,
     onClose: () -> Unit,
     crashText: String? = null,
+    draftState: ReportDraftState? = null,
 ) {
-    var kindName by rememberSaveable { mutableStateOf(ReportKind.PROBLEM.name) }
-    var words by rememberSaveable { mutableStateOf("") }
+    val composer = draftState ?: rememberReportDraftState()
+    val kindName = composer.kindName
+    val words = composer.words
     var script by rememberSaveable(course) { mutableStateOf(course) }
     var character by rememberSaveable { mutableStateOf("") }
     var correction by rememberSaveable { mutableStateOf("") }
     var includeCrash by rememberSaveable(crashText) { mutableStateOf(crashText != null) }
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    val pageScroll = rememberScrollState()
+    var previewTopPx by remember { mutableIntStateOf(0) }
+    // Expanding the preview below a long form must show the preview header.
+    // Scrolling to the very bottom hides it behind the tall report body.
+    LaunchedEffect(showPreview) {
+        if (!showPreview) return@LaunchedEffect
+        snapshotFlow { previewTopPx }.first { it > 0 }
+        pageScroll.animateScrollTo(previewTopPx)
+    }
     val kind = ReportKind.entries.firstOrNull { it.name == kindName } ?: ReportKind.PROBLEM
     val draft = ReportDraft(
         kind = kind,
@@ -98,7 +153,7 @@ fun ReportComposerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(pageScroll),
         ) {
             Text(
                 "Tell me what happened, or what would help. The report below is exactly " +
@@ -115,7 +170,7 @@ fun ReportComposerScreen(
                     FilterChip(
                         selected = kind == option,
                         onClick = {
-                            kindName = option.name
+                            composer.kindName = option.name
                             status = null
                         },
                         label = { Text(option.label) },
@@ -137,7 +192,7 @@ fun ReportComposerScreen(
             OutlinedTextField(
                 value = words,
                 onValueChange = {
-                    words = it
+                    composer.words = it
                     status = null
                 },
                 label = { Text("Your words") },
@@ -267,7 +322,12 @@ fun ReportComposerScreen(
             Spacer(Modifier.height(10.dp))
             if (showPreview) {
                 Spacer(Modifier.height(10.dp))
-                SoftCard(Modifier.fillMaxWidth(), color = Lilac.copy(alpha = 0.14f)) {
+                SoftCard(
+                    Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { previewTopPx = it.positionInParent().y.toInt() },
+                    color = Lilac.copy(alpha = 0.14f),
+                ) {
                     Column {
                         Text(
                             "Preview",
@@ -285,16 +345,20 @@ fun ReportComposerScreen(
                     }
                 }
             }
-            status?.let { message ->
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Start,
-                )
-            }
             Spacer(Modifier.height(12.dp))
+        }
+        // Keep the copy/send confirmation outside the scroll area. At 1.5x text
+        // or with the keyboard up, the tail of the sheet can sit below the
+        // viewport; the learner must still see that the report was copied.
+        status?.let { message ->
+            Spacer(Modifier.height(4.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

@@ -7,9 +7,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.bassmd.bihua.backup.BackupBundle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 private val Context.preferences: DataStore<Preferences> by preferencesDataStore(name = "bihua_prefs")
@@ -30,47 +33,59 @@ class SettingsStore(private val context: Context) {
     private val settingsKey = stringPreferencesKey("settings_json")
     private val profileKey = stringPreferencesKey("profile_json")
 
+    // Decode off the collector's thread. Compose collects these flows on the
+    // main thread, and a first JSON parse can take long enough to ANR a fold
+    // under load.
     val settings: Flow<AppSettings> = context.preferences.data.map { prefs ->
         decodeOr(prefs[settingsKey], AppSettings())
-    }
+    }.flowOn(Dispatchers.IO)
 
     val profile: Flow<UserProfile> = context.preferences.data.map { prefs ->
         decodeOr(prefs[profileKey], UserProfile())
-    }
+    }.flowOn(Dispatchers.IO)
 
     /** The settings value. The language is English until the picker exists. */
     suspend fun currentSettings(): AppSettings = settings.first()
 
     suspend fun currentProfile(): UserProfile = profile.first()
 
-    suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        context.preferences.edit { prefs ->
-            val next = transform(decodeOr(prefs[settingsKey], AppSettings())).sanitized()
-            prefs[settingsKey] = json.encodeToString(AppSettings.serializer(), next)
+    suspend fun updateSettings(transform: (AppSettings) -> AppSettings) =
+        withContext(Dispatchers.IO) {
+            context.preferences.edit { prefs ->
+                val current = decodeOr(prefs[settingsKey], AppSettings())
+                val next = transform(current).sanitized()
+                if (next != current) {
+                    prefs[settingsKey] = json.encodeToString(AppSettings.serializer(), next)
+                }
+            }
         }
-    }
 
-    suspend fun updateProfile(transform: (UserProfile) -> UserProfile) {
-        context.preferences.edit { prefs ->
-            val next = transform(decodeOr(prefs[profileKey], UserProfile())).sanitized()
-            prefs[profileKey] = json.encodeToString(UserProfile.serializer(), next)
+    suspend fun updateProfile(transform: (UserProfile) -> UserProfile) =
+        withContext(Dispatchers.IO) {
+            context.preferences.edit { prefs ->
+                val current = decodeOr(prefs[profileKey], UserProfile())
+                val next = transform(current).sanitized()
+                if (next != current) {
+                    prefs[profileKey] = json.encodeToString(UserProfile.serializer(), next)
+                }
+            }
         }
-    }
 
     /** Everything a backup needs, read in one pass. */
-    suspend fun snapshot(exportedAtEpochMs: Long): BackupBundle {
-        val prefs = context.preferences.data.first()
-        val profile = decodeOr(prefs[profileKey], UserProfile())
-        val settings = decodeOr(prefs[settingsKey], AppSettings())
-        return BackupBundle(
-            exportedAtEpochMs = exportedAtEpochMs,
-            profile = profile,
-            settings = settings,
-        )
-    }
+    suspend fun snapshot(exportedAtEpochMs: Long): BackupBundle =
+        withContext(Dispatchers.IO) {
+            val prefs = context.preferences.data.first()
+            val profile = decodeOr(prefs[profileKey], UserProfile())
+            val settings = decodeOr(prefs[settingsKey], AppSettings())
+            BackupBundle(
+                exportedAtEpochMs = exportedAtEpochMs,
+                profile = profile,
+                settings = settings,
+            )
+        }
 
     /** Replaces the profile and settings with the backup's. Values are clamped to valid ranges. */
-    suspend fun restore(bundle: BackupBundle) {
+    suspend fun restore(bundle: BackupBundle) = withContext(Dispatchers.IO) {
         context.preferences.edit { prefs ->
             prefs[profileKey] = json.encodeToString(
                 UserProfile.serializer(),

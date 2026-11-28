@@ -96,6 +96,13 @@ class IosBackupAndroidImportTest {
             BackupCodec.encode(bundle),
             dbFile.readBytes(),
         )
+        val preview = AndroidBackupFiles.decode(archive, nowMs = IOS_BACKUP_EXPORTED_AT)
+        assertEquals(IosBackupSource.ANDROID_ARCHIVE, preview.source)
+        assertTrue(
+            "an Android archive does not report its own XP tables as dropped",
+            preview.unsupported.none { "Android only" in it },
+        )
+
         val zip = BackupArchive.decode(archive)
         val zipSnapshot = AndroidProgressDatabase.read(zip.progressDb!!)
         val iosJson = IosAndroidProgressMapper.exportJson(zipSnapshot, nowMs = IOS_BACKUP_EXPORTED_AT)

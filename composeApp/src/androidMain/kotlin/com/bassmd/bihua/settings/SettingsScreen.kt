@@ -195,6 +195,7 @@ import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Paper
 import com.bassmd.bihua.ui.theme.Lilac
 import com.bassmd.bihua.ui.AcknowledgementsScreen
+import com.bassmd.bihua.ui.ReportDraftState
 import com.bassmd.bihua.ui.LicenceDocument
 import com.bassmd.bihua.ui.acknowledgementGroups
 import com.bassmd.bihua.ui.licenceDocuments
@@ -226,6 +227,7 @@ fun SettingsScreen(
     onSectionOpened: () -> Unit = {},
     sectionState: androidx.compose.runtime.MutableState<String?>? = null,
     showReportState: androidx.compose.runtime.MutableState<Boolean>? = null,
+    reportDraftState: ReportDraftState? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -3505,8 +3507,12 @@ fun SettingsScreen(
         ReportSheet(
             course = settings.studyMode.label,
             crash = crashEntry,
-            onDismiss = { showReport = false },
+            onDismiss = {
+                showReport = false
+                reportDraftState?.reset()
+            },
             onCrashConsumed = { crashVersion++ },
+            draftState = reportDraftState,
         )
     }
 
