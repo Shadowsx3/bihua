@@ -15,14 +15,19 @@ No uploads or submissions. This is the working log for the morning hand-off.
 
 - iOS “today” new-character count now honors the 4am day boundary.
 - Android character-grid reset no longer scrolls before first layout.
+- iOS AX5 layout, search/report accessible names, 44pt Dictionary target, and
+  duplicate backup confirmation (`f92c398`).
+- Google Play findings batch (`790764d`): word-practice selector, search
+  rotation, Pinyin, touch target, reminders, sync error, lesson check,
+  onboarding footer, Play screenshots.
 - Play screenshot set copied to `store/play-assets/upload-1.1.2/`.
 - App Store/Play screenshot capture scripts added.
 - Play upload hold and first-submission gate documented.
 
 ## Running
 
-- iOS AX5 + VoiceOver fixer.
 - Android imports iOS backups.
+- iOS character-detail redesign.
 
 ## Still queued
 
