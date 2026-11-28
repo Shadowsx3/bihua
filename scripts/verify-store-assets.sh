@@ -26,6 +26,8 @@ done
 if [ -d "$IPHONE_DIR" ]; then
   for f in "$IPHONE_DIR"/*.png; do
     d=$(dims "$f")
+    alpha=$(sips -g hasAlpha "$f" 2>/dev/null | awk '/hasAlpha/{print $2}')
+    [ "$alpha" = "no" ] || bad "iPhone screenshot has alpha: $(basename "$f")"
     case "$d" in
       1320x2868|1290x2796|1284x2778) ok "iPhone 6.9 $d $(basename "$f")" ;;
       *) bad "iPhone screenshot $d $(basename "$f")" ;;
@@ -35,6 +37,8 @@ fi
 if [ -d "$IPAD_DIR" ]; then
   for f in "$IPAD_DIR"/*.png; do
     d=$(dims "$f")
+    alpha=$(sips -g hasAlpha "$f" 2>/dev/null | awk '/hasAlpha/{print $2}')
+    [ "$alpha" = "no" ] || bad "iPad screenshot has alpha: $(basename "$f")"
     case "$d" in
       2064x2752|2048x2732) ok "iPad 13 $d $(basename "$f")" ;;
       *) bad "iPad screenshot $d $(basename "$f")" ;;
