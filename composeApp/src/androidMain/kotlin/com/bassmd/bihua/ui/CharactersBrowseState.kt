@@ -49,7 +49,11 @@ internal fun rememberCharactersBrowseState(resetKey: Any? = Unit): CharactersBro
         selectedId.value = null
         selectedGlyph.value = null
         detailPushed.value = false
-        gridState.scrollToItem(0)
+        // The first composition has no laid-out items yet; scrolling then can
+        // throw. A real reset happens with the grid populated.
+        if (gridState.layoutInfo.totalItemsCount > 0) {
+            gridState.scrollToItem(0)
+        }
     }
     return remember {
         CharactersBrowseState(
