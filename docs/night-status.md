@@ -117,6 +117,8 @@ version in the “Ready to Submit” state until the developer approves submissi
 ### Artifacts
 
 - TestFlight build 1.0 (1): `150b8498-d248-41ab-9f31-742b8f01c5a5`, valid.
-- Build 2: archived from this tree for the quest/design fixes.
+- Build 2 (1.0 (2)): archived from this tree and uploaded to TestFlight,
+  delivery `549b85f8-ca56-4046-af36-c27ffe0f0a25`. Includes the iPad sidebar,
+  Characters header, gift-draw fix, quest night strip, and window paper fix.
 - Play AAB `cab7ab2b…`, versionCode 23, target 37, signed.
 - No App Store review submission and no Play review submission.

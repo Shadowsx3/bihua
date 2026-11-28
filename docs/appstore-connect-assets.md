@@ -30,6 +30,9 @@ composed from real captures with the warm caption band from
    the MD5 checksum.
 5. Poll the set until every asset is `COMPLETE`.
 
+The gallery is the same on build 1 and build 2; none of the quest changes
+touch the captured screens.
+
 The working uploader used the App Store Connect API key `HM4T2LU99K` with
 issuer `d9189924-bbf1-4751-8303-c35ef0040af1`. No review submission is made by
 any of these steps.
