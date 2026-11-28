@@ -56,3 +56,18 @@ A valid Team Store provisioning profile for `com.bassmd.bihua` exists in Xcode,
 but its distribution private key is not in this keychain. An archive/IPA cannot
 be exported until the developer signs into Xcode with the distribution identity
 or supplies the App Store Connect issuer ID for the existing API key.
+
+## TestFlight upload — 28 Nov 08:08
+
+The distribution certificate and App Store profile were created through the
+App Store Connect API (admin key `HM4T2LU99K`, issuer
+`d9189924-bbf1-4751-8303-c35ef0040af1`), then the Release archive exported and
+uploaded:
+
+- IPA: `/tmp/bihua-asc-archive/export/Bihua.ipa` (55 MB)
+- Delivery UUID: `150b8498-d248-41ab-9f31-742b8f01c5a5`
+- `altool`: **UPLOAD SUCCEEDED**
+- No App Store review submission was made.
+
+Wait for processing, then install via TestFlight/internal testers and keep the
+version in the “Ready to Submit” state until the developer approves submission.
