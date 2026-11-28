@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --paper: #fff6e6;
+    --ink: #1c3b2b;
+    --soft: #6f6863;
+    --coral: #ffb39a;
+    --mint: #57dfa0;
+    --gold: #f3c85a;
+    --sky: #38bdf8;
+    --night: #443a5e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1024px; height: 500px; overflow: hidden; }
+  body {
+    font-family: "SF Pro Display", "Helvetica Neue", Inter, system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  .stage {
+    position: relative;
+    width: 1024px;
+    height: 500px;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 4% 0%, rgba(255, 179, 154, .40), transparent 38%),
+      radial-gradient(circle at 97% 100%, rgba(87, 223, 160, .28), transparent 44%),
+      var(--paper);
+  }
+  .grid {
+    position: absolute;
+    inset: 0;
+    opacity: .12;
+    background-image:
+      linear-gradient(to right, transparent 49.85%, #c6a98e 50%, transparent 50.15%),
+      linear-gradient(to bottom, transparent 49.85%, #c6a98e 50%, transparent 50.15%),
+      linear-gradient(45deg, transparent 49.8%, #c6a98e 50%, transparent 50.2%),
+      linear-gradient(-45deg, transparent 49.8%, #c6a98e 50%, transparent 50.2%);
+    background-size: 210px 210px;
+    mask-image: radial-gradient(circle at 40% 36%, black, transparent 78%);
+  }
+  .wash {
+    position: absolute;
+    right: -40px;
+    top: 28px;
+    width: 430px;
+    height: 430px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(87, 223, 160, .22), transparent 66%);
+  }
+  .brand {
+    position: absolute;
+    left: 44px;
+    top: 30px;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+  .brand img { width: 74px; height: 74px; filter: drop-shadow(0 10px 18px rgba(60, 42, 30, .16)); }
+  .name { font-size: 46px; line-height: .92; font-weight: 800; letter-spacing: -1.8px; }
+  .script { margin-top: 5px; font-size: 17px; font-weight: 700; letter-spacing: 4.5px; color: var(--soft); }
+  .headline {
+    position: absolute;
+    left: 46px;
+    top: 142px;
+    width: 430px;
+    font-size: 38px;
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -1.3px;
+  }
+  .headline .mark {
+    display: inline-block;
+    padding: 0 10px 3px;
+    border-radius: 10px;
+    background: var(--mint);
+    transform: rotate(-1.1deg);
+  }
+  .brushline {
+    position: absolute;
+    left: 48px;
+    top: 246px;
+    width: 250px;
+    height: 20px;
+    opacity: .8;
+  }
+  .chips {
+    position: absolute;
+    left: 46px;
+    top: 300px;
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: 8px;
+    justify-items: start;
+  }
+  .chip {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    background: rgba(255, 255, 255, .78);
+    border: 1.5px solid rgba(28, 59, 43, .13);
+    border-radius: 999px;
+    padding: 8px 15px;
+    white-space: nowrap;
+  }
+  .chip.green { background: rgba(87, 223, 160, .32); }
+  .chip.coral { background: rgba(255, 179, 154, .42); }
+  .chip.gold  { background: rgba(243, 200, 90, .34); }
+  .chip.sky   { background: rgba(56, 189, 248, .26); }
+  .foot {
+    position: absolute;
+    left: 48px;
+    bottom: 22px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    color: rgba(111, 104, 99, .74);
+  }
+
+  /* Printed worksheet sits beside the phone, never over it. */
+  .sheet {
+    position: absolute;
+    right: 300px;
+    top: 198px;
+    width: 194px;
+    height: 250px;
+    border-radius: 5px;
+    background: #fffdf6;
+    border: 1.5px solid rgba(28, 59, 43, .14);
+    box-shadow: 0 20px 34px rgba(44, 32, 22, .20);
+    transform: rotate(-5.5deg);
+    overflow: hidden;
+    z-index: 1;
+  }
+  .sheet img {
+    position: absolute;
+    left: -7%;
+    top: -2%;
+    width: 114%;
+    display: block;
+  }
+  .sheet::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 66%, rgba(255, 253, 246, .92));
+  }
+  .tape {
+    position: absolute;
+    left: 50%;
+    top: -10px;
+    width: 58px;
+    height: 20px;
+    margin-left: -29px;
+    background: rgba(243, 200, 90, .58);
+    border: 1px solid rgba(184, 135, 58, .18);
+    transform: rotate(1.5deg);
+    z-index: 2;
+  }
+
+  /* One hero device, cropped by the banner edge. */
+  .phone {
+    position: absolute;
+    right: 38px;
+    top: 16px;
+    width: 228px;
+    border-radius: 38px;
+    border: 9px solid var(--ink);
+    background: var(--ink);
+    box-shadow: 0 30px 52px rgba(44, 32, 22, .26);
+    transform: rotate(1.6deg);
+    overflow: hidden;
+    z-index: 3;
+  }
+  .phone img { width: 100%; height: auto; display: block; border-radius: 29px; }
+  .spark {
+    position: absolute;
+    right: 286px;
+    top: 54px;
+    width: 52px;
+    height: 52px;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="grid"></div>
+    <div class="wash"></div>
+
+    <div class="brand">
+      <img src="mascot.png" alt="">
+      <div>
+        <div class="name">Bihua</div>
+        <div class="script">筆畫</div>
+      </div>
+    </div>
+
+    <div class="headline">Write the character.<br><span class="mark">Keep</span> the character.</div>
+
+    <svg class="brushline" viewBox="0 0 250 20" aria-hidden="true">
+      <path d="M3 13 C48 5 96 5 132 10 C173 16 211 9 246 6"
+            fill="none" stroke="#57dfa0" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+    </svg>
+
+    <div class="chips">
+      <span class="chip green">Brush guides</span>
+      <span class="chip sky">Print-ready PDF</span>
+      <span class="chip coral">Dictionary</span>
+      <span class="chip green">Spell quest</span>
+      <span class="chip gold">Offline</span>
+    </div>
+
+    <div class="foot">Chinese · Japanese · Korean Hanja · Android</div>
+
+    <div class="sheet">
+      <span class="tape"></span>
+      <img src="../../docs/assets/worksheet-page.png" alt="">
+    </div>
+
+    <div class="phone">
+      <img src="shots/play-practice.png" alt="">
+    </div>
+
+    <svg class="spark" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 6 C55 34 66 45 94 50 C66 55 55 66 50 94 C45 66 34 55 6 50 C34 45 45 34 50 6 Z" fill="#F3C85A" stroke="#B8873A" stroke-width="2"/></svg>
+  </div>
+</body>
+</html>

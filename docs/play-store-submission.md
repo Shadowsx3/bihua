@@ -151,8 +151,8 @@ Bihua server.
   (71 characters) and `store/full-description.txt` (2,877 characters). The
   tracked record and five tags are in `docs/play-listing.md`.
 - The screenshot set is in `store/play-assets/final-1.1.2/` (local, gitignored):
-  five phone cards, five captioned 10-inch tablet cards, three fold cards
-  (1:1, 4:3, folded 10:16), the feature graphic, and the icon.
+  seven captioned phone cards, five captioned 10-inch tablet cards, three fold
+  cards (1:1, 4:3, folded 10:16), the feature graphic, and the icon.
 - The signed test APK on the landing page is for testers, not the Play build.
 - Upload the AAB to an internal testing track first, install from Play, and run
   the release smoke. Promote only after that smoke passes.

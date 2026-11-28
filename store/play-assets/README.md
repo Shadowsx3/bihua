@@ -111,8 +111,8 @@ final 1.1.2 tree on 28 November 2026 (versionCode 23, target 37):
 
 - `bihua-1.1.2.aab` SHA-256:
   `cab7ab2b27a6a8f6053c11ab7c93fd7f9f2cdbf5817ede4d06ecc7b90276f346`
-- Images: 5 phone, 5 tablet (10-inch two-column), 3 fold (1:1, 4:3, folded
-  10:16).
+- Images: 7 captioned phone cards, 5 captioned tablet cards (10-inch), 3 fold
+  (1:1, 4:3, folded 10:16), plus the feature graphic.
 
 `upload-1.1.2/` is historical: its AAB is target 36 and predates the
 word-practice fix, and its image set mixes reversed-navigation captures. Do not

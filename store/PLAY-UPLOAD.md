@@ -26,13 +26,20 @@ uploaded: its AAB is target 36 and predates the word-practice fix.
 Upload in this order so the first phone image becomes the listing cover. All
 files live in `store/play-assets/final-1.1.2/`.
 
-### Phone (5)
+### Phone (7, captioned cards)
 
-1. `bihua-1.1.2-phone-01-home.png` — today's plan
-2. `bihua-1.1.2-phone-02-characters.png` — the character grid
-3. `bihua-1.1.2-phone-03-practice.png` — writing on the canvas
-4. `bihua-1.1.2-phone-04-progress.png` — exact ranges, level progress, heatmap
-5. `bihua-1.1.2-phone-05-settings.png` — settings
+1. `bihua-1.1.2-phone-01-home.png` — write it from memory; today's plan
+2. `bihua-1.1.2-phone-02-characters.png` — four scripts, one shelf
+3. `bihua-1.1.2-phone-03-practice.png` — every stroke, in order
+4. `bihua-1.1.2-phone-04-dictionary.png` — a dictionary that teaches
+5. `bihua-1.1.2-phone-05-worksheet.png` — one tap, A4 PDF
+6. `bihua-1.1.2-phone-06-progress.png` — the shape of your memory
+7. `bihua-1.1.2-phone-07-spell-quest.png` — cast what you remember
+
+### Feature graphic
+
+`bihua-1.1.2-feature-graphic.png` (1024 × 500) replaces the old banner with
+the current Practice screen.
 
 ### Tablet (5, 10-inch two-column)
 
