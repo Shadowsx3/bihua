@@ -55,7 +55,6 @@ text metrics and rendering differ.
 
 Devices: iPhone 17 Pro, iPad Pro 13-inch, iPhone Duo (foldable), light and dark,
 1.0/1.5/2.0 text. Screenshots go to `.qa/ios/`. The parity table is
-`docs/ios-feature-parity.md`.
 
 ## 1.1.2 additions
 

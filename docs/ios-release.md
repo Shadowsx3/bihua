@@ -70,4 +70,4 @@ used for review, including a clean install with no network.
 
 The first iOS build has no widgets, local sync, foldables, PDF reports, spell
 quest, compare, ML Kit reader, or sounds. The listing and screenshots must not
-show or mention them. Post-1.0 work is tracked in `docs/ios-feature-parity.md`.
+show or mention them. Parity is complete; the intentional absences are listed in `README.md`.

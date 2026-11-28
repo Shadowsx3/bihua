@@ -55,8 +55,7 @@ design, and the app says nothing about them.
 
 Requires iOS 18 or later. TestFlight build 1.0 (3) is the current candidate; the
 App Store submission is waiting for final approval. Build with `make ios` or
-`make ios-ipad`. Architecture and the parity record live in
-`docs/ios-architecture.md` and `docs/ios-feature-parity.md`.
+`make ios-ipad`. Architecture lives in `docs/ios-architecture.md`.
 
 ## New in 1.1.2
 

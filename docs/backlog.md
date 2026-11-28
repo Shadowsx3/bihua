@@ -220,7 +220,7 @@ release artifact) exists.
 The port runs on `ios/kmp`, branched from the tagged 1.1.2 candidate
 `android-1.1.2-rc23` and kept current with `main`. Android stays shippable on
 `main`. The plan is `docs/ios-kmp-plan.md`; the contract is
-`docs/ios-architecture.md`; parity is `docs/ios-feature-parity.md`; App Store
+`docs/ios-architecture.md`; App Store
 answers are `docs/ios-app-store-checklist.md`.
 
 - [x] Freeze the 1.1.2 tree, tag `android-1.1.2-rc23`, branch `ios/kmp`.
