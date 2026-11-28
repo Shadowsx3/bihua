@@ -9,7 +9,7 @@ target 37, arm64-only, upload-key signed). Record the same SHA-256 in
 
 - AAB: `store/play-assets/final-1.1.2/bihua-1.1.2.aab`
 - AAB SHA-256:
-  `5d44979bbe4c8237df27cd52b3ed46b901388bf35359314d1a412c0bd4c74d9c`
+  `c7acfa3fd0a79ce34c925a2fcb76de4d6271c1be11df32a16dc1831c2530841f`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports

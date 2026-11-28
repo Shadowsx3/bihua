@@ -110,7 +110,7 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 final 1.1.2 tree on 28 November 2026 (versionCode 23, target 37):
 
 - `bihua-1.1.2.aab` SHA-256:
-  `5d44979bbe4c8237df27cd52b3ed46b901388bf35359314d1a412c0bd4c74d9c`
+  `c7acfa3fd0a79ce34c925a2fcb76de4d6271c1be11df32a16dc1831c2530841f`
 - Images: 7 captioned phone cards, 5 captioned tablet cards (10-inch), 3 fold
   (1:1, 4:3, folded 10:16), plus the feature graphic.
 
