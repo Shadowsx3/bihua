@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.bassmd.bihua.ai.InkModelStatus
 import com.bassmd.bihua.ai.InkReader
 import com.bassmd.bihua.ai.RecognitionResult
 import com.bassmd.bihua.content.CharacterEntry
@@ -95,6 +96,7 @@ import com.bassmd.bihua.settings.DrawingTool
 import com.bassmd.bihua.settings.GridStyle
 import com.bassmd.bihua.settings.WritingSize
 import com.bassmd.bihua.ui.components.CheckCardHeader
+import com.bassmd.bihua.ui.components.InkModelStatusNote
 import com.bassmd.bihua.ui.components.PrimaryAction
 import com.bassmd.bihua.ui.components.TonalAction
 import com.bassmd.bihua.ui.components.SoftCard
@@ -172,33 +174,42 @@ fun WordPracticeScreen(
     var cluePlaying by remember(word.word) { mutableStateOf(false) }
     val totalClueStrokes = characters.sumOf { it.strokeCount.coerceAtLeast(0) }
     var wordModelReady by remember(word.word, mode) { mutableStateOf(cachedAtOpen) }
-    LaunchedEffect(recognitionService, mode, word.word) {
+    var wordStatus by remember(word.word, mode) { mutableStateOf<InkModelStatus?>(null) }
+    var wordPreparing by remember(word.word, mode) { mutableStateOf(false) }
+    var wordStatusToken by remember(word.word, mode) { mutableIntStateOf(0) }
+    val wordModelRevision = com.bassmd.bihua.ai.InkModelSignals.revision
+    LaunchedEffect(recognitionService, mode, word.word, wordStatusToken, wordModelRevision) {
         val service = recognitionService
         // The page opens in one-by-one mode immediately; this check runs behind
         // it. A full readiness check is allowed here because it never blocks the
         // page, and a slow first Play Services answer must not hide whole-word
-        // mode when the model is actually present.
-        val ready = service != null && service.isModelReady(mode)
-        wordModelReady = ready
-        if (!ready && wholeWord) {
-            wholeWord = false
-            clueGuide = false
-            clueProgress = 0
-            cluePlaying = false
-            ink.clear()
-            wholeInk.clear()
-        } else if (
-            ready &&
-            !wholeWord &&
-            !userChoseMode &&
-            characters.size > 1 &&
-            ink.strokes.isEmpty() &&
-            wholeInk.strokes.isEmpty()
-        ) {
-            // The model arrived while the page was open. Promote the blank
-            // word page to whole-word once, unless the learner chose otherwise.
-            wholeWord = true
+        // mode when the model is actually present. The shared revision makes
+        // this page follow a download started in Settings or the quest.
+        val status = service?.let { runCatching { it.modelStatus(mode) }.getOrNull() }
+        wordStatus = status
+        val ready = status?.isReady == true
+        if (wordModelReady != ready) {
+            if (!ready && wholeWord) {
+                wholeWord = false
+                clueGuide = false
+                clueProgress = 0
+                cluePlaying = false
+                ink.clear()
+                wholeInk.clear()
+            } else if (
+                ready &&
+                !wholeWord &&
+                !userChoseMode &&
+                characters.size > 1 &&
+                ink.strokes.isEmpty() &&
+                wholeInk.strokes.isEmpty()
+            ) {
+                // The model arrived while the page was open. Promote the blank
+                // word page to whole-word once, unless the learner chose otherwise.
+                wholeWord = true
+            }
         }
+        wordModelReady = ready
     }
     LaunchedEffect(cluePlaying) {
         if (!cluePlaying) return@LaunchedEffect
@@ -395,6 +406,27 @@ fun WordPracticeScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+
+        val inkStatusNote: @Composable () -> Unit = {
+            val status = wordStatus
+            if (status != null && !status.isReady) {
+                Spacer(Modifier.height(6.dp))
+                InkModelStatusNote(
+                    status = status,
+                    actionInFlight = wordPreparing,
+                    onAction = {
+                        if (!wordPreparing && status.canPrepare) {
+                            wordPreparing = true
+                            scope.launch {
+                                runCatching { recognitionService?.prepare(mode) }
+                                wordPreparing = false
+                                wordStatusToken++
+                            }
+                        }
+                    },
+                )
             }
         }
 
@@ -954,6 +986,7 @@ fun WordPracticeScreen(
                         ) {
                             cueCard()
                             modeToggle()
+                            inkStatusNote()
                             guidance()
                             wholeGuideControls()
                             oneByOneGuides()
@@ -974,6 +1007,7 @@ fun WordPracticeScreen(
                 header()
                 cueCard()
                 modeToggle()
+                inkStatusNote()
                 guidance()
                 wholeGuideControls()
                 Spacer(Modifier.height(4.dp))

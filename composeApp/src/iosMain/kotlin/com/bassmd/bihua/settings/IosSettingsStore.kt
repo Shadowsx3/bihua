@@ -80,6 +80,8 @@ class IosSettingsStore {
         if (args.contains("-dismiss-tour")) updateSettings { it.copy(tourInviteDismissed = true) }
         if (args.contains("-theme-dark")) updateSettings { it.copy(themeMode = ThemeMode.DARK) }
         if (args.contains("-theme-light")) updateSettings { it.copy(themeMode = ThemeMode.LIGHT) }
+        if (args.contains("-mute-sounds")) updateSettings { it.copy(muteAppSounds = true) }
+        if (args.contains("-no-sound-effects")) updateSettings { it.copy(soundEffects = false) }
         if (args.contains("-course-japanese")) {
             updateSettings { it.copy(studyMode = com.bassmd.bihua.content.StudyMode.JAPANESE) }
         }

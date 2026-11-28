@@ -176,6 +176,7 @@ import com.bassmd.bihua.sync.SyncUndoInfo
 import com.bassmd.bihua.sync.SyncUndoStore
 import com.bassmd.bihua.ui.components.BihuaSnackbarHost
 import com.bassmd.bihua.ui.components.BusyDialog
+import com.bassmd.bihua.ui.components.InkModelStatusCard
 import com.bassmd.bihua.ui.components.PetPicker
 import com.bassmd.bihua.ui.components.ProfileAvatar
 import com.bassmd.bihua.ui.components.Pill
@@ -2252,6 +2253,51 @@ fun SettingsScreen(
             }
             if (settingsSection == "Writing") {
             item {
+                val activeMode = settings.studyMode
+                val activeDownload = com.bassmd.bihua.ai.ModelDownloads.stateFor(activeMode)
+                val activeStatus = com.bassmd.bihua.ai.inkModelStatus(
+                    mode = activeMode,
+                    available = true,
+                    ready = modelStates[activeMode] == true,
+                    downloading = activeDownload.preparing || preparingMode == activeMode,
+                    failed = activeDownload.failed,
+                    offline = activeDownload.offline,
+                )
+                InkModelStatusCard(
+                    status = activeStatus,
+                    actionInFlight = preparingMode == activeMode,
+                    onAction = {
+                        if (preparingMode == null && !preparingHandwriting) {
+                            preparingMode = activeMode
+                            scope.launch {
+                                try {
+                                    val ready = kotlinx.coroutines.withTimeoutOrNull(
+                                        MODEL_DOWNLOAD_WAIT_MS,
+                                    ) {
+                                        inkRecognition.prepare(activeMode)
+                                    } ?: false
+                                    modelStates[activeMode] = ready
+                                    handwritingReady = StudyMode.entries.all {
+                                        modelStates[it] == true
+                                    }
+                                    message = when {
+                                        ready -> "${activeMode.modelLabel()} model ready."
+                                        com.bassmd.bihua.ai.ModelDownloads
+                                            .stateFor(activeMode).preparing ->
+                                            "Still downloading the ${activeMode.modelLabel()} model. It will appear here when ready."
+                                        else ->
+                                            "The ${activeMode.modelLabel()} model did not arrive. Check your connection and try again."
+                                    }
+                                } finally {
+                                    preparingMode = null
+                                }
+                            }
+                        }
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            item {
                 SoftCard(Modifier.fillMaxWidth()) {
                     Column {
                         SettingTitle(
@@ -2473,18 +2519,13 @@ fun SettingsScreen(
                         Spacer(Modifier.height(8.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(Modifier.height(10.dp))
-                        Text("Handwriting models", style = MaterialTheme.typography.titleSmall, color = InkDark)
-                        Text(
-                            "The active script downloads in the background. A reading can miss; you choose the grade.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = InkSoft,
-                        )
+                        Text("All scripts", style = MaterialTheme.typography.titleSmall, color = InkDark)
                         Text(
                             "The reading model downloads once on any connection, then works offline. It is needed for ink check, review evidence, draw search, and the spell road.",
                             style = MaterialTheme.typography.bodySmall,
                             color = InkSoft,
                         )
-                        StudyMode.entries.forEach { mode ->
+                        StudyMode.entries.filter { it != settings.studyMode }.forEach { mode ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,

@@ -29,6 +29,20 @@ interface InkReader {
 
     suspend fun isModelReady(mode: StudyMode): Boolean = canReadNow(mode)
 
+    /**
+     * The same state Settings and the quest gate read. Platforms that know
+     * about a download in flight override this; the default is an honest
+     * probe that never claims a model is ready without checking.
+     */
+    suspend fun modelStatus(mode: StudyMode): InkModelStatus =
+        inkModelStatus(
+            mode = mode,
+            available = true,
+            ready = isModelReady(mode),
+            downloading = false,
+            failed = false,
+        )
+
     suspend fun recognizeWord(
         strokes: List<InkStroke>,
         word: String,

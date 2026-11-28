@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.bassmd.bihua.ai.InkModelSignals
+import com.bassmd.bihua.ai.InkModelStatus
+import com.bassmd.bihua.ai.inkModelStatus
 import com.bassmd.bihua.content.StudyMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -46,6 +49,24 @@ object IosInkModels {
         requiredTags(mode).firstNotNullOfOrNull { errors[it] }
 
     /**
+     * The shared status shape. Reads the Compose state maps, so calling this
+     * during composition keeps the Settings row and practice notes live while
+     * Swift reports download progress.
+     */
+    fun status(mode: StudyMode): InkModelStatus {
+        val tags = requiredTags(mode)
+        return inkModelStatus(
+            mode = mode,
+            available = available,
+            ready = tags.all { ready[it] == true },
+            downloading = tags.any { downloading[it] == true },
+            failed = tags.any { errors[it] != null },
+            offline = false,
+            error = error(mode),
+        )
+    }
+
+    /**
      * Download every tag the mode needs. A downloaded model works offline, so
      * an already-ready set returns at once. One request per missing tag; Swift
      * reports each result and this waits for the whole set.
@@ -71,6 +92,7 @@ object IosInkModels {
         ready[tag] = isReady
         downloading[tag] = isDownloading
         errors[tag] = error
+        InkModelSignals.changed()
         if (!isReady) return
         val completed = awaiting.filter { (tags, _) ->
             tag in tags && tags.all { ready[it] == true }
@@ -82,6 +104,7 @@ object IosInkModels {
 
 fun setInkModelAvailable(available: Boolean) {
     IosInkModels.available = available
+    InkModelSignals.changed()
 }
 
 fun deliverInkModelState(tag: String, ready: Boolean, downloading: Boolean, error: String?) {
