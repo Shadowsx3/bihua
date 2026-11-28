@@ -1247,6 +1247,11 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Paper check").waitForExistence(timeout: 10))
         app.buttons["Back to character details"].firstMatch.tap()
 
+        // The detail keeps its scroll offset; the tools grid is above it.
+        for _ in 0..<4 where !containing(app, "Character drill").exists {
+            app.swipeDown()
+            usleep(200_000)
+        }
         XCTAssertTrue(containing(app, "Character drill").waitForExistence(timeout: 10))
         containing(app, "Character drill").tap()
         XCTAssertTrue(containing(app, "Drawing drill").waitForExistence(timeout: 10))
@@ -1500,13 +1505,18 @@ final class BihuaUITests: XCTestCase {
         }
         // Keep scrolling until the button itself is clear of the floating tab
         // bar, not merely present in the scroll view.
-        for _ in 0..<12 where !(compare.isHittable && compare.frame.maxY < app.frame.height - 200) {
+        for _ in 0..<12 where !(compare.isHittable && compare.frame.maxY < app.frame.height - 120) {
             app.swipeUp()
             usleep(300_000)
         }
         XCTAssertTrue(compare.isHittable, "Compare both must clear the tab bar")
-        usleep(500_000)
-        compare.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Let the scroll settle; the first tap on a still-bouncing page only
+        // stops the scroll.
+        usleep(1_500_000)
+        compare.tap()
+        if !containing(app, "Traces play together").waitForExistence(timeout: 4) {
+            compare.tap()
+        }
         XCTAssertTrue(containing(app, "Traces play together").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Write both"].waitForExistence(timeout: 5))
     }

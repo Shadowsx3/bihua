@@ -878,6 +878,7 @@ fun IosRouteScreen(
                     mode = mode,
                     onSpeak = speak,
                     speechEnabled = settings.readAloud,
+                    onBackToCharacter = { onPop() },
                     onClose = {
                         IosDesk.pendingPaperEntries = emptyList()
                         onPop()
@@ -899,6 +900,7 @@ fun IosRouteScreen(
                     mode = mode,
                     onSpeak = speak,
                     speechEnabled = settings.readAloud,
+                    onBackToCharacter = { onPop() },
                     onClose = onPop,
                 )
             }
