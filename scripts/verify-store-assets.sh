@@ -43,7 +43,7 @@ if [ -d "$IPAD_DIR" ]; then
 fi
 
 # Play: phone, tablet, fold 1:1/4:3/10:16.
-PLAY="store/play-assets/upload-1.1.2"
+PLAY="store/play-assets/final-1.1.2"
 if [ -d "$PLAY" ]; then
   phone=$(find "$PLAY" -name 'bihua-*-phone-*.png' | wc -l | tr -d ' ')
   tablet=$(find "$PLAY" -name 'bihua-*-tablet-*.png' | wc -l | tr -d ' ')
