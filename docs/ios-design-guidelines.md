@@ -107,7 +107,7 @@ from the first build. The shared stores and the remaining seams are next.
       report.
 - [ ] App Privacy answers match `PRIVACY.md`; no tracking, no advertising ID.
 - [ ] No other platform's names, icons, or imagery in the iOS UI.
-- [ ] Age rating 16+ with the mature-content descriptor; mature glosses remain
+- [ ] Age rating 13+ with the mature-content descriptor; mature glosses remain
       off by default and gated.
 
 ## Test matrix

@@ -14,7 +14,7 @@ Updated: 2026-11-26
 - **Android 1.1.2:** AAB and release APK rebuilt from the final shared tree;
   versionCode 23, arm64-only, signed; AAB SHA-256
   `b7ecbc3a182af224e2538a226449df329445707e931725b2a10e810a9c7e26ae`.
-- **Docs:** privacy, support, App Privacy answers, age 16+, content rights,
+- **Docs:** privacy, support, App Privacy answers, age 13+, content rights,
   screenshots, and the release runbook are current. Widgets and local sync are
   absent by design; spell quest, PDF, compare, ML Kit reader, and sounds are
   post-1.0.
@@ -34,8 +34,8 @@ Updated: 2026-11-26
   grading and persistence, tabs, course/pet persistence, character detail and
   swipe-back, dictionary search, study lists, Start over, backup sheet/picker,
   Practice, landscape, Dynamic Type, and dark chrome.
-- **Privacy**: iOS App Privacy is Data Not Collected because the first build
-  does not link ML Kit. The live policy now says that explicitly and still
+- **Privacy**: iOS App Privacy is Yes for ML Kit diagnostics and usage. The live
+  policy says that explicitly and still
   declares Android ML Kit diagnostics separately.
 - **Next:** TestFlight internal pass, screenshots from the frozen build, then
   submit. Post-1.0: spell quest, PDF, compare, reader, and the remaining
@@ -378,7 +378,7 @@ answers are `docs/ios-app-store-checklist.md`.
       RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE only.
 - [ ] Confirm no debug/test flags, no debug signing, no analytics, no ads.
 - [ ] Data safety: ML Kit diagnostics, local crash files, no account/server.
-- [ ] Content rating and audience: 16+, mature opt-in, no Families.
+- [ ] Content rating and audience: 13+, mature opt-in, no Families.
 - [ ] Reviewer notes: no account, clean offline device usable, optional reader
       download, local crash report, arm64-only.
 - [ ] Privacy policy and landing page current.
