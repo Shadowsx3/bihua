@@ -1383,7 +1383,9 @@ private fun StudyToolsCard(
                 }
                 TextButton(
                     onClick = onOpenStudyTools,
-                    modifier = Modifier.clearAndSetSemantics {
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clearAndSetSemantics {
                         contentDescription = "Manage study tools"
                         role = Role.Button
                         onClick(label = "Manage study tools") {

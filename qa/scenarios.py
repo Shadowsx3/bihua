@@ -130,6 +130,7 @@ SCENARIOS: list[ScenarioSpec] = [
     ScenarioSpec("grade-reasons", level="standard", state={"reviews": 6, "new": 0, "days": 10, "review_reasons": True}, runner="grade_with_reason"),
     ScenarioSpec("mnemonic-studio", level="standard", state={"reviews": 5, "new": 2, "days": 10}, runner="mnemonic_studio"),
     ScenarioSpec("characters-rotation", level="standard", state={"reviews": 5, "new": 2, "days": 10}, runner="characters_rotation"),
+    ScenarioSpec("characters-search-rotation", level="standard", state={"reviews": 5, "new": 2, "days": 10}, runner="characters_search_rotation"),
     ScenarioSpec("word-practice-home-back", level="standard", state={"reviews": 5, "new": 2, "days": 10}, runner="word_practice_home_back"),
     ScenarioSpec("word-whole-canvas", level="standard", state={"reviews": 5, "new": 2, "days": 10}, runner="word_whole_canvas"),
     ScenarioSpec("word-one-by-one-no-model", level="standard", state={"reviews": 5, "new": 2, "days": 10}, runner="word_one_by_one_no_model"),
@@ -3897,6 +3898,43 @@ def characters_rotation(journey: Journey, state: ScenarioState) -> None:
     journey.assert_no_crash()
 
 
+def characters_search_rotation(journey: Journey, state: ScenarioState) -> None:
+    """Typed Characters search and filters survive a shell change (PLAY-03)."""
+    with journey.step("type a search"):
+        journey.launch()
+        journey.assert_home()
+        journey.open_tab("Characters")
+        journey.wait("Character, meaning, or reading", timeout=10, exact=False)
+        field = journey.d(className="android.widget.EditText", instance=0)
+        if not field.exists:
+            raise JourneyFailure("the Characters search field is missing")
+        field.set_text("xue")
+        time.sleep(1.2)
+        if not journey.exists_text("xue", timeout=4):
+            raise JourneyFailure("the search query was not applied")
+        journey.screenshot("characters-search-portrait")
+    with journey.step("search survives landscape"):
+        journey.device.shell("settings put system accelerometer_rotation 0")
+        journey.device.shell("settings put system user_rotation 1")
+        time.sleep(1.8)
+        field = journey.d(className="android.widget.EditText", instance=0)
+        if not field.exists or field.get_text() != "xue":
+            raise JourneyFailure(
+                f"search was lost on rotation (field={field.get_text() if field.exists else 'missing'})"
+            )
+        journey.screenshot("characters-search-landscape")
+    with journey.step("search survives turning back"):
+        journey.device.shell("settings put system user_rotation 0")
+        time.sleep(1.4)
+        field = journey.d(className="android.widget.EditText", instance=0)
+        if not field.exists or field.get_text() != "xue":
+            raise JourneyFailure("search was lost turning back")
+        journey.screenshot("characters-search-portrait-again")
+        journey.open_tab("Home")
+        journey.assert_home()
+    journey.assert_no_crash()
+
+
 def mnemonic_rotation(journey: Journey, state: ScenarioState) -> None:
     """The palace page and its draft survive a turn."""
     with journey.step("open a page and type a scene"):
@@ -4553,6 +4591,7 @@ RUNNERS = {
     "grade_with_reason": grade_with_reason,
     "mnemonic_studio": mnemonic_studio,
     "characters_rotation": characters_rotation,
+    "characters_search_rotation": characters_search_rotation,
     "word_practice_home_back": word_practice_home_back,
     "word_whole_canvas": word_whole_canvas,
     "word_one_by_one_no_model": word_one_by_one_no_model,

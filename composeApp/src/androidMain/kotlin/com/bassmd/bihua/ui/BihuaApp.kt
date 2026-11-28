@@ -611,6 +611,11 @@ fun BihuaApp(
         }
     }
     val saveableStateHolder = rememberSaveableStateHolder()
+    // The phone and wide shells are separate composition branches. A phone
+    // turning landscape crosses the 820 dp breakpoint, so without this holder
+    // every rememberSaveable inside the branch (Characters search, grid
+    // position) would be discarded and recreated at its default.
+    val shellStateHolder = rememberSaveableStateHolder()
     val settingsSectionState = rememberSaveable { mutableStateOf<String?>(null) }
     val tabReset = rememberSaveable(saver = TabResetState.Saver) { TabResetState() }
     val showReportState = rememberSaveable { mutableStateOf(false) }
@@ -694,6 +699,7 @@ fun BihuaApp(
     var characterMnemonicOpen by rememberSaveable { mutableStateOf(false) }
     val characterDetailState =
         androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    val charactersBrowseState = rememberCharactersBrowseState(tabReset.key(Tab.CHARACTERS))
     LaunchedEffect(showTour, tourStep) {
         if (!showTour) return@LaunchedEffect
         when (TOUR_STEPS[tourStep].destination) {
@@ -2106,6 +2112,7 @@ fun BihuaApp(
             val wide = maxWidth >= 820.dp && !book
             saveableStateHolder.SaveableStateProvider(tabReset.key(tab)) {
             if (wide) {
+                shellStateHolder.SaveableStateProvider("wide") {
                 Row(Modifier.fillMaxSize()) {
                     // The quest is a full-screen storybook. Do not leave the
                     // rail composed behind it.
@@ -2157,6 +2164,7 @@ fun BihuaApp(
                                 characterMnemonicOpen = characterMnemonicOpen,
                                 onCharacterMnemonicOpenChange = { characterMnemonicOpen = it },
                                 detailStateHolder = characterDetailState,
+                                charactersBrowseState = charactersBrowseState,
                                 onStore = store,
                                 onOpenStudyLists = { showStudyLists = true },
                                 onOpenMnemonicPalace = { showMnemonicStudio = true },
@@ -2256,7 +2264,9 @@ fun BihuaApp(
                         }
                     }
                 }
+                }
             } else {
+                shellStateHolder.SaveableStateProvider("compact") {
                 val bottomBarPadding = if (phoneBottomBarTopPx < 0) {
                     0.dp
                 } else {
@@ -2307,6 +2317,7 @@ fun BihuaApp(
                                 characterMnemonicOpen = characterMnemonicOpen,
                                 onCharacterMnemonicOpenChange = { characterMnemonicOpen = it },
                                 detailStateHolder = characterDetailState,
+                                charactersBrowseState = charactersBrowseState,
                                 onStore = store,
                                 onOpenStudyLists = { showStudyLists = true },
                                 onOpenMnemonicPalace = { showMnemonicStudio = true },
@@ -2437,6 +2448,7 @@ fun BihuaApp(
                         )
                     }
 
+                }
                 }
             }
             }
@@ -2766,6 +2778,7 @@ private fun AppContent(
     onCharacterMnemonicOpenChange: (Boolean) -> Unit = {},
     detailStateHolder: androidx.compose.runtime.saveable.SaveableStateHolder =
         androidx.compose.runtime.saveable.rememberSaveableStateHolder(),
+    charactersBrowseState: CharactersBrowseState = rememberCharactersBrowseState(),
     onStore: SettingsStore,
     onOpenStudyLists: () -> Unit = {},
     onOpenQuest: () -> Unit = {},
@@ -2948,6 +2961,7 @@ private fun AppContent(
             mnemonicOpen = characterMnemonicOpen,
             onMnemonicOpenChange = onCharacterMnemonicOpenChange,
             detailStateHolder = detailStateHolder,
+            browseState = charactersBrowseState,
         )
 
         Tab.PROGRESS -> DashboardScreen(

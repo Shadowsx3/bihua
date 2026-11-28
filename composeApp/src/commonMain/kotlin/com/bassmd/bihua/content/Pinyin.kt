@@ -242,4 +242,23 @@ object Pinyin {
                 plain(candidate).startsWith(queryPlain)
         }
     }
+
+    /**
+     * True when a whole reading contains the query once tone marks and syllable
+     * spaces are ignored. This is what lets a toneless multi-syllable query
+     * such as `xuexi` reach `xué xí` or `xuéxí` in the dictionary.
+     */
+    fun readingContains(reading: String, query: String): Boolean {
+        val markedQuery = numberedToMarked(query.trim())
+        val plainQuery = plain(markedQuery)
+        if (plainQuery.isEmpty()) return true
+        val compactReading = reading.lowercase().replace(" ", "")
+        // A toned query keeps its tones; a toneless one ignores them across
+        // syllable boundaries.
+        return if (markedQuery != plainQuery) {
+            compactReading.contains(markedQuery.replace(" ", "").replace("'", ""))
+        } else {
+            plain(reading).contains(plainQuery)
+        }
+    }
 }

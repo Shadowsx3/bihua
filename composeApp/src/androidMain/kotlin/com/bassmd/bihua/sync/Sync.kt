@@ -1,6 +1,8 @@
 package com.bassmd.bihua.sync
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import com.bassmd.bihua.backup.BackupBundle
@@ -32,6 +34,20 @@ data class SyncSession(val code: String, val port: Int)
 
 data class SyncPackage(val backup: BackupBundle?, val progressDb: ByteArray?)
 
+/**
+ * Local sync is same-Wi-Fi only. A cellular-only device can open a socket and
+ * even register an mDNS service with no address, which leaves the pairing
+ * screen waiting forever. Fail before that with a clear instruction.
+ */
+internal fun hasLocalNetwork(context: Context): Boolean = runCatching {
+    val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+    manager.allNetworks.any { network ->
+        val capabilities = manager.getNetworkCapabilities(network) ?: return@any false
+        capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+}.getOrDefault(false)
+
 /** Local TLS sync with a certificate pin. No cloud service is involved. */
 class SyncServer(
     private val context: Context,
@@ -53,6 +69,10 @@ class SyncServer(
     ) {
         stop()
         this.transfer = transfer
+        if (!hasLocalNetwork(context)) {
+            onError("Connect both devices to the same Wi-Fi network, then start sharing again.")
+            return
+        }
         val certificate = runCatching { SyncTls.newCertificate() }.getOrElse {
             onError("Could not create a secure sync session. Try again.")
             return

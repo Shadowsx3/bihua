@@ -129,8 +129,7 @@ import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
 import kotlinx.coroutines.launch
 
-private enum class StatusFilter(val label: String, val status: StudyStatus?) {
-    ALL("All", null),
+enum class StatusFilter(val label: String, val status: StudyStatus?) {    ALL("All", null),
     NEW("New", StudyStatus.NEW),
     LEARNING("Learning", StudyStatus.LEARNING),
     REVIEW("Review", StudyStatus.REVIEW),
@@ -179,19 +178,25 @@ fun CharactersScreen(
     detailStateHolder: androidx.compose.runtime.saveable.SaveableStateHolder =
         androidx.compose.runtime.saveable.rememberSaveableStateHolder(),
     recognitionService: com.bassmd.bihua.ai.InkRecognitionService? = null,
+    browseState: CharactersBrowseState = rememberCharactersBrowseState(),
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var query by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableStateOf(StatusFilter.ALL) }
-    var selectedId by rememberSaveable { mutableStateOf(initialId) }
+    var query by browseState.queryState
+    var filter by browseState.filterState
+    var selectedId by browseState.selectedIdState
     // Keeps the same glyph selected when the learner switches script.
-    var selectedGlyph by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedGlyph by browseState.selectedGlyphState
+    // The wide layout selects a pane character without pushing the detail page.
+    // Only an explicit tap (or the dictionary's Open character) opens it on a
+    // compact window, so turning back from landscape does not replace a search
+    // result grid with a character page.
+    var detailPushed by browseState.detailPushedState
     var showReset by remember { mutableStateOf(false) }
     var resetChecked by remember { mutableStateOf(false) }
-    var levelFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var frequencyLimit by rememberSaveable { mutableStateOf<Int?>(null) }
-    var writingOnly by rememberSaveable { mutableStateOf(false) }
+    var levelFilter by browseState.levelFilterState
+    var frequencyLimit by browseState.frequencyLimitState
+    var writingOnly by browseState.writingOnlyState
     var showFilters by remember { mutableStateOf(false) }
     var showDrawSearch by remember { mutableStateOf(false) }
     var showDictionary by remember { mutableStateOf(false) }
@@ -205,7 +210,7 @@ fun CharactersScreen(
             "Writing set".takeIf { writingOnly },
         ).size
     }
-    val gridState = rememberLazyGridState()
+    val gridState = browseState.gridState
     val characterSet = remember(all) { all.mapTo(HashSet()) { it.character } }
     val allById = remember(all) { all.associateBy { it.id } }
     val filtered = remember(all, query, filter, levelFilter, frequencyLimit, writingOnly) {
@@ -223,6 +228,7 @@ fun CharactersScreen(
     val selected = selectedId?.let { allById[it] }
     androidx.activity.compose.BackHandler(enabled = selected != null) {
         selectedId = null
+        detailPushed = false
     }
     // Hoist the open character so a layout change (phone to landscape or a
     // foldable opening) cannot close a page the learner is reading.
@@ -269,7 +275,10 @@ fun CharactersScreen(
     }
 
     LaunchedEffect(initialId) {
-        if (initialId != null) selectedId = initialId
+        if (initialId != null) {
+            selectedId = initialId
+            detailPushed = true
+        }
     }
     LaunchedEffect(selected?.id) {
         if (selected != null) selectedGlyph = selected.character
@@ -414,7 +423,7 @@ fun CharactersScreen(
                     }
                 }
             } else {
-                if (selected != null) {
+                if (selected != null && detailPushed) {
                     Column(Modifier.fillMaxSize()) {
                         Row(
                             modifier = Modifier
@@ -422,7 +431,10 @@ fun CharactersScreen(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = { selectedId = null }) {
+                            IconButton(onClick = {
+                                selectedId = null
+                                detailPushed = false
+                            }) {
                                 Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
                             }
                             Text("Characters", style = MaterialTheme.typography.titleLarge)
@@ -531,7 +543,10 @@ fun CharactersScreen(
                             entries = filtered,
                             selectedId = selectedId,
                             queryActive = query.isNotBlank(),
-                            onSelect = { selectedId = it.id },
+                            onSelect = { entry ->
+                                selectedId = entry.id
+                                detailPushed = true
+                            },
                             state = gridState,
                             modifier = Modifier.weight(1f),
                         )
@@ -564,7 +579,10 @@ fun CharactersScreen(
                 },
                 onOpenCharacter = { id ->
                     showDictionary = false
-                    if (allById.containsKey(id)) selectedId = id
+                    if (allById.containsKey(id)) {
+                        selectedId = id
+                        detailPushed = true
+                    }
                 },
                 onCopyText = { text ->
                     com.bassmd.bihua.platform.Services.current.clipboard.copy(text)

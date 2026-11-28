@@ -79,9 +79,12 @@ Bihua server.
   connection; it is not relayed through the internet.
 - **Encrypted in transit:** yes for model downloads and local sync (TLS with a
   per-session certificate pin).
-- **Data deletion:** there is no account and no server profile. The learner can
-  clear progress in Settings, clear app storage in Android, or delete exported
-  backups. There is nothing for the developer to delete on a server.
+- **Data deletion:** there is no account and no server profile. Settings → Data
+  → Start over clears cards, reviews, XP, word-practice entries, and confusion
+  records but keeps notes, study lists, hooks, reasons, and settings. Clearing
+  app storage or uninstalling removes everything, including downloaded models
+  and local crash files. Exported backups are deleted wherever the learner saved
+  them. There is nothing for the developer to delete on a server.
 - **Android backup:** disabled in the manifest (`allowBackup="false"` plus
   exclusion rules for every data domain). Progress, notes, profile, models, and
   crash files are not copied into Google backup or OS migration. The app's own
