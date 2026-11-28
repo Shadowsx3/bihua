@@ -194,3 +194,43 @@ dark, and AX3 (`accessibility-extra-large`).
   bar is not a `UITabBar`; the controller view tint now carries the dynamic ink.
   Evidence: `.qa/full-suite/ipad-settings-dark-tabs.png` (before) and
   `ipad-settings-dark-tabs2.png` (after).
+
+## Fixed — second App Store design pass (28 Nov 2026, `feat/ipad-design`)
+
+- **VIS-25 P1 — Characters root used a blank native row and a toolbar
+  Dictionary.** The Characters tab root now hides the native bar. The shared
+  header owns the "Characters" title, the Dictionary action (44pt, visible
+  label) and search/filters. Pushed detail keeps the native back bar. Evidence:
+  `.qa/after/iphone-characters.png`, `.qa/ios/real-ipad-characters.png`,
+  `.qa/ios/real-ipad-detail2.png`.
+- **VIS-26 P1 — AX5 chips slid under Filters and clipped "Learni".** Above 1.3x
+  the action row moves above the search field, the chip labels cap at the field
+  scale and wrap as a `FlowRow`, so no chip sits under the filter control and
+  every label stays whole. Evidence: `.qa/after/iphone-ax5-characters.png`,
+  `.qa/attachments-iphone/characters-ax5-chips...png`.
+- **VIS-27 P1 — iPad Settings was hidden behind the 810pt tab overflow.** The
+  iPad shell now uses a native left sidebar with all five stacks visible. The
+  system `UITabBarController` sidebar mode was tried first but presents as a
+  dimmed glass sheet over the full-bleed Compose view on iPadOS 26, so the shell
+  owns the rail. iPhone keeps the system tab bar unchanged; quest/review hide
+  the rail and restore it; Stage Manager windows under 700pt use an icon rail.
+  Evidence: `.qa/ios/real-ipad-settings.png` (810pt device),
+  `.qa/after/ipad-settings.png`, `.qa/after/ipad-settings-dark.png`.
+- **VIS-28 P2 — iPad Home ended at 62% (9th gen) / 37% (13-inch).** The tablet
+  dashboard now uses a balanced two-column grid with a taller hero, the real
+  level, recent-character and browse sections instead of a collapsed "More"
+  card, plus the real daily-goal card. Phone layout is untouched. Evidence:
+  `.qa/after/ipad-home-final-light.png`,
+  `.qa/after/ipad-home-final-dark.png`, `.qa/ios/real-ipad-home.png`.
+
+### Remaining after this pass
+
+- **P2 — fixed sidebar width.** A 240pt rail leaves 570pt of content on the
+  810pt iPad 9th generation, so Home and Characters use their compact layout
+  there; the two-pane Characters returns in wider windows. A collapsible rail
+  would restore the two-pane grid at 810pt.
+- **P2 — 13-inch portrait still has airy lower third.** The balanced columns
+  end together around 70% of a 13-inch portrait screen. Filling the rest would
+  need additional real content rather than stretched cards.
+- **P2 — rail is not user-collapsible.** It switches to an icon rail below
+  700pt but has no manual collapse control in regular width.

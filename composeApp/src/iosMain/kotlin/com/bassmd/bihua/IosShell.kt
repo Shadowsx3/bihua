@@ -1573,6 +1573,7 @@ fun IosRouteScreen(
                     newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount(mode, settings.dayStartHour))
                         .coerceAtLeast(0)
                         .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
+                    dailyGoal = settings.dailyNewGoal,
                     dueNow = IosDesk.progress.dueCount(raw, settings),
                     resumeSession = resumeSession,
                     onResumeSession = {
@@ -1773,6 +1774,7 @@ fun IosRouteScreen(
                     recognitionService = reader,
                     brush = settings.brush,
                     allowFinger = settings.allowFingerDrawing,
+                    onOpenDictionary = { onPush("dictionary") },
                     detailPane = { entry, onSelectEntry ->
                         IosCharacterDetailPage(
                             entry = entry,

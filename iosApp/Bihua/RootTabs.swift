@@ -3,29 +3,6 @@ import UIKit
 import UniformTypeIdentifiers
 import BihuaKit
 
-/// A navigation-bar control with the HIG's 44pt minimum even when the compact
-/// iOS 26 bar only reserves 36pt of height. Both the hit test and the
-/// accessibility frame grow around the glyph; the visual circle is unchanged.
-final class BihuaBarButton: UIButton {
-    private let minimumTarget: CGFloat = 44
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        let dx = max(0, minimumTarget - bounds.width) / 2
-        let dy = max(0, minimumTarget - bounds.height) / 2
-        return bounds.insetBy(dx: -dx, dy: -dy).contains(point)
-    }
-
-    override var accessibilityFrame: CGRect {
-        get {
-            let frame = super.accessibilityFrame
-            let dx = max(0, minimumTarget - frame.width) / 2
-            let dy = max(0, minimumTarget - frame.height) / 2
-            return frame.insetBy(dx: -dx, dy: -dy)
-        }
-        set { super.accessibilityFrame = newValue }
-    }
-}
-
 /// Native chrome colours for the tab bar, navigation bars, and their bar-button
 /// items. The tint is dynamic so an initial dark launch already gets light
 /// glyphs before the shared theme reports back through `applyTheme`.
@@ -37,6 +14,10 @@ private enum BihuaChrome {
 
     static let tint = UIColor { traits in
         traits.userInterfaceStyle == .dark ? darkInk : ink
+    }
+
+    static let background = UIColor { traits in
+        traits.userInterfaceStyle == .dark ? night : paper
     }
 
     static let unselectedTint = UIColor { traits in
@@ -70,9 +51,26 @@ private enum BihuaChrome {
     }
 }
 
-/// The native iPhone/iPad shell. UITabBarController keeps the tab stacks and
-/// UINavigationController keeps the push history; each screen inside is the
-/// shared Compose content, never a second Compose tab bar.
+private let bihuaRoutes = ["home", "characters", "practice", "progress", "settings"]
+
+/// The small surface `RootTabsView` needs from a shell. iPhone uses a real
+/// UITabBarController; iPad uses the sidebar layout below because the native
+/// iOS 26 sidebar presents as an overlay sheet over a full-bleed Compose view.
+protocol BihuaShell: UIViewController {
+    var selectedNavigation: UINavigationController? { get }
+    func select(route: String)
+    func popCurrent()
+    func setImmersiveHidden(_ hidden: Bool)
+    func setOnboardingHidden(_ hidden: Bool)
+    func reassertChrome()
+    func applyOrientation()
+    func applyTheme(dark: Bool)
+    func applyTabTint(force: Bool)
+}
+
+/// The native iPhone/iPad shell. iPhone keeps the system tab bar; iPad keeps
+/// the same five navigation stacks in a native left sidebar so every
+/// destination, including Settings, is visible at the 810pt iPad width.
 struct RootTabsView: UIViewControllerRepresentable {
     /// Keeps the Compose layer in step with the system Reduce Motion switch,
     /// including changes made while the app is in the foreground.
@@ -103,42 +101,48 @@ struct RootTabsView: UIViewControllerRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    func makeUIViewController(context: Context) -> BihuaTabBarController {
-        let controller = BihuaTabBarController()
-        controller.delegate = controller
-        let pickerHost = DocumentPickerHost()
-        let routes = ["home", "characters", "practice", "progress", "settings"]
-        let select: (String) -> Void = { [weak controller] route in
-            guard let controller, let index = routes.firstIndex(of: route) else { return }
-            controller.selectedIndex = index
-            controller.applyOrientation()
+    func makeUIViewController(context: Context) -> UIViewController {
+        let shell: BihuaShell
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            shell = BihuaPadShellController()
+        } else {
+            let tabController = BihuaTabBarController()
+            tabController.delegate = tabController
+            shell = tabController
         }
-        let presentTour: () -> Void = { [weak controller] in
-            guard let controller, controller.presentedViewController == nil else { return }
+        let pickerHost = DocumentPickerHost()
+        let titles = ["Home", "Characters", "Practice", "Progress", "Settings"]
+        let icons = [
+            "house.fill",
+            "square.grid.2x2.fill",
+            "paintbrush.pointed.fill",
+            "chart.bar.xaxis",
+            "gearshape.fill",
+        ]
+        let routes = bihuaRoutes
+        let select: (String) -> Void = { [weak shell] route in
+            shell?.select(route: route)
+        }
+        let presentTour: () -> Void = { [weak shell] in
+            guard let shell, shell.presentedViewController == nil else { return }
             let tour = MainViewControllerKt.TourOverlayViewController(
                 onSelectTab: select,
-                onClose: { [weak controller] in
-                    controller?.dismiss(animated: false)
+                onClose: { [weak shell] in
+                    shell?.dismiss(animated: false)
                 }
             )
             tour.modalPresentationStyle = .overFullScreen
             tour.view.backgroundColor = .clear
             tour.view.isOpaque = false
-            controller.present(tour, animated: false)
+            shell.present(tour, animated: false)
         }
-        let pop: () -> Void = { [weak controller] in
-            let navigation = controller?.selectedViewController as? UINavigationController
-            navigation?.popViewController(animated: true)
-            navigation?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
-            navigation?.viewControllers.forEach { $0.view.isHidden = false }
-            controller?.setImmersiveHidden(false)
-            controller?.view.backgroundColor = UIColor(red: 0.984, green: 0.976, blue: 0.937, alpha: 1)
-            controller?.applyOrientation()
+        let pop: () -> Void = { [weak shell] in
+            shell?.popCurrent()
         }
-        let shareFile: (String) -> Void = { [weak controller] path in
+        let shareFile: (String) -> Void = { [weak shell] path in
             guard
-                let controller,
-                let navigation = controller.selectedViewController as? UINavigationController
+                let shell,
+                let navigation = shell.selectedNavigation
             else { return }
             let activity = UIActivityViewController(
                 activityItems: [URL(fileURLWithPath: path)],
@@ -156,10 +160,10 @@ struct RootTabsView: UIViewControllerRepresentable {
             }
             navigation.present(activity, animated: true)
         }
-        let saveFile: (String) -> Void = { [weak controller] path in
+        let saveFile: (String) -> Void = { [weak shell] path in
             guard
-                let controller,
-                let navigation = controller.selectedViewController as? UINavigationController
+                let shell,
+                let navigation = shell.selectedNavigation
             else { return }
             let picker = UIDocumentPickerViewController(
                 forExporting: [URL(fileURLWithPath: path)],
@@ -167,10 +171,10 @@ struct RootTabsView: UIViewControllerRepresentable {
             )
             navigation.present(picker, animated: true)
         }
-        let shareText: (String, String) -> Void = { [weak controller] subject, body in
+        let shareText: (String, String) -> Void = { [weak shell] subject, body in
             guard
-                let controller,
-                let navigation = controller.selectedViewController as? UINavigationController
+                let shell,
+                let navigation = shell.selectedNavigation
             else { return }
             let activity = UIActivityViewController(
                 activityItems: [body],
@@ -191,17 +195,18 @@ struct RootTabsView: UIViewControllerRepresentable {
             }
             navigation.present(activity, animated: true)
         }
-        let speechUnavailable: (String) -> Void = { [weak controller] message in
-            guard let controller else { return }
+        let speechUnavailable: (String) -> Void = { [weak shell] message in
+            guard let shell else { return }
             let alert = UIAlertController(
                 title: "Voice unavailable",
                 message: message,
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "OK", style: .default))
-            controller.present(alert, animated: true)
+            shell.present(alert, animated: true)
         }
-        let renderProgressPdf: (String) -> Void = { [weak controller] path in            guard let controller else { return }
+        let renderProgressPdf: (String) -> Void = { [weak shell] path in
+            guard let shell else { return }
             if let pdf = ProgressPdfRenderer.make(from: path) {
                 shareFile(pdf)
             } else {
@@ -211,11 +216,11 @@ struct RootTabsView: UIViewControllerRepresentable {
                     preferredStyle: .alert
                 )
                 alert.addAction(UIAlertAction(title: "OK", style: .default))
-                controller.present(alert, animated: true)
+                shell.present(alert, animated: true)
             }
         }
-        let renderWorksheetPdf: (String) -> Void = { [weak controller] path in
-            guard let controller else { return }
+        let renderWorksheetPdf: (String) -> Void = { [weak shell] path in
+            guard let shell else { return }
             if let result = WorksheetPdfRenderer.make(from: path) {
                 if result.action == "save" {
                     saveFile(result.path)
@@ -229,7 +234,7 @@ struct RootTabsView: UIViewControllerRepresentable {
                     preferredStyle: .alert
                 )
                 alert.addAction(UIAlertAction(title: "OK", style: .default))
-                controller.present(alert, animated: true)
+                shell.present(alert, animated: true)
             }
         }
         #if !targetEnvironment(simulator)
@@ -245,13 +250,13 @@ struct RootTabsView: UIViewControllerRepresentable {
             InkRecognitionService.shared.prepareModel(tag: tag)
             #endif
         }
-        let onboardingChanged: (KotlinBoolean) -> Void = { [weak controller] visible in
-            controller?.setOnboardingHidden(visible.boolValue)
+        let onboardingChanged: (KotlinBoolean) -> Void = { [weak shell] visible in
+            shell?.setOnboardingHidden(visible.boolValue)
         }
-        let requestFilePicker: () -> Void = { [weak controller] in
+        let requestFilePicker: () -> Void = { [weak shell] in
             guard
-                let controller,
-                let navigation = controller.selectedViewController as? UINavigationController
+                let shell,
+                let navigation = shell.selectedNavigation
             else { return }
             let picker = UIDocumentPickerViewController(
                 forOpeningContentTypes: [.json, .plainText, .commaSeparatedText, .tabSeparatedText],
@@ -262,48 +267,18 @@ struct RootTabsView: UIViewControllerRepresentable {
             picker.delegate = delegate
             navigation.present(picker, animated: true)
         }
-        let applyTheme: (KotlinBoolean) -> Void = { [weak controller] dark in
-            let isDark = dark.boolValue
-            let style: UIUserInterfaceStyle = isDark ? .dark : .light
-            let title = isDark ? BihuaChrome.darkInk : BihuaChrome.ink
-            controller?.overrideUserInterfaceStyle = style
-            controller?.view.tintColor = BihuaChrome.tint
-            controller?.tabBar.tintColor = BihuaChrome.tint
-            controller?.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
-            controller?.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
-            controller?.tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
-            controller?.applyTabTint(force: true)
-            controller?.viewControllers?.forEach { child in
-                child.overrideUserInterfaceStyle = style
-                guard let navigation = child as? UINavigationController else { return }
-                navigation.overrideUserInterfaceStyle = style
-                navigation.navigationBar.overrideUserInterfaceStyle = style
-                navigation.navigationBar.tintColor = BihuaChrome.tint
-                let appearance = UINavigationBarAppearance()
-                appearance.configureWithDefaultBackground()
-                appearance.largeTitleTextAttributes = [.foregroundColor: title]
-                appearance.titleTextAttributes = [.foregroundColor: title]
-                navigation.navigationBar.standardAppearance = appearance
-                navigation.navigationBar.scrollEdgeAppearance = appearance
-                // Custom bar-button items (for example the Characters
-                // Dictionary button) keep their own tint; the generated back
-                // chevron follows the navigation bar tint.
-                navigation.viewControllers.forEach { screen in
-                    screen.navigationItem.leftBarButtonItem?.tintColor = BihuaChrome.tint
-                    screen.navigationItem.rightBarButtonItem?.tintColor = BihuaChrome.tint
-                    screen.navigationItem.backBarButtonItem?.tintColor = BihuaChrome.tint
-                }
-            }
+        let applyTheme: (KotlinBoolean) -> Void = { [weak shell] dark in
+            shell?.applyTheme(dark: dark.boolValue)
         }
-        let orientationSetting: (String) -> Void = { [weak controller] value in
+        let orientationSetting: (String) -> Void = { [weak shell] value in
             OrientationPolicy.shared.setting = value
-            controller?.applyOrientation()
+            shell?.applyOrientation()
         }
         var push: ((String) -> Void)!
-        push = { [weak controller] route in
+        push = { [weak shell] route in
             guard
-                let controller,
-                let navigation = controller.selectedViewController as? UINavigationController
+                let shell,
+                let navigation = shell.selectedNavigation
             else { return }
             let screen = MainViewControllerKt.MainViewController(
                 route: route,
@@ -326,78 +301,83 @@ struct RootTabsView: UIViewControllerRepresentable {
             screen.navigationItem.title = Self.title(for: route)
             screen.navigationItem.largeTitleDisplayMode = .never
             let immersive = route == "quest" || route == "review"
-            // iPadOS 18+ uses a floating/top tab bar; hidesBottomBarWhenPushed
-            // is not enough. Drive the tab bar controller's own hidden API.
-            controller.setImmersiveHidden(immersive)
+            shell.setImmersiveHidden(immersive)
             (navigation as? RootNavigationController)?.immersiveController = immersive ? screen : nil
             if route == "quest" {
                 let night = BihuaChrome.night
                 screen.overrideUserInterfaceStyle = .dark
                 screen.view.backgroundColor = night
                 navigation.view.backgroundColor = night
-                controller.view.backgroundColor = night
+                shell.view.backgroundColor = night
                 navigation.viewControllers.last?.view.isHidden = true
             }
             (navigation as? RootNavigationController)?.register(screen, route: route)
             navigation.pushViewController(screen, animated: true)
             if let coordinator = navigation.transitionCoordinator {
                 coordinator.animate(alongsideTransition: nil) { _ in
-                    controller.reassertChrome()
+                    shell.reassertChrome()
                 }
             } else {
-                controller.reassertChrome()
+                shell.reassertChrome()
             }
-            controller.applyOrientation()
+            shell.applyOrientation()
         }
-        controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
-
+        let controllers = [
+            tab(title: titles[0], icon: icons[0], route: routes[0], hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: titles[1], icon: icons[1], route: routes[1], hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: titles[2], icon: icons[2], route: routes[2], hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: titles[3], icon: icons[3], route: routes[3], hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: titles[4], icon: icons[4], route: routes[4], hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
         ]
 
-        for case let navigation as RootNavigationController in controller.viewControllers ?? [] {
-            navigation.onTopControllerChanged = { [weak navigation, weak controller] top in
-                let immersive: Bool
-                if let top, let navigation {
-                    immersive = top === navigation.immersiveController
-                } else {
-                    immersive = false
-                }
-                controller?.setImmersiveHidden(immersive)
+        if let tabController = shell as? BihuaTabBarController {
+            tabController.viewControllers = controllers
+            tabController.tabBar.tintColor = BihuaChrome.tint
+            tabController.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
+            tabController.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
+            tabController.tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
+            // The iPadOS 26 top tab bar is not a UITabBar, so it ignores both
+            // the item appearance and the tabBar tint. It reads the controller
+            // view's tint; give it the same dynamic ink so the selected label
+            // stays readable on the tinted pill in dark mode.
+            tabController.view.tintColor = BihuaChrome.tint
+            tabController.applyTabTint(force: true)
+        } else if let padShell = shell as? BihuaPadShellController {
+            padShell.setControllers(controllers, titles: titles, icons: icons)
+        }
+
+        for case let navigation as RootNavigationController in controllers {
+            navigation.onTopControllerChanged = { [weak shell, weak navigation] top in
+                guard let shell, let navigation else { return }
+                shell.setImmersiveHidden(
+                    top != nil && top === navigation.immersiveController
+                )
             }
         }
 
-        controller.tabBar.tintColor = BihuaChrome.tint
-        controller.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
-        controller.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
-        controller.tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
-        // The iPadOS 26 top tab bar is not a UITabBar, so it ignores both the
-        // item appearance and the tabBar tint. It reads the controller view's
-        // tint; give it the same dynamic ink so the selected label stays
-        // readable on the tinted pill in dark mode.
-        controller.view.tintColor = BihuaChrome.tint
-        controller.view.backgroundColor = BihuaChrome.paper
-        controller.applyTabTint(force: true)
+        shell.view.tintColor = BihuaChrome.tint
+        shell.view.backgroundColor = BihuaChrome.background
         #if DEBUG
         // Screenshot and QA helper: `-tab 2` opens that tab; `-push
         // character/SIMPLIFIED:爱` opens a detail route.
         let args = ProcessInfo.processInfo.arguments
         if let index = args.firstIndex(of: "-tab"), index + 1 < args.count,
-           let selected = Int(args[index + 1]), selected < controller.viewControllers?.count ?? 0 {
-            controller.selectedIndex = selected
+           let selected = Int(args[index + 1]), selected < controllers.count {
+            if let tabController = shell as? BihuaTabBarController {
+                tabController.selectedIndex = selected
+            } else if let padShell = shell as? BihuaPadShellController {
+                padShell.select(index: selected)
+            }
         }
         if let index = args.firstIndex(of: "-push"), index + 1 < args.count {
             let route = args[index + 1]
             DispatchQueue.main.async { push(route) }
         }
         #endif
-        return controller
+        return shell
     }
 
-    func updateUIViewController(_ uiViewController: BihuaTabBarController, context: Context) {}
+    func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 
     private func tab(
         title: String,
@@ -444,13 +424,12 @@ struct RootTabsView: UIViewControllerRepresentable {
         )
         navigation.register(screen, route: route)
         screen.navigationItem.title = title
-        // iPadOS 26 draws the top tab bar in the navigation-bar row. Left to
-        // `.automatic`, the Characters root title is dropped there while the
-        // Dictionary bar button survives, leaving the screen unnamed. Force
-        // the large title for a visible root bar; pushed screens stay inline.
-        screen.navigationItem.largeTitleDisplayMode = hidesBar ? .never : .always
+        // Every tab root draws its own shared header. Pushed screens still get
+        // the native bar and back button, so the detail keeps the standard
+        // swipe/back affordance without a duplicate root title.
+        screen.navigationItem.largeTitleDisplayMode = .never
         navigation.setViewControllers([screen], animated: false)
-        navigation.navigationBar.prefersLargeTitles = true
+        navigation.navigationBar.prefersLargeTitles = false
         navigation.navigationBar.tintColor = BihuaChrome.tint
         navigation.setNavigationBarHidden(hidesBar, animated: false)
         navigation.tabBarItem = UITabBarItem(
@@ -458,31 +437,6 @@ struct RootTabsView: UIViewControllerRepresentable {
             image: UIImage(systemName: icon),
             selectedImage: UIImage(systemName: icon)
         )
-        if route == "characters" {
-            // A plain UIBarButtonItem image only reserves its 17pt glyph (36pt
-            // total in the accessibility tree). Give the Dictionary action a
-            // real 44×44pt custom view so the semantic and touch targets meet
-            // the HIG minimum.
-            let dictionaryButton = BihuaBarButton(type: .system)
-            dictionaryButton.translatesAutoresizingMaskIntoConstraints = false
-            dictionaryButton.setImage(
-                UIImage(systemName: "character.book.closed.fill"),
-                for: .normal
-            )
-            dictionaryButton.tintColor = BihuaChrome.tint
-            dictionaryButton.accessibilityLabel = "Dictionary"
-            NSLayoutConstraint.activate([
-                dictionaryButton.widthAnchor.constraint(equalToConstant: 44),
-                dictionaryButton.heightAnchor.constraint(equalToConstant: 44),
-            ])
-            dictionaryButton.addAction(
-                UIAction { _ in onPush("dictionary") },
-                for: .touchUpInside
-            )
-            let dictionary = UIBarButtonItem(customView: dictionaryButton)
-            dictionary.accessibilityLabel = "Dictionary"
-            screen.navigationItem.rightBarButtonItem = dictionary
-        }
         return navigation
     }
 
@@ -515,7 +469,7 @@ struct RootTabsView: UIViewControllerRepresentable {
 /// Owns tab-bar visibility for immersive flows. iPadOS 18+ draws a
 /// floating/top tab bar, so `tabBar.isHidden` alone can leave it on screen;
 /// use `UITabBarController.setTabBarHidden` and reapply after layout changes.
-final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegate {
+final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegate, BihuaShell {
     private var onboardingHidden = false
     private var immersiveHidden = false
     private var lastAppliedHidden: Bool?
@@ -527,6 +481,64 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
     }
 
     override var shouldAutorotate: Bool { true }
+
+    var selectedNavigation: UINavigationController? {
+        selectedViewController as? UINavigationController
+    }
+
+    func select(route: String) {
+        guard let index = bihuaRoutes.firstIndex(of: route) else { return }
+        selectedIndex = index
+        applyOrientation()
+    }
+
+    func popCurrent() {
+        guard let navigation = selectedNavigation else { return }
+        navigation.popViewController(animated: true)
+        navigation.view.backgroundColor = BihuaChrome.background
+        navigation.viewControllers.forEach { $0.view.isHidden = false }
+        setImmersiveHidden(false)
+        view.backgroundColor = BihuaChrome.background
+        applyOrientation()
+    }
+
+    func applyTheme(dark: Bool) {
+        let style: UIUserInterfaceStyle = dark ? .dark : .light
+        let title = dark ? BihuaChrome.darkInk : BihuaChrome.ink
+        overrideUserInterfaceStyle = style
+        view.tintColor = BihuaChrome.tint
+        tabBar.tintColor = BihuaChrome.tint
+        tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
+        tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
+        tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
+        applyTabTint(force: true)
+        viewControllers?.forEach { child in
+            child.overrideUserInterfaceStyle = style
+            guard let navigation = child as? UINavigationController else { return }
+            Self.applyNavigationTheme(navigation, style: style, title: title)
+        }
+    }
+
+    static func applyNavigationTheme(
+        _ navigation: UINavigationController,
+        style: UIUserInterfaceStyle,
+        title: UIColor
+    ) {
+        navigation.overrideUserInterfaceStyle = style
+        navigation.navigationBar.overrideUserInterfaceStyle = style
+        navigation.navigationBar.tintColor = BihuaChrome.tint
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithDefaultBackground()
+        appearance.largeTitleTextAttributes = [.foregroundColor: title]
+        appearance.titleTextAttributes = [.foregroundColor: title]
+        navigation.navigationBar.standardAppearance = appearance
+        navigation.navigationBar.scrollEdgeAppearance = appearance
+        navigation.viewControllers.forEach { screen in
+            screen.navigationItem.leftBarButtonItem?.tintColor = BihuaChrome.tint
+            screen.navigationItem.rightBarButtonItem?.tintColor = BihuaChrome.tint
+            screen.navigationItem.backBarButtonItem?.tintColor = BihuaChrome.tint
+        }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -704,7 +716,38 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         _ tabBarController: UITabBarController,
         shouldSelect viewController: UIViewController
     ) -> Bool {
-        guard tabBarController.selectedViewController === viewController else {
+        shouldSelect(viewController)
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        didSelect viewController: UIViewController
+    ) {
+        applyOrientation()
+    }
+
+    /// Sidebar mode reports selection through the iOS 18 tab objects as well.
+    /// Route them through the same reselect-to-root rule.
+    @available(iOS 18.0, *)
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        shouldSelectTab tab: UITab
+    ) -> Bool {
+        guard let viewController = tab.viewController else { return true }
+        return shouldSelect(viewController)
+    }
+
+    @available(iOS 18.0, *)
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        didSelectTab selectedTab: UITab,
+        previousTab: UITab?
+    ) {
+        applyOrientation()
+    }
+
+    private func shouldSelect(_ viewController: UIViewController) -> Bool {
+        guard selectedViewController === viewController else {
             return true
         }
         guard presentedViewController == nil,
@@ -719,12 +762,325 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         navigation.popToRootViewController(animated: true)
         return false
     }
+}
 
-    func tabBarController(
-        _ tabBarController: UITabBarController,
-        didSelect viewController: UIViewController
+/// The iPad destination sidebar. UIKit's iOS 18 sidebar mode still presents
+/// itself as a dimmed glass sheet over a full-bleed Compose view on iPadOS 26,
+/// so the shell owns a native left rail instead. The five navigation stacks
+/// are the same ones iPhone uses; only the chrome differs.
+final class BihuaPadShellController: UIViewController, BihuaShell {
+    private var controllers: [UINavigationController] = []
+    private var titles: [String] = []
+    private var icons: [String] = []
+    private var selectedIndex = 0
+    private var onboardingHidden = false
+    private var immersiveHidden = false
+
+    private let sidebar = UIView()
+    private let content = UIView()
+    private let sidebarStack = UIStackView()
+    private let buttonsStack = UIStackView()
+    private let titleLabel = UILabel()
+    private let separator = UIView()
+    private let compactWidth: CGFloat = 76
+    private let regularWidth: CGFloat = 240
+    private var sidebarWidth: NSLayoutConstraint!
+    private var buttons: [UIButton] = []
+    private var compactSidebar = false
+    private var current: UINavigationController?
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        selectedNavigation?.supportedInterfaceOrientations ?? .all
+    }
+
+    override var shouldAutorotate: Bool { true }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = BihuaChrome.background
+        sidebar.backgroundColor = BihuaChrome.background
+        content.backgroundColor = BihuaChrome.background
+
+        titleLabel.text = "Bihua"
+        titleLabel.font = UIFontMetrics(forTextStyle: .title2).scaledFont(
+            for: .systemFont(ofSize: 22, weight: .semibold),
+            maximumPointSize: 30
+        )
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.textColor = BihuaChrome.tint
+
+        buttonsStack.axis = .vertical
+        buttonsStack.spacing = 4
+        buttonsStack.alignment = .fill
+
+        sidebarStack.axis = .vertical
+        sidebarStack.spacing = 14
+        sidebarStack.alignment = .fill
+        sidebarStack.translatesAutoresizingMaskIntoConstraints = false
+        sidebarStack.addArrangedSubview(titleLabel)
+        sidebarStack.addArrangedSubview(buttonsStack)
+
+        sidebar.translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
+        separator.translatesAutoresizingMaskIntoConstraints = false
+        separator.backgroundColor = .separator
+        sidebar.addSubview(sidebarStack)
+        sidebar.addSubview(separator)
+        view.addSubview(sidebar)
+        view.addSubview(content)
+
+        sidebarWidth = sidebar.widthAnchor.constraint(equalToConstant: regularWidth)
+        NSLayoutConstraint.activate([
+            sidebar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            sidebar.topAnchor.constraint(equalTo: view.topAnchor),
+            sidebar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            sidebarWidth,
+            content.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
+            content.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            content.topAnchor.constraint(equalTo: view.topAnchor),
+            content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            sidebarStack.topAnchor.constraint(
+                equalTo: sidebar.safeAreaLayoutGuide.topAnchor,
+                constant: 16
+            ),
+            sidebarStack.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 12),
+            sidebarStack.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -12),
+            sidebarStack.bottomAnchor.constraint(
+                lessThanOrEqualTo: sidebar.safeAreaLayoutGuide.bottomAnchor,
+                constant: -12
+            ),
+            separator.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
+            separator.topAnchor.constraint(equalTo: sidebar.topAnchor),
+            separator.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
+            separator.widthAnchor.constraint(equalToConstant: 0.5),
+        ])
+        rebuildButtons()
+        showSelected()
+        applyChrome()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let compact = view.bounds.width < 700
+        if compact != compactSidebar {
+            compactSidebar = compact
+            applyResponsiveSidebar()
+        }
+        applyChrome()
+    }
+
+    var selectedNavigation: UINavigationController? {
+        controllers.indices.contains(selectedIndex) ? controllers[selectedIndex] : nil
+    }
+
+    func setControllers(
+        _ controllers: [UINavigationController],
+        titles: [String],
+        icons: [String]
     ) {
+        self.controllers = controllers
+        self.titles = titles
+        self.icons = icons
+        if isViewLoaded {
+            rebuildButtons()
+            showSelected()
+        }
+    }
+
+    func select(route: String) {
+        guard let index = bihuaRoutes.firstIndex(of: route) else { return }
+        select(index: index)
+    }
+
+    func select(index: Int) {
+        guard controllers.indices.contains(index) else { return }
+        if index == selectedIndex {
+            guard
+                presentedViewController == nil,
+                !onboardingHidden,
+                !immersiveHidden,
+                let navigation = selectedNavigation as? RootNavigationController,
+                navigation.viewControllers.count > 1,
+                navigation.transitionCoordinator == nil
+            else { return }
+            navigation.popToRootViewController(animated: true)
+            return
+        }
+        selectedIndex = index
+        applySelection()
+        showSelected()
         applyOrientation()
+    }
+
+    func popCurrent() {
+        guard let navigation = selectedNavigation else { return }
+        navigation.popViewController(animated: true)
+        navigation.view.backgroundColor = BihuaChrome.background
+        navigation.viewControllers.forEach { $0.view.isHidden = false }
+        setImmersiveHidden(false)
+        view.backgroundColor = BihuaChrome.background
+        applyOrientation()
+    }
+
+    func setOnboardingHidden(_ hidden: Bool) {
+        onboardingHidden = hidden
+        applyChrome()
+    }
+
+    func setImmersiveHidden(_ hidden: Bool) {
+        immersiveHidden = hidden
+        applyChrome()
+    }
+
+    func reassertChrome() {
+        applyChrome()
+    }
+
+    func applyOrientation() {
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+    }
+
+    func applyTabTint(force: Bool) {
+        applySelection()
+    }
+
+    func applyTheme(dark: Bool) {
+        let style: UIUserInterfaceStyle = dark ? .dark : .light
+        let title = dark ? BihuaChrome.darkInk : BihuaChrome.ink
+        overrideUserInterfaceStyle = style
+        view.tintColor = BihuaChrome.tint
+        view.backgroundColor = BihuaChrome.background
+        sidebar.backgroundColor = BihuaChrome.background
+        content.backgroundColor = BihuaChrome.background
+        titleLabel.textColor = title
+        applySelection()
+        controllers.forEach { navigation in
+            navigation.overrideUserInterfaceStyle = style
+            BihuaTabBarController.applyNavigationTheme(
+                navigation,
+                style: style,
+                title: title
+            )
+        }
+    }
+
+    private func rebuildButtons() {
+        buttons.forEach { $0.removeFromSuperview() }
+        buttons.removeAll()
+        for index in titles.indices {
+            let button = makeButton(
+                title: titles[index],
+                icon: icons.indices.contains(index) ? icons[index] : "circle",
+                index: index
+            )
+            buttons.append(button)
+            buttonsStack.addArrangedSubview(button)
+        }
+        applyResponsiveSidebar()
+        applySelection()
+    }
+
+    private func makeButton(title: String, icon: String, index: Int) -> UIButton {
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = title
+        configuration.image = UIImage(systemName: icon)
+        configuration.imagePadding = 12
+        configuration.contentInsets = NSDirectionalEdgeInsets(
+            top: 12,
+            leading: 14,
+            bottom: 12,
+            trailing: 12
+        )
+        configuration.baseForegroundColor = BihuaChrome.tint
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+            incoming in
+            var outgoing = incoming
+            // Navigation chrome follows Dynamic Type but caps like the native
+            // tab bar; a 3x "Characters" would truncate inside the rail.
+            outgoing.font = UIFontMetrics(forTextStyle: .body).scaledFont(
+                for: .systemFont(ofSize: 17, weight: .regular),
+                maximumPointSize: 22
+            )
+            return outgoing
+        }
+        configuration.background.cornerRadius = 14
+        let button = UIButton(configuration: configuration)
+        button.contentHorizontalAlignment = .leading
+        button.accessibilityLabel = title
+        button.tag = index
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        button.addAction(
+            UIAction { [weak self] _ in self?.select(index: index) },
+            for: .touchUpInside
+        )
+        return button
+    }
+
+    private func applyResponsiveSidebar() {
+        sidebarWidth.constant = compactSidebar ? compactWidth : regularWidth
+        titleLabel.isHidden = compactSidebar
+        sidebarStack.spacing = compactSidebar ? 4 : 14
+        for button in buttons {
+            guard var configuration = button.configuration else { continue }
+            let title = button.accessibilityLabel
+            configuration.title = compactSidebar ? nil : title
+            configuration.imagePadding = compactSidebar ? 0 : 12
+            configuration.contentInsets = NSDirectionalEdgeInsets(
+                top: 12,
+                leading: compactSidebar ? 12 : 14,
+                bottom: 12,
+                trailing: compactSidebar ? 12 : 12
+            )
+            button.configuration = configuration
+            button.contentHorizontalAlignment = compactSidebar ? .center : .leading
+        }
+    }
+
+    private func applyChrome() {
+        let hidden = onboardingHidden || immersiveHidden
+        let width = hidden ? 0 : (compactSidebar ? compactWidth : regularWidth)
+        var changed = false
+        if sidebar.isHidden != hidden {
+            sidebar.isHidden = hidden
+            separator.isHidden = hidden
+            changed = true
+        }
+        if sidebarWidth.constant != width {
+            sidebarWidth.constant = width
+            changed = true
+        }
+        if changed {
+            view.setNeedsLayout()
+        }
+    }
+
+    private func applySelection() {
+        for (index, button) in buttons.enumerated() {
+            guard var configuration = button.configuration else { continue }
+            let selected = index == selectedIndex
+            configuration.baseForegroundColor = selected
+                ? BihuaChrome.tint
+                : BihuaChrome.unselectedTint
+            configuration.background.backgroundColor = selected
+                ? BihuaChrome.tint.withAlphaComponent(0.14)
+                : .clear
+            button.configuration = configuration
+            button.isSelected = selected
+        }
+    }
+
+    private func showSelected() {
+        guard let navigation = selectedNavigation else { return }
+        if current === navigation { return }
+        current?.willMove(toParent: nil)
+        current?.view.removeFromSuperview()
+        current?.removeFromParent()
+        addChild(navigation)
+        navigation.view.frame = content.bounds
+        navigation.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        content.addSubview(navigation.view)
+        navigation.didMove(toParent: self)
+        current = navigation
     }
 }
 
