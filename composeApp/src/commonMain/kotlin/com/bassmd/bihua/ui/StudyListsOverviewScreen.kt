@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterSearch
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.settings.StudyList
 import com.bassmd.bihua.settings.StudyListImportResult
 import com.bassmd.bihua.settings.StudyListPreset
@@ -110,6 +111,17 @@ fun StudyListsOverviewScreen(
     val byId = remember(characters) { characters.associateBy { it.id } }
     val active = lists.firstOrNull { it.id == activeId }
     var deleteTarget by remember { mutableStateOf<StudyList?>(null) }
+    fun requestDelete(list: StudyList) {
+        val native = Services.installedServices?.confirmations
+        val shown = native?.confirm(
+            title = "Delete ${list.name}?",
+            message = "The characters stay in your course. Only this list is removed.",
+            confirmLabel = "Delete",
+            cancelLabel = "Keep",
+            onConfirm = { onDelete(list) },
+        ) == true
+        if (!shown) deleteTarget = list
+    }
     Box(modifier = modifier.fillMaxWidth()) {
     LazyColumn(
         modifier = Modifier
@@ -240,7 +252,7 @@ fun StudyListsOverviewScreen(
                 onMakeActive = { onActivate(list) },
                 onDuplicate = { onDuplicate(list) },
                 onExport = { onExport(list) },
-                onDelete = { deleteTarget = list },
+                onDelete = { requestDelete(list) },
             )
         }
     }

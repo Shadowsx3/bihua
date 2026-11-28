@@ -240,6 +240,34 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
     }
 
+    func testReselectingATabReturnsItToItsRoot() {
+        let app = launch()
+        let characters = tabButton(app, "Characters")
+        XCTAssertTrue(characters.waitForExistence(timeout: 15))
+        characters.tap()
+
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 10))
+
+        // A second tap on the selected tab is the standard iOS "back to root".
+        tabButton(app, "Characters").tap()
+        XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Example words"].exists)
+        XCTAssertTrue(characters.isSelected)
+    }
+
+    func testReselectingATabDoesNotTearDownAnImmersiveFlow() {
+        let app = launch(["-push", "quest"])
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
+        // The tab bar is hidden in the quest, so tap where the Characters tab
+        // would be to prove the shell cannot pop the flow from underneath it.
+        let charactersFrame = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.97))
+        charactersFrame.tap()
+        XCTAssertTrue(app.staticTexts["The road ahead"].exists)
+    }
+
     func testKnownCharacterKeepsACompletedMarkInTheGroupedGrid() {
         let app = launch()
         tabButton(app, "Characters").tap()
@@ -629,8 +657,10 @@ final class BihuaUITests: XCTestCase {
         resumeShot.lifetime = .keepAlways
         add(resumeShot)
         app.buttons["Discard"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Discard this lesson?"].waitForExistence(timeout: 5))
-        app.buttons["Discard"].firstMatch.tap()
+        let alert = app.alerts["Discard this lesson?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertEqual(alert.buttons.count, 2, "the system alert offers keep and discard")
+        alert.buttons["Discard"].tap()
 
         XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Continue your lesson"].exists)
@@ -946,8 +976,10 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(startOver.isHittable)
         usleep(500_000)
         startOver.tap()
-        let confirm = app.buttons["Reset everything"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        let alert = app.alerts["Reset all progress?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let confirm = alert.buttons["Reset everything"]
+        XCTAssertTrue(confirm.exists)
         confirm.tap()
 
         tabButton(app, "Home").tap()

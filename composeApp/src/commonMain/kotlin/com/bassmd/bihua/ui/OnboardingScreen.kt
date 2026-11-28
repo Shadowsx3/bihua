@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -132,32 +131,31 @@ fun IosOnboardingScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            BoxWithConstraints(
+            // Short landscape windows leave only a small page viewport. This
+            // scrolls when a page is taller (the welcome page and the rule
+            // list both are) and centres when it fits. A fixed min-height box
+            // measured the page against the viewport and clipped the headline
+            // with no scroll range on a landscape phone.
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                val pageViewport = maxHeight
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = pageViewport)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when (page) {
-                            0 -> WelcomePage()
-                            1 -> LoopPage()
-                            2 -> CoursePage(selected = mode, onSelect = { mode = it })
-                            3 -> PetPage(petId = petId, onSelect = { petId = it })
-                            else -> OnboardingBackupPage()
-                        }
+                    when (page) {
+                        0 -> WelcomePage()
+                        1 -> LoopPage()
+                        2 -> CoursePage(selected = mode, onSelect = { mode = it })
+                        3 -> PetPage(petId = petId, onSelect = { petId = it })
+                        else -> OnboardingBackupPage()
                     }
                 }
             }

@@ -84,6 +84,7 @@ import com.bassmd.bihua.content.Curriculum
 import com.bassmd.bihua.content.DayActivity
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.StudyStatus
+import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.settings.AppSettings
 import com.bassmd.bihua.settings.UserProfile
 import com.bassmd.bihua.ui.components.DayDetailSheet
@@ -188,6 +189,18 @@ fun HomeScreen(
     var selectedDay by remember { mutableStateOf<DayActivity?>(null) }
     var showMore by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    fun requestDiscard() {
+        val native = Services.installedServices?.confirmations
+        val shown = native?.confirm(
+            title = "Discard this lesson?",
+            message = "Graded cards keep their schedule. The current card and the rest of " +
+                "this queue will be waiting next time.",
+            confirmLabel = "Discard",
+            cancelLabel = "Keep lesson",
+            onConfirm = onDiscardSession,
+        ) == true
+        if (!shown) confirmDiscard = true
+    }
     val recentPeek = remember(characters) {
         characters.filter { it.status != StudyStatus.NEW }.take(8)
             .ifEmpty {
@@ -264,7 +277,7 @@ fun HomeScreen(
                                         color = InkSoft,
                                     )
                                 }
-                                TextButton(onClick = { confirmDiscard = true }) { Text("Discard") }
+                                TextButton(onClick = { requestDiscard() }) { Text("Discard") }
                             }
                             val done = if (resumeSession.total <= 0) {
                                 0f
@@ -513,7 +526,7 @@ fun HomeScreen(
                                                 color = InkSoft,
                                             )
                                         }
-                                        TextButton(onClick = { confirmDiscard = true }) { Text("Discard") }
+                                        TextButton(onClick = { requestDiscard() }) { Text("Discard") }
                                     }
                                     val done = if (resumeSession.total <= 0) {
                                         0f

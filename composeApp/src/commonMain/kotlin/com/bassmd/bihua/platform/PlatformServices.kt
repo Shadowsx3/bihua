@@ -46,6 +46,22 @@ fun interface Clipboard {
 }
 
 /**
+ * A confirmation owned by the platform. iOS presents `UIAlertController`, where
+ * a destructive choice belongs in the system alert; Android leaves this null
+ * and keeps the shared Compose dialog. Implementations return false when they
+ * cannot present anything, so the caller can fall back to its own dialog.
+ */
+interface NativeConfirmation {
+    fun confirm(
+        title: String,
+        message: String,
+        confirmLabel: String,
+        cancelLabel: String,
+        onConfirm: () -> Unit,
+    ): Boolean
+}
+
+/**
  * The platform seams the shared code is allowed to see. The full catalogue for
  * later phases (recognition, speech, sounds, share, picker, PDF, reminders,
  * network, images, clipboard) lives in `docs/ios-architecture.md`; pieces are
@@ -57,6 +73,9 @@ interface PlatformServices {
     val capabilities: Capabilities
     val links: LinkOpener
     val clipboard: Clipboard
+
+    /** Null on Android, which keeps the shared alert its learners already know. */
+    val confirmations: NativeConfirmation? get() = null
 }
 
 /**
