@@ -31,7 +31,7 @@ Paste these into App access / review notes:
   available, Check still returns local stroke and shape feedback and Show
   answer is always there. Spell quest scenes can be answered from the
   grimoire, which ships with the app and needs no download.
-- **A quiet model notice is expected.** It explains the optional download; it
+- **A quiet model notice is expected.** It explains the automatic download; it
   is not an error and does not stop the learner. The download can complete
   later when the device is online.
 - **Crash reports are local and user-initiated.** A crash may be saved in
@@ -94,7 +94,7 @@ Bihua server.
   reviews it, and taps Send or Copy. That opens Android's share sheet; it
   is not a developer crash service and is not automatic. Local crash files are
   excluded from backups and settings sync.
-- **Data collection is optional:** handwriting recognition is used for grading
+- **Handwriting recognition is on-device:** it is used for grading
   hints, never to press the grade button. The learner can grade without it.
 - The reading model is a one-time download from Google Play services. It may
   use mobile data on a new install; after that it runs offline. No learner text

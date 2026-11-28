@@ -52,7 +52,7 @@ error: No profiles for 'com.bassmd.bihua' were found
 
 That is an account/provisioning blocker, not a code failure. Sign in under
 Xcode → Settings → Accounts, enable automatic signing for `com.bassmd.bihua`,
-and re-run the script. The first iOS build needs no App Group, widget, or
+and re-run the script. The iOS app needs no App Group, widget, or
 foldable capability; the ML Kit digital-ink pod is linked for device builds.
 
 ## Upload
@@ -74,8 +74,8 @@ used for review, including a clean install with no network.
 
 ## What not to claim
 
-The first iOS build has no widgets, local sync, foldables, or crash attachment.
+The iOS app has no widgets, local sync, foldables, or crash attachment.
 It includes the full Android lesson and practice screens, word practice, spell
 quest and grimoire, compare, PDF reports, the worksheet PDF, sounds, and the ML
-Kit reader with its optional model download. Remaining deferred work is tracked
+Kit reader with its automatic model download. Remaining deferred work is tracked
 in 

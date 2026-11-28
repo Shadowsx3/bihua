@@ -34,7 +34,7 @@ sync instead.
 App data is written to the app's Application Support directory and excluded
 from iCloud backup, so the promise above holds on iOS too. `UIFileSharingEnabled`
 is false, so the app's data is not browsable in the Files app. Bihua has no
-CloudKit, iCloud sync, push, or sign-in. The first iOS build has no home-screen
+CloudKit, iCloud sync, push, or sign-in. The iOS app has no home-screen
 or lock-screen widgets. A backup leaves the app only when the
 learner chooses Export and picks a destination in the system file picker.
 
@@ -47,9 +47,9 @@ Bihua does not operate a server. Network access is used for:
 
 1. **Handwriting model download.** ML Kit Digital Ink downloads the recognition
    model for the active script. The model runs on the device. The download uses
-   HTTPS, may use mobile data, is about 20 MB per script, and is optional: the
-   app stays usable without it and still gives local shape and stroke-order
-   feedback. On Android the download is handled by Google Play services; on iOS
+   HTTPS, may use mobile data, and is about 20 MB per script. It starts
+   automatically for the active script; if it cannot complete, the app stays
+   usable and still gives local shape and stroke-order feedback. On Android the download is handled by Google Play services; on iOS
    it is handled by the Google ML Kit pod.
 2. **Local Wi-Fi sync, Android only.** Two Android devices on the same network
    can exchange a backup over a short-lived TLS connection. While the sync
@@ -108,11 +108,12 @@ composer.
 
 ## Third-party SDKs and AI
 
-On Android and iOS, Bihua includes Google ML Kit Digital Ink for handwriting
-candidates. The reader is optional: the app stays fully usable without it and
-still gives local shape and stroke-order feedback. The ink and the recognition
-candidates are processed on the device. Bihua does not send the ink itself,
-notes, review history, or study list to Google.
+On Android, Bihua includes Google ML Kit Digital Ink for handwriting candidates.
+The iOS app links ML Kit Digital Ink for on-device recognition; grading is still
+self-assessed against the
+reference and downloads no recognition model. The ink and
+the recognition candidates are processed on the device. Bihua does not send the
+ink itself, notes, review history, or study list to Google.
 
 ML Kit may contact Google servers to receive bug fixes, updated models, and
 hardware-accelerator compatibility information. It also sends metrics about its
@@ -134,12 +135,11 @@ advertising SDK. ML Kit is the only third-party SDK that processes data for its
 own diagnostics. The app does not include an advertising ID permission and does
 not use the advertising identifier on either platform.
 
-For Google Play Data safety, the ML Kit diagnostics above are declared as
+For Google Play Data safety, the Android ML Kit diagnostics above are declared as
 collected by the app through the SDK and not shared. For the App Store privacy
-labels, the same SDK data is declared as Diagnostics (other diagnostic data),
-Identifiers (device ID), and Usage Data (product interaction and other usage),
-not linked to identity and not used for tracking, for App Functionality and
-Analytics. Bihua itself has no server and receives none of that diagnostic data.
+labels, the same diagnostics are declared under App info and performance, not
+linked to identity and not used for tracking. Bihua itself has no server and
+receives none of that diagnostic data.
 
 ## Sharing, sale, and retention
 
@@ -152,15 +152,14 @@ receive that transfer. A full backup or settings sync can include the profile
 pet when set. Google ML Kit receives the diagnostic data described
 above; Google does not receive notes or study history through Bihua.
 
-Local data is retained until the learner deletes it. Settings → Data → Start
-over clears cards, reviews, XP, word-practice entries, and confusion records, but
-keeps notes, study lists, hooks, reasons, and settings. It does not remove
-downloaded models, exported backups, or crash files. Uninstalling the app or
-clearing its storage removes the whole local database, downloaded models, and
-local crash files. Exported backups remain wherever they were saved until
-deleted. If a report is sent to the developer, it is kept only as long as needed
-to read and respond, then deleted when practical. Bihua has no user accounts, so
-there is no server account to delete.
+Local data is retained until the learner deletes it, clears it through
+Settings → Data → Start over, or uninstalls the app. Downloaded models remain in
+app storage until the app is uninstalled or its storage is cleared. Android
+crash files remain until a report is sent or copied, or the app prunes old
+files. Exported backups remain wherever they were saved until deleted. If a
+report is sent to the developer, it is kept only as long as needed to read and
+respond, then deleted when practical. Bihua has no user accounts, so there is no
+server account to delete.
 
 ## Backups
 
@@ -221,8 +220,8 @@ locked and protect any exported backup.
 ## Children and age
 
 Bihua is a general study tool, not a children's app. It is intended for users
-aged 13 and over and is not directed to children under 13. The developer does
-not knowingly collect personal information from children under 13. If the
+aged 16 and over and is not directed to children under 16. The developer does
+not knowingly collect personal information from children under 16. If the
 learner is under the age of digital consent in their country, Bihua should be
 used only with a parent or guardian. Mature dictionary examples are off by
 default and require a confirmation before they appear. There is no account to
@@ -231,9 +230,8 @@ delete; clearing the app's storage or uninstalling it removes the local data.
 ## Your choices and rights
 
 - Delete individual data in the app where available, or use Settings → Data →
-  Start over to clear cards, reviews, XP, word-practice entries, and confusion
-  records. Notes, study lists, hooks, reasons, and settings stay until removed;
-  Start over does not remove downloaded models. Uninstall to remove everything.
+  Start over to clear cards, reviews, XP, and confusions. Notes, study lists,
+  hooks, reasons, and settings stay until removed.
 - Choose a different pet or clear the name in Settings → Profile.
 - Uninstall the app to remove its local database, downloaded models, and local
   crash files.
@@ -253,7 +251,7 @@ complain to a local data-protection authority.
 
 Where data-protection law requires a legal basis, the developer relies on its
 legitimate interests in providing and securing a functioning app, and on consent
-or an explicit request for optional actions: downloading a handwriting model,
+or an explicit request for optional actions: using the handwriting model,
 starting a local sync, exporting a backup, or sending a report. ML Kit's
 diagnostics are processed by Google under Google's terms as a service provider;
 the developer does not receive them. Bihua does not use data for automated
@@ -272,10 +270,9 @@ data internationally on its own.
 
 Bihua does not sell personal information and does not share it for cross-context
 behavioural advertising. It does not knowingly collect personal information from
-children under 13. The app has no account; Settings → Data → Start over clears
-learning progress but keeps notes, study lists, and settings, while uninstalling
-removes all local data. For a request about a report sent to the developer, use
-the contact details below.
+consumers under 16. The app has no account; local data can be deleted in
+Settings or by uninstalling. For a request about a report sent to the developer,
+use the contact details below.
 
 ## Changes to this policy
 

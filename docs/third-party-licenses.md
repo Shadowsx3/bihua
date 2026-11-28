@@ -280,7 +280,7 @@ the next store submission.
   identifiers, performance metrics, API configuration, configured recognition
   languages, feature events, and error codes.
 - **Review notes:** state that ML Kit runs on-device, that the ~20 MB
-  per-script model download is optional, that the app works without it, and
+  per-script model download is automatic, that the app works without it, and
   that ML Kit may contact Google for model updates and diagnostics. The ML Kit
   terms also require the app to inform users about Google's processing of ML
   Kit metrics; the privacy policy and review notes must say this.

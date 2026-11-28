@@ -109,7 +109,7 @@ imports a picture.
 - **Content** bundles `bihua_content.db`, `puzzle_parts.db`, `spellbook.csv`.
   It is copied once to Application Support on a background queue, excluded from
   backup, and prewarmed during onboarding. The reader model remains a separate
-  optional download named with its size.
+  automatic download named with its size.
 - **Backup** keeps the current zip format, read and written with Okio, so an
   Android backup imports on iOS and the reverse. Sync stays Android-only and
   never appears in the iOS UI.

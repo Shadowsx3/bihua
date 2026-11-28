@@ -35,7 +35,8 @@ make perf           # gfxinfo snapshot for Characters and a daily session
 
 ## iOS port (ios/kmp)
 
-P0 complete, P1 in progress. iOS compares against iOS, never against Android:
+Complete; version 1.0 build 5 submitted for App Review on 28 November 2026.
+iOS compares against iOS, never against Android:
 text metrics and rendering differ.
 
 | Layer | Command | What |

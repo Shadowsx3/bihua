@@ -5,9 +5,11 @@ the shared context so they review the product, not intentional scope decisions.
 
 ## Build
 
-- Code: `6a0f271` (all store-pass fixes merged; TestFlight build 3 and the
+- Code: `328fc4f` (all store-pass fixes merged; TestFlight build 5 and the
   target-37 AAB are cut from this tree).
-- iOS: TestFlight 1.0 (3) with ML Kit; the simulator build has no ink engine.
+- iOS: version 1.0 build 5, submitted for App Review on 28 November 2026
+  (`WAITING_FOR_REVIEW`, manual release); it links ML Kit. The simulator build
+  has no ink engine.
 - Android: target API 37 release candidates; debug APK installed on the phone,
   tablet, and fold AVDs.
 - Unit suites: Android + iOS green; `make compliance` and `play-audit` green.

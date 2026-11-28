@@ -7,11 +7,10 @@ Updated: 2026-11-26
 - **iOS release candidate:** 21/21 XCUITest journeys pass on iPhone 17 Pro and
   iPad Pro 13-inch; Android `make check`, lint, compliance, content check, and
   `make play-audit` are green.
-- **iOS archive:** `build/ios/Bihua.xcarchive` builds and is signed with the
-  development certificate. The device build links the ML Kit digital-ink pod;
-  no widget and no App Group. IPA export stops
-  at `No Accounts` / no App Store profile, so TestFlight and upload still need
-  the Xcode account and distribution profile.
+- **iOS archive:** resolved. Distribution certificate and App Store profile
+  were created through the App Store Connect API; TestFlight builds 1-5 and the
+  App Store submission are complete. The device build links the ML Kit
+  digital-ink pod; no widget and no App Group.
 - **Android 1.1.2:** AAB and release APK rebuilt from the final shared tree;
   versionCode 23, arm64-only, signed; AAB SHA-256
   `b7ecbc3a182af224e2538a226449df329445707e931725b2a10e810a9c7e26ae`.
@@ -217,7 +216,7 @@ This is the working list for the 1.1.2 stabilization window. Keep it short and
 honest: move an item to Done only after its proof (test, journey, screenshot, or
 release artifact) exists.
 
-## iOS port (`ios/kmp`) — P0 complete, P1 in progress
+## iOS port (`ios/kmp`) — complete, submitted for App Review
 
 The port runs on `ios/kmp`, branched from the tagged 1.1.2 candidate
 `android-1.1.2-rc23` and kept current with `main`. Android stays shippable on

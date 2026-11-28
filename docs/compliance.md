@@ -25,10 +25,10 @@ Privacy is **Yes → Diagnostics, Identifiers, and Usage Data**.
 | Third-party SDK that processes data | Google ML Kit Digital Ink, on-device recognition; limited diagnostics and usage metrics |
 | Tracking | No. No ATT prompt, no advertising identifier, no tracking domains |
 | User-generated public content | None. Notes and lists stay local. |
-| Widgets | Android only. Deferred from the first iOS build; no App Group, no `.appex`, no widget screenshots. |
+| Widgets | Android only. The iOS app has no widgets, App Group, `.appex`, or widget screenshots. |
 | Account deletion | Not applicable; there is no account |
 | Age rating | 13+; mature dictionary glosses off by default and gated |
-| Encryption | Standard HTTPS for the optional model download; `ITSAppUsesNonExemptEncryption=false` |
+| Encryption | Standard HTTPS for the automatic model download; `ITSAppUsesNonExemptEncryption=false` |
 
 ## Google Play
 

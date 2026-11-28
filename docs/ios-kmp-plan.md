@@ -105,7 +105,7 @@ Applies to the iOS build only. Android keeps its own Play rules.
 
 | Guideline | Requirement | What Bihua does | Proof |
 |---|---|---|---|
-| 2.1(a) | Final build, no crashes, tested on device, review notes for non-obvious features | Full journey pass before submission; notes explain the offline first run and the optional model | Goldens + TestFlight |
+| 2.1(a) | Final build, no crashes, tested on device, review notes for non-obvious features | Full journey pass before submission; notes explain the offline first run and the automatic model | Goldens + TestFlight |
 | 2.3.1(a) | New features described specifically in Notes for Review | Short list: no account, no purchase, offline, optional reader, mature words off by default | Review notes |
 | 2.3.3 | Screenshots show the app in use | Real iOS captures of Home, review, spell quest, Progress; no splash, no widget art | `simctl` set |
 | 2.3.6 | Honest age rating | 13+ with "Infrequent/Mild Sexual Content and Nudity", no location sharing, no dating | Questionnaire |
@@ -117,7 +117,7 @@ Applies to the iOS build only. Android keeps its own Play rules.
 | 2.5.15 | File access includes Files app and iCloud documents | `UIDocumentPickerViewController`, no custom browser | Import test |
 | 2.5.16 | Notifications relate to app content | Study reminders only | Reminder test |
 | 3.1.1 | Unlocking features requires IAP | No IAP, no donation, no purchase, nothing to unlock | Listing |
-| 4.2.3(ii) | If the app downloads extra resources at first launch, disclose the size and prompt first | Model notice says "Reader model, about 20 MB" and is optional; setup never waits | Offline journey |
+| 4.2.3(ii) | If the app downloads extra resources at first launch, disclose the size and prompt first | Model notice says "Reader model, about 20 MB" and downloads automatically; setup never waits | Offline journey |
 | 5.1.1(i) | Privacy policy in App Store Connect and in the app | About → Privacy policy; listing URL | Screenshot |
 | 5.1.1(ii) | Consent for collected data, and a way to withdraw | Reader hint can be turned off; ML Kit diagnostics disclosed; no developer collection | Settings toggle |
 | 5.1.2(i) | Explicit permission before sharing with third parties, including third-party AI | ML Kit runs on-device and receives no writing; diagnostics disclosed in policy and listing | Policy |
@@ -834,7 +834,7 @@ Updated 26 November 2026: `PRIVACY.md` and `docs/privacy.html` now cover both
 platforms (Android-only sync, iOS Application Support and no iCloud backup, ML
 Kit AI/third-party SDK, both permission sets, App Store rating row). The landing
 page marks foldables and sync as Android, states that widgets are on Android
-and built for iOS, and that iOS is in progress, and adds no App Store link before the build exists. The App Store
+and built for iOS, and that iOS is submitted for review, and adds no App Store link before the build exists. The App Store
 checklist and local listing are in `docs/ios-app-store-checklist.md` and
 `store/ios-listing.md`. Deploy `docs/` before linking the policy from either
 store.
@@ -846,7 +846,7 @@ places, with line references from today's file:
 
 | Line | Today | Required change |
 |---|---|---|
-| 7 | meta description mentions "local sync" | "local progress, optional model download, no account, no analytics"; sync marked Android |
+| 7 | meta description mentions "local sync" | "local progress, automatic model download, no account, no analytics"; sync marked Android |
 | 26 | "Local Wi-Fi sync between two devices" | "Android only" |
 | 52 | "Internet and network state: handwriting-model downloads and local sync" | iOS: model download only; Android: both |
 | 80, 94 | "Android cloud backup … disabled in the app manifest" | Add: iOS stores data outside iCloud backup, same promise |
@@ -894,7 +894,7 @@ Per AGENTS, store material stays local in `store/`. Create
 - No IAP, no subscription, no donation link.
 - Screenshots: iPhone 6.9-inch and iPad 13-inch, light and dark, from the frozen
   build; widget captures are allowed.
-- Review notes: offline first run works, the model download is optional, there is
+- Review notes: offline first run works, the model download is automatic, there is
   no account, local sync and foldables are Android-only, and widgets are present.
 
 ### Things to keep true

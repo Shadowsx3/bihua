@@ -32,6 +32,13 @@ Both were uploaded to Asset Library as `CREATIVE_ASSETS`, processed to
 are `ACTIVE` and travel with version 1.0 when it is submitted. Key artwork
 (mascot, wordmark, headline) sits inside the documented safe areas.
 
+## Build and submission
+
+- TestFlight build 5 (`f7e0b627-d36e-4066-b497-7f06983072be`) is `VALID` and
+  attached to version 1.0.
+- Review submission `641800e4-28f5-40e6-859b-6fff8e4f9cf5`, submitted
+  28 November 2026 19:13 UTC, state `WAITING_FOR_REVIEW`, manual release.
+
 ## Re-upload
 
 1. Re-render the captioned cards (Chrome, window size equals the slot size).

@@ -4,6 +4,10 @@ Goal: **approve on the App Store and Google Play on the first submission.**
 That means zero known rejection risks, not just “no crashes.” This gate is
 signed only when every box has current evidence.
 
+> **Submitted 28 November 2026.** App Store version 1.0 build 5 is in App
+> Review (`WAITING_FOR_REVIEW`) with a manual release; Google Play 1.1.2 is in
+> closed testing. The gate remains open until both are approved and released.
+
 ## A. Product completeness
 
 - [ ] Every visible control does something real; no stubs, dead rows, or fake

@@ -1,6 +1,6 @@
-# Privacy report analysis — TestFlight build 1.0 (1)
+# Privacy report analysis — TestFlight build 1.0 (5)
 
-Source: `/tmp/bihua-asc-archive/Bihua.xcarchive/Products/Applications/Bihua.app`,
+Source: `/tmp/bihua-asc-archive5/Bihua.xcarchive/Products/Applications/Bihua.app`,
 exported from the Release archive uploaded to TestFlight on 28 Nov 2026.
 Xcode’s Organizer “Generate Privacy Report” produces the PDF; this is the same
 data read directly from every bundled `PrivacyInfo.xcprivacy`.
