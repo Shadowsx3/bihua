@@ -47,7 +47,7 @@ are: pronunciation review, practice, grimoire, mnemonic dialog, dictionary,
 stroke order, draw search, and compare. The one N/A row is foldables. Every other row is
 Partial.
 
-> The older `docs/ios-feature-parity.md` marks Compare, Word practice, Progress,
+> The removed `docs/ios-feature-parity.md` marked Compare, Word practice, Progress,
 > Study lists, Backup, and Settings as “done.” This audit does not: the code and
 > tests show narrower iOS implementations for those rows. Where the two
 > documents disagree, this document cites the source line or test name.
