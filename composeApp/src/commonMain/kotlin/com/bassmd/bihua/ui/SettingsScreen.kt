@@ -166,6 +166,10 @@ data class SettingsActions(
     /** False until iOS cards can be keyed by glyph group across scripts. */
     val supportsSharedGlyphs: Boolean = true,
     val weights: SettingsWeightHost? = null,
+    /** True when the OS has denied notification permission for this app. */
+    val notificationsBlocked: Boolean = false,
+    /** Schedules a local test notification and reports the result to the row. */
+    val onTestNotification: ((onResult: (String) -> Unit) -> Unit)? = null,
 )
 
 /**
@@ -976,7 +980,12 @@ private fun SectionContent(
                 actions = actions,
                 supportsSharedGlyphs = actions.supportsSharedGlyphs,
             )
-            SettingsSection.REMINDERS -> RemindersSection(settings, onSettingsChange)
+            SettingsSection.REMINDERS -> RemindersSection(
+                settings = settings,
+                onSettingsChange = onSettingsChange,
+                notificationsBlocked = actions.notificationsBlocked,
+                onTestNotification = actions.onTestNotification,
+            )
             SettingsSection.SCHEDULE -> ScheduleSection(
                 settings = settings,
                 onSettingsChange = onSettingsChange,
@@ -1648,7 +1657,11 @@ private fun StudySection(
 private fun RemindersSection(
     settings: AppSettings,
     onSettingsChange: (AppSettings) -> Unit,
+    notificationsBlocked: Boolean = false,
+    onTestNotification: ((onResult: (String) -> Unit) -> Unit)? = null,
 ) {
+    var testMessage by remember { mutableStateOf<String?>(null) }
+    var sendingTest by remember { mutableStateOf(false) }
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
             CardTitle(
@@ -1757,6 +1770,44 @@ private fun RemindersSection(
                 style = MaterialTheme.typography.labelSmall,
                 color = InkSoft,
             )
+            if (notificationsBlocked) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Notifications are off for Bihua. Turn them on in the system Settings app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (onTestNotification != null) {
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(6.dp))
+                TextButton(
+                    onClick = {
+                        if (sendingTest) return@TextButton
+                        sendingTest = true
+                        testMessage = null
+                        onTestNotification { message ->
+                            sendingTest = false
+                            testMessage = message
+                        }
+                    },
+                    enabled = !sendingTest,
+                ) {
+                    Text(if (sendingTest) "Sending…" else "Send a test notification")
+                }
+                testMessage?.let { message ->
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (message.startsWith("Test notification scheduled")) {
+                            Mint
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                }
+            }
         }
     }
 }

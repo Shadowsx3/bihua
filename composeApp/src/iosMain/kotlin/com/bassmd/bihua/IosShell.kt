@@ -69,6 +69,7 @@ import com.bassmd.bihua.settings.FsrsProfile
 import com.bassmd.bihua.settings.MemoryModel
 import com.bassmd.bihua.platform.IosInkCheck
 import com.bassmd.bihua.platform.IosReminders
+import com.bassmd.bihua.platform.IosReminderPermission
 import com.bassmd.bihua.platform.IosSfx
 import com.bassmd.bihua.platform.IosSpeech
 import com.bassmd.bihua.platform.Services
@@ -379,8 +380,18 @@ fun IosRouteScreen(
         settings.reminderHour,
         settings.reminderMinute,
         settings.reminderDays,
+        settings.studyMode,
+        settings.vacationStartedAtMs,
     ) {
-        if (settings.remindersEnabled) IosReminders.apply(settings) else IosReminders.cancelAll()
+        if (settings.remindersEnabled) {
+            val characters = runCatching {
+                IosDesk.content.characters(settings.studyMode)
+            }.getOrDefault(emptyList())
+            IosReminders.apply(settings, IosDesk.progress, characters)
+        } else {
+            IosReminders.cancelAll()
+            IosReminders.refreshPermission()
+        }
     }
 
     LaunchedEffect(settings.themeMode, systemDark) {
@@ -406,7 +417,9 @@ fun IosRouteScreen(
     val decorated = remember(characters, revision) {
         characters?.let { IosDesk.progress.decorate(it) }
     }
-    val activity = remember(revision, today) { IosDesk.progress.activity(35) }
+    val activity = remember(revision, today, mode) {
+        IosDesk.progress.activity(35, mode = mode)
+    }
     val featured by produceState<WordContext?>(null, mode, today) {
         value = runCatching {
             IosDesk.content.featuredWord(
@@ -1523,7 +1536,7 @@ fun IosRouteScreen(
                     characters = loaded,
                     playerStats = playerStats,
                     studyDays = activity.count { it.reviewed + it.learned > 0 },
-                    newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount())
+                    newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount(mode))
                         .coerceAtLeast(0)
                         .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
                     dueNow = IosDesk.progress.dueCount(raw, settings),
@@ -1775,8 +1788,8 @@ fun IosRouteScreen(
                 val progress = IosDesk.progress
                 val hour = settings.dayStartHour
                 val chars = loaded.orEmpty()
-                val rangeActivity = remember(revision, window, hour) {
-                    progress.activity(window.days, window.endDaysAgo, hour)
+                val rangeActivity = remember(revision, window, hour, mode) {
+                    progress.activity(window.days, window.endDaysAgo, hour, mode)
                 }
                 val calendarWindow = when {
                     window.isCustom -> window.days.coerceAtMost(366)
@@ -1786,15 +1799,15 @@ fun IosRouteScreen(
                     window.preset == ProgressRange.YEAR -> 365
                     else -> 0
                 }
-                val calendarActivity = remember(revision, calendarWindow, window.endDaysAgo, hour) {
-                    val days = progress.activity(calendarWindow, window.endDaysAgo, hour)
+                val calendarActivity = remember(revision, calendarWindow, window.endDaysAgo, hour, mode) {
+                    val days = progress.activity(calendarWindow, window.endDaysAgo, hour, mode)
                     if (calendarWindow == 0) days.takeLast(366) else days
                 }
-                val streakDays = remember(revision, hour) {
-                    studyStreak(progress.activity(366, 0, hour))
+                val streakDays = remember(revision, hour, mode) {
+                    studyStreak(progress.activity(366, 0, hour, mode))
                 }
-                val history = remember(revision, window, hour) {
-                    progress.learnedHistory(window.days, window.endDaysAgo, hour)
+                val history = remember(revision, window, hour, mode) {
+                    progress.learnedHistory(window.days, window.endDaysAgo, hour, mode)
                 }
                 val gradeMix = remember(revision, window) {
                     progress.gradeMix(window.startMs, window.endMs)
@@ -1824,6 +1837,9 @@ fun IosRouteScreen(
                 }
                 val mistakes = remember(revision, chars, window) {
                     progress.recentMistakes(chars, window.startMs, window.endMs)
+                }
+                val confusions = remember(revision, chars) {
+                    progress.topConfusions(chars, 12)
                 }
                 val recentlyLearned = remember(revision, chars, window) {
                     progress.recentlyLearned(chars, window.startMs, window.endMs)
@@ -1861,7 +1877,7 @@ fun IosRouteScreen(
                     history = history,
                     mistakes = mistakes,
                     recent = recentlyLearned,
-                    confusions = emptyList(),
+                    confusions = confusions,
                     memoryBuckets = memoryBuckets,
                     gradeMix = gradeMix,
                     averageInterval = averageInterval,
@@ -2017,6 +2033,9 @@ fun IosRouteScreen(
                         knownList = knownHost,
                         supportsPressure = false,
                         supportsSharedGlyphs = false,
+                        notificationsBlocked =
+                            IosReminders.permission == IosReminderPermission.DENIED,
+                        onTestNotification = { report -> IosReminders.sendTest(report) },
                         onStartTour = {
                             IosDesk.tourRequest += 1
                             onSelectTab(IosRoute.HOME.id)
