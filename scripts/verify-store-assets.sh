@@ -13,7 +13,7 @@ echo "store asset check"
 
 # iOS: 6.9-inch iPhone and 13-inch iPad.
 IPHONE_DIR=".qa/ios/store/iPhone-17-Pro-Max"
-IPAD_DIR=".qa/ios/store/iPad-Pro-13-inch-M5-"
+IPAD_DIR=".qa/ios/store/iPad-Pro-13-inch-M5"
 for dir in "$IPHONE_DIR" "$IPAD_DIR"; do
   if [ -d "$dir" ]; then
     count=$(find "$dir" -name '*.png' | wc -l | tr -d ' ')

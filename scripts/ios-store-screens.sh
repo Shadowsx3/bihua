@@ -22,7 +22,7 @@ for run,devices in data.items():
             print(d["udid"]); raise SystemExit
 raise SystemExit("no device "+name)
 ' "$DEVICE")
-SLUG=$(printf '%s' "$DEVICE" | tr ' ()' '---' | tr -s '-')
+SLUG=$(printf '%s' "$DEVICE" | tr ' ()' '---' | tr -s '-' | sed 's/-*$//')
 OUT=".qa/ios/store/$SLUG"
 mkdir -p "$OUT"
 APP="iosApp/DerivedData/Build/Products/Debug-iphonesimulator/Bihua.app"
@@ -59,7 +59,7 @@ shoot() { # $1 name, $2 tab, $3 route
   [ -n "$tab" ] && args+=(-tab "$tab")
   [ -n "$route" ] && args+=(-push "$route")
   xcrun simctl launch "$UDID" com.bassmd.bihua "${args[@]}" >/dev/null
-  sleep 4
+  sleep 8
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null 2>&1
   echo "  $name.png"
 }
