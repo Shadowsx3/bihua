@@ -494,6 +494,90 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "3180 of 3180 characters").waitForExistence(timeout: 5))
     }
 
+    /// The Characters root owns its title and Dictionary action in the shared
+    /// header. The native bar may only appear on a pushed detail.
+    func testCharactersRootUsesSharedHeaderAndDictionary() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        XCTAssertTrue(app.staticTexts["Characters"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 5))
+
+        let dictionary = element(app, "Dictionary")
+        XCTAssertTrue(dictionary.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(
+            dictionary.frame.height,
+            43.5,
+            "Dictionary keeps a 44pt target in the shared header"
+        )
+        dictionary.tap()
+        XCTAssertTrue(app.staticTexts["Look up anything"].waitForExistence(timeout: 10))
+
+        let back = app.navigationBars.buttons.firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Characters"].exists)
+    }
+
+    /// At AX5 the status chips wrap at full labels instead of sliding under
+    /// the Filters button and clipping "Learning" to "Learni".
+    func testCharactersChipsStayClearOfFiltersAtAx5() {
+        let app = launch(["-font-scale", "3.12"])
+        tabButton(app, "Characters").tap()
+
+        let all = element(app, "All")
+        let learning = element(app, "Learning")
+        let filters = element(app, "Filters")
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        XCTAssertTrue(learning.waitForExistence(timeout: 5))
+        XCTAssertTrue(filters.exists)
+        XCTAssertFalse(
+            learning.frame.intersects(filters.frame),
+            "a chip label must not sit under the Filters control"
+        )
+        XCTAssertTrue(app.frame.contains(learning.frame), "the full Learning chip stays on screen")
+        XCTAssertGreaterThan(learning.frame.width, 20, "Learning is not clipped to a stub")
+        XCTAssertTrue(element(app, "New").exists)
+        XCTAssertTrue(element(app, "Review").exists)
+        XCTAssertTrue(element(app, "Known").exists)
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "characters-ax5-chips"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// iPad sidebar mode keeps every destination visible, including Settings on
+    /// the 810pt iPad 9th generation, and survives rotation.
+    func testIpadSidebarKeepsSettingsDiscoverable() throws {
+        try XCTSkipUnless(
+            UIDevice.current.userInterfaceIdiom == .pad,
+            "the iPad sidebar is the point of this test"
+        )
+        let app = launch()
+        let home = tabButton(app, "Home")
+        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        XCTAssertTrue(home.isHittable, "Home is in the sidebar")
+
+        let settings = tabButton(app, "Settings")
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertTrue(settings.isHittable, "Settings is not hidden behind a chevron")
+        settings.tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        usleep(800_000)
+        XCTAssertTrue(tabButton(app, "Settings").waitForExistence(timeout: 5))
+        XCTAssertTrue(tabButton(app, "Settings").isHittable)
+        XCTAssertTrue(app.staticTexts["Settings"].exists)
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "ipad-sidebar-settings"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// iPad keeps the grid on the left and the character page on the right.
     /// A tile tap must swap the detail in place instead of pushing a screen.
     func testIpadCharactersTwoPaneSelectsInPlace() throws {

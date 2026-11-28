@@ -149,6 +149,8 @@ fun HomeScreen(
     playerStats: com.bassmd.bihua.progress.PlayerStats,
     studyDays: Int,
     newToday: Int,
+    /** Today's new-character goal. Zero keeps the iPad goal card hidden. */
+    dailyGoal: Int = 0,
     dueNow: Int = -1,
     vacationStartedAtMs: Long = 0L,
     easeBackUntilMs: Long = 0L,
@@ -233,6 +235,12 @@ fun HomeScreen(
         // the two-page dashboard there too instead of stretching one column.
         val wide = maxWidth >= 700.dp
         val compactHero = maxHeight < 560.dp
+        // A taller hero anchors the tablet dashboard; the phone card is untouched.
+        val wideHeroMin = when {
+            compactHero -> 0.dp
+            maxHeight >= 1200.dp -> 520.dp
+            else -> 420.dp
+        }
         // The one-time invitation is the main way into the tour. On a short
         // window it uses the compact card so the study action still follows.
         val showInvite = showTourInvite
@@ -421,8 +429,10 @@ fun HomeScreen(
             }
         }
         }
-        // Folded book and wide tablet share the two-page dashboard. A single
-        // full-width hero on a 1280dp tablet reads as a stretched phone.
+        // Folded book and wide tablet share the two-page dashboard. On a
+        // tablet the course details that sit behind "More on this course" on a
+        // phone are real content, so they stay on the page and give the taller
+        // canvas a balanced left and right column instead of a short stack.
         if (book || wide) {
             Row(
                 modifier = Modifier
@@ -472,6 +482,8 @@ fun HomeScreen(
                                 onOpenQuest = onOpenQuest,
                                 showSpellQuest = showSpellQuest,
                                 compact = compactHero,
+                                roomy = true,
+                                modifier = Modifier.heightIn(min = wideHeroMin),
                             )
                         }
                     }
@@ -488,38 +500,21 @@ fun HomeScreen(
                     }
                     if (recentPeek.isNotEmpty()) {
                         item {
-                            SoftCard(Modifier.fillMaxWidth()) {
-                                Column {
-                                    SectionTitle(
-                                        title = if (known + due > 0) "Recent characters" else "Start with these",
-                                        action = "See all",
-                                        onAction = onBrowse,
-                                    )
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        items(recentPeek) { entry ->
-                                            CharacterPeek(entry = entry, onClick = { onOpenCharacter(entry) })
-                                        }
-                                    }
-                                }
-                            }
+                            SectionTitle(
+                                title = if (known + due > 0) {
+                                    "Pick up where you left off"
+                                } else {
+                                    "Start with these"
+                                },
+                                action = "See all",
+                                onAction = onBrowse,
+                            )
                         }
-                    }
-                    item {
-                        SoftCard(Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "Study lists",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = InkDark,
-                                    )
-                                    Text(
-                                        "A small set for a chapter, a trip, or a stubborn group.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = InkSoft,
-                                    )
+                        item {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(recentPeek) { entry ->
+                                    CharacterPeek(entry = entry, onClick = { onOpenCharacter(entry) })
                                 }
-                                TextButton(onClick = openLists) { Text("Open") }
                             }
                         }
                     }
@@ -561,62 +556,29 @@ fun HomeScreen(
                         }
                     }
                     item {
-                        SoftCard(Modifier.fillMaxWidth(), color = PaperWarm) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { showMore = !showMore }
-                                    .clearAndSetSemantics {
-                                    contentDescription = "More on this course. Level, recent characters, browse. " + (if (showMore) "Hide details" else "Show details")
-                                    role = Role.Button
-                                    onClick(label = "More on this course") {
-                                        showMore = !showMore
-                                        true
-                                    }
-                                }
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.Insights, contentDescription = null, tint = InkDark)
-                                Spacer(Modifier.width(10.dp))
+                        SoftCard(Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        "More on this course",
+                                        "Study lists",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = InkDark,
                                     )
                                     Text(
-                                        "Level, recent characters, browse",
+                                        "A small set for a chapter, a trip, or a stubborn group.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = InkSoft,
                                     )
                                 }
-                                Icon(
-                                    if (showMore) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = if (showMore) "Hide details" else "Show details",
-                                    tint = InkSoft,
-                                )
+                                TextButton(onClick = openLists) { Text("Open") }
                             }
                         }
                     }
-                    if (showMore) {
-                        item { LevelCard(playerStats) }
-                        item {
-                            SectionTitle(
-                                title = if (known + due > 0) "Pick up where you left off" else "Start with these",
-                                action = "See all",
-                                onAction = onBrowse,
-                            )
-                        }
-                        item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(recentPeek) { entry ->
-                                    CharacterPeek(entry = entry, onClick = { onOpenCharacter(entry) })
-                                }
-                            }
-                        }
-                        item { BrowseCard(onBrowse = onBrowse) }
+                    item { LevelCard(playerStats) }
+                    if (dailyGoal > 0) {
+                        item { DailyGoalCard(goal = dailyGoal, newLeft = newToday) }
                     }
+                    item { BrowseCard(onBrowse = onBrowse) }
                 }
             }
         }
@@ -935,10 +897,13 @@ private fun StudyHero(
     showSpellQuest: Boolean = true,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    /** The wide tablet dashboard gives the hero room instead of a phone card. */
+    roomy: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (roomy && !compact) Modifier.heightIn(min = 400.dp) else Modifier)
             .tourAnchor("home.today")
             .clip(RoundedCornerShape(32.dp))
             .background(
@@ -954,7 +919,14 @@ private fun StudyHero(
                     )
                 )
             )
-            .padding(if (compact) 14.dp else 22.dp),
+            .padding(
+                when {
+                    compact -> 14.dp
+                    roomy -> 30.dp
+                    else -> 22.dp
+                },
+            ),
+        contentAlignment = if (roomy && !compact) Alignment.CenterStart else Alignment.TopStart,
     ) {
         Column {
             if (vacation || due + fresh > 0) {
@@ -965,7 +937,7 @@ private fun StudyHero(
                         textColor = AccentInk,
                     )
                 }
-                Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else if (roomy) 22.dp else 16.dp))
             }
             Text(
                 when {
@@ -974,15 +946,15 @@ private fun StudyHero(
                     due == 0 -> "No reviews due"
                     else -> "Time to write"
                 },
-                style = if (compact) {
-                    MaterialTheme.typography.titleLarge
-                } else {
-                    MaterialTheme.typography.headlineMedium
+                style = when {
+                    compact -> MaterialTheme.typography.titleLarge
+                    roomy -> MaterialTheme.typography.headlineLarge
+                    else -> MaterialTheme.typography.headlineMedium
                 },
                 color = AccentInk,
                 modifier = Modifier.tourAnchor("home.reviews"),
             )
-            Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
+            Spacer(Modifier.height(if (compact) 2.dp else if (roomy) 10.dp else 6.dp))
             Text(
                 when {
                     vacation -> "Your schedule is frozen. End vacation when you are back and due dates shift by the time away."
@@ -998,7 +970,7 @@ private fun StudyHero(
                 maxLines = if (compact) 2 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(if (compact) 8.dp else 20.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else if (roomy) 26.dp else 20.dp))
             val action = when {
                 vacation -> onEndVacation
                 due + fresh == 0 -> onPractice

@@ -6,8 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -129,6 +128,8 @@ fun CharactersOverviewScreen(
     brush: com.bassmd.bihua.settings.BrushConfig = com.bassmd.bihua.settings.BrushConfig(),
     allowFinger: Boolean = true,
     detailPane: (@Composable (entry: CharacterEntry, onSelectEntry: (CharacterEntry) -> Unit) -> Unit)? = null,
+    /** The iOS shell hides its native root bar, so Dictionary lives in this header. */
+    onOpenDictionary: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     /** Space the native shell reserves below the last row for the tab bar. */
     bottomClearance: Dp = 0.dp,
@@ -188,6 +189,7 @@ fun CharactersOverviewScreen(
                     onSelect = { entry -> selectedId = entry.id },
                     onOpenFilters = { showFilters = true },
                     onDrawSearch = { showDrawSearch = true },
+                    onOpenDictionary = onOpenDictionary,
                     recognitionService = recognitionService,
                     modifier = Modifier
                         .weight(1f)
@@ -226,6 +228,7 @@ fun CharactersOverviewScreen(
                 onSelect = onOpen,
                 onOpenFilters = { showFilters = true },
                 onDrawSearch = { showDrawSearch = true },
+                onOpenDictionary = onOpenDictionary,
                 recognitionService = recognitionService,
                 modifier = Modifier.fillMaxSize(),
                 bottomClearance = bottomClearance,
@@ -326,6 +329,7 @@ private fun CharactersListPane(
     onSelect: (CharacterEntry) -> Unit,
     onOpenFilters: () -> Unit,
     onDrawSearch: () -> Unit,
+    onOpenDictionary: (() -> Unit)?,
     recognitionService: com.bassmd.bihua.ai.InkReader?,
     modifier: Modifier = Modifier,
     bottomClearance: Dp = 0.dp,
@@ -392,6 +396,46 @@ private fun CharactersListPane(
                     }
                 }
             }
+            val dictionaryButton: @Composable () -> Unit = {
+                val openDictionary = onOpenDictionary
+                if (openDictionary != null) {
+                    CappedFontScale(FIELD_TEXT_MAX_SCALE) {
+                        Surface(
+                            onClick = openDictionary,
+                            shape = CircleShape,
+                            color = PaperWarm,
+                            border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.16f)),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .semantics {
+                                    contentDescription = "Dictionary"
+                                    role = Role.Button
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 44.dp)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.AutoStories,
+                                    contentDescription = null,
+                                    tint = InkDark,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    "Dictionary",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = InkDark,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             val chips: @Composable () -> Unit = {
                 CharacterStatusFilter.entries.forEach { item ->
                     FilterPill(
@@ -404,29 +448,58 @@ private fun CharactersListPane(
                     )
                 }
             }
-            if (LocalDensity.current.fontScale > 1.3f) {
-                // At AX sizes the filter button used to squeeze the placeholder
-                // to "Search" and the five status chips wrapped into three rows.
-                // Give the field the full width and keep the chips on one
-                // horizontally scrollable line beside the button.
-                searchField(Modifier.fillMaxWidth())
+            val largeText = LocalDensity.current.fontScale > 1.3f
+            // The title and Dictionary action replace the native root bar. At
+            // AX sizes the action row gets its own line, the search keeps the
+            // full width, and the chips wrap instead of scrolling under the
+            // filter button.
+            if (largeText) {
+                Text(
+                    "Characters",
+                    style = cappedTextStyle(
+                        MaterialTheme.typography.headlineLarge,
+                        DISPLAY_TEXT_MAX_SCALE,
+                    ).wordBoundaryWrap(),
+                    color = InkDark,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    dictionaryButton()
+                    filterButton()
+                }
+                searchField(Modifier.fillMaxWidth())
+                CappedFontScale(FIELD_TEXT_MAX_SCALE) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            8.dp,
+                            Alignment.Start,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         chips()
                     }
-                    filterButton()
                 }
             } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "Characters",
+                        style = cappedTextStyle(
+                            MaterialTheme.typography.headlineLarge,
+                            DISPLAY_TEXT_MAX_SCALE,
+                        ).wordBoundaryWrap(),
+                        color = InkDark,
+                        modifier = Modifier.weight(1f),
+                    )
+                    dictionaryButton()
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -443,23 +516,25 @@ private fun CharactersListPane(
                     chips()
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${filtered.size} of ${characters.size} characters",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = InkSoft,
-                    modifier = Modifier.weight(1f),
-                )
-                if (levelFilter != null || writingOnly || frequencyLimit != null) {
+            CappedFontScale(FIELD_TEXT_MAX_SCALE) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        listOfNotNull(
-                            levelFilter,
-                            frequencyLimit?.let { "Top $it" },
-                            "Writing set".takeIf { writingOnly },
-                        ).joinToString(" · "),
+                        "${filtered.size} of ${characters.size} characters",
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
+                        modifier = Modifier.weight(1f),
                     )
+                    if (levelFilter != null || writingOnly || frequencyLimit != null) {
+                        Text(
+                            listOfNotNull(
+                                levelFilter,
+                                frequencyLimit?.let { "Top $it" },
+                                "Writing set".takeIf { writingOnly },
+                            ).joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                        )
+                    }
                 }
             }
         }
