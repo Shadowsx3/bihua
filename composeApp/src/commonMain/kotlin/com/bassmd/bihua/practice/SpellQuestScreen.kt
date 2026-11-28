@@ -160,7 +160,9 @@ fun Modifier.consumeAllInput(): Modifier = this.then(
     },
 )
 
-private val Night = Color(0xFF141B2A)
+internal val SpellQuestNight = Color(0xFF141B2A)
+
+private val Night = SpellQuestNight
 
 /** The dialogue card's height is fixed, so the circle above never resizes. */
 private val DialogueHeight = 340.dp

@@ -14,6 +14,7 @@ import com.bassmd.bihua.spellbook.Spellbook
 import com.bassmd.bihua.spellbook.load
 import com.bassmd.bihua.settings.DayBoundaryJava
 import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.widget.Toast
 import android.content.Context
@@ -79,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -153,6 +155,8 @@ import com.bassmd.bihua.ui.components.modeColor
 import com.bassmd.bihua.ui.theme.InkBlack
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
+import com.bassmd.bihua.practice.SpellQuestNight
+import com.bassmd.bihua.ui.theme.DarkPalette
 import com.bassmd.bihua.ui.theme.LightPalette
 import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import com.bassmd.bihua.ui.theme.PaperWarm
@@ -1431,8 +1435,14 @@ fun BihuaApp(
     val systemBarView = LocalView.current
     val paletteIsDark = LocalBihuaPalette.current.isDark
     SideEffect {
+        val window = activity?.window ?: return@SideEffect
+        // The quest draws a night surface that stops at the safe area, so the
+        // strip behind the system bars must be the same night, not the app
+        // paper left over from the light theme.
+        val strip = if (showQuest) SpellQuestNight
+        else (if (paletteIsDark) DarkPalette else LightPalette).paper
+        window.setBackgroundDrawable(ColorDrawable(strip.toArgb()))
         if (Build.VERSION.SDK_INT >= 35) {
-            val window = activity?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, systemBarView).apply {
                 isAppearanceLightStatusBars = !(paletteIsDark || showQuest)
                 isAppearanceLightNavigationBars = !(paletteIsDark || showQuest)
