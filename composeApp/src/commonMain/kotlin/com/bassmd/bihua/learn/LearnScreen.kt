@@ -1155,12 +1155,17 @@ fun LearnScreen(
                             maxSide = if (shortScreen) 240.dp else null,
                         )
                         Spacer(Modifier.height(10.dp))
-                        WritingFeedback(
-                            result = recognition,
-                            target = item.character,
-                            recognizing = recognizing,
-                        )
-                        if (recognition != null || recognizing) Spacer(Modifier.height(8.dp))
+                        // Once revealed, the compact grade bar carries the Check
+                        // summary above the grades; keeping a second copy in the
+                        // scroll area pushed it out of view behind the bar.
+                        if (!revealed) {
+                            WritingFeedback(
+                                result = recognition,
+                                target = item.character,
+                                recognizing = recognizing,
+                            )
+                            if (recognition != null || recognizing) Spacer(Modifier.height(8.dp))
+                        }
                         if (step == Step.RECALL && !revealed) {
                             TextButton(
                                 onClick = { revealed = true },
@@ -1236,6 +1241,8 @@ fun LearnScreen(
                         },
                         onlyAgainAndGood = onlyAgainAndGood,
                         intervalLabels = if (showGradeIntervals) gradeIntervals(item) else emptyMap(),
+                        showCheck = true,
+                        recognizing = recognizing,
                     )
                 }
                 }
@@ -3480,6 +3487,8 @@ private fun StickyGradeBar(
     onDrawAgain: (() -> Unit)? = null,
     onlyAgainAndGood: Boolean = false,
     intervalLabels: Map<Grade, String> = emptyMap(),
+    showCheck: Boolean = false,
+    recognizing: Boolean = false,
 ) {
     val recognitionGrade = when {
         recognition == null || recognition.candidates.isEmpty() -> null
@@ -3514,6 +3523,16 @@ private fun StickyGradeBar(
                 .appNavigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 10.dp),
         ) {
+            if (showCheck && (recognition != null || recognizing)) {
+                RecognitionResultView(
+                    result = recognition,
+                    target = item.character,
+                    recognizing = recognizing,
+                    compact = true,
+                    summary = true,
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Answer", style = MaterialTheme.typography.labelSmall, color = InkSoft)

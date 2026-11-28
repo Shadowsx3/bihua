@@ -247,29 +247,40 @@ fun OnboardingScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (step > 0) {
-                    QuietAction(text = "Back", onClick = { step-- })
-                }
-                Spacer(Modifier.weight(1f))
+            if (step == 0) {
+                // First launch has no Back action, so a right-aligned Continue
+                // floated at the edge of the 720 dp column while Skip and
+                // Restore sat centred below. Give all three one centre line.
                 PrimaryAction(
-                    text = when {
-                        step < 5 -> "Continue"
-                        else -> "Open Data settings"
-                    },
-                    onClick = {
-                        when {
-                            step < 5 -> step++
-                            onOpenDataSettings != null -> onOpenDataSettings(request)
-                            else -> finish(false)
-                        }
-                    },
+                    text = "Continue",
+                    onClick = { step++ },
+                    modifier = Modifier.fillMaxWidth(),
                     accent = Mint.copy(alpha = 0.9f),
                     enabled = !restoring,
                 )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuietAction(text = "Back", onClick = { step-- })
+                    Spacer(Modifier.weight(1f))
+                    PrimaryAction(
+                        text = when {
+                            step < 5 -> "Continue"
+                            else -> "Open Data settings"
+                        },
+                        onClick = {
+                            when {
+                                step < 5 -> step++
+                                onOpenDataSettings != null -> onOpenDataSettings(request)
+                                else -> finish(false)
+                            }
+                        },
+                        accent = Mint.copy(alpha = 0.9f),
+                        enabled = !restoring,
+                    )
+                }
             }
             if (step == 5) {
                 Spacer(Modifier.height(4.dp))
@@ -284,35 +295,41 @@ fun OnboardingScreen(
             }
             if (step == 0) {
                 Spacer(Modifier.height(4.dp))
-                QuietAction(
-                    text = "Skip setup",
-                    onClick = {
-                        onFinish(
-                            OnboardingBackup(
-                                studyMode = StudyMode.SIMPLIFIED,
-                                dailyNewGoal = RECOMMENDED_NEW_PER_DAY,
-                                brush = BrushConfig.preset(DrawingTool.INK),
-                                shareIdenticalGlyphs = false,
-                                recallCue = RecallCue.MEANING_READING,
-                                pronunciationPractice = false,
-                                memoryModel = MemoryModel.FSRS7,
-                                desiredRetention = 0.90f,
-                                allowFingerDrawing = true,
-                            ),
-                            false,
-                        )
-                    },
-                    enabled = !restoring,
-                )
-                QuietAction(
-                    text = if (restoring) "Restoring…" else "Restore a backup",
-                    onClick = {
-                        restoreLauncher.launch(
-                            arrayOf("application/zip", "application/json", "text/plain", "*/*"),
-                        )
-                    },
-                    enabled = !restoring,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QuietAction(
+                        text = "Skip setup",
+                        onClick = {
+                            onFinish(
+                                OnboardingBackup(
+                                    studyMode = StudyMode.SIMPLIFIED,
+                                    dailyNewGoal = RECOMMENDED_NEW_PER_DAY,
+                                    brush = BrushConfig.preset(DrawingTool.INK),
+                                    shareIdenticalGlyphs = false,
+                                    recallCue = RecallCue.MEANING_READING,
+                                    pronunciationPractice = false,
+                                    memoryModel = MemoryModel.FSRS7,
+                                    desiredRetention = 0.90f,
+                                    allowFingerDrawing = true,
+                                ),
+                                false,
+                            )
+                        },
+                        enabled = !restoring,
+                    )
+                    QuietAction(
+                        text = if (restoring) "Restoring…" else "Restore a backup",
+                        onClick = {
+                            restoreLauncher.launch(
+                                arrayOf("application/zip", "application/json", "text/plain", "*/*"),
+                            )
+                        },
+                        enabled = !restoring,
+                    )
+                }
                 restoreMessage?.let {
                     Text(
                         it,

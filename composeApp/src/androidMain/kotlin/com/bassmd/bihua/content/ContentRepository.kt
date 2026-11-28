@@ -343,7 +343,7 @@ class SqliteContentRepository(
         val like = "%$needle%"
         val likeMarked = "%$marked%"
         val likeKana = "%$kana%"
-        database.rawQuery(
+        val results = database.rawQuery(
             """
             SELECT w.word, w.reading, w.meaning,
               (SELECT wc.character_id FROM word_character wc WHERE wc.word_id=w.id LIMIT 1) AS character_id,
@@ -379,6 +379,49 @@ class SqliteContentRepository(
                 }
             }
         }
+        // Tone marks and syllable spaces are not part of what a learner types.
+        // If the marked query found nothing, compare plain readings too so a
+        // toneless multi-syllable query ("xuexi") reaches "xué xí" / "xuéxí".
+        val plainNeedle = Pinyin.plain(Pinyin.numberedToMarked(needle))
+        if (results.isNotEmpty() || plainNeedle.isEmpty() ||
+            plainNeedle.any { it !in 'a'..'z' }
+        ) {
+            return@withContext results
+        }
+        database.rawQuery(
+            """
+            SELECT w.word, w.reading, w.meaning,
+              (SELECT wc.character_id FROM word_character wc WHERE wc.word_id=w.id LIMIT 1) AS character_id,
+              w.mature
+            FROM word_context w
+            WHERE w.mode=? AND (w.mature=0 OR w.mature=?)
+            ORDER BY w.common DESC,
+                     w.frequency IS NULL,
+                     w.frequency,
+                     length(w.word), w.id
+            """.trimIndent(),
+            arrayOf(
+                mode.name,
+                if (includeMature) "1" else "0",
+            ),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val reading = cursor.getString(1)
+                    if (Pinyin.readingContains(reading, needle)) {
+                        add(
+                            WordResult(
+                                word = cursor.getString(0),
+                                reading = reading,
+                                meaning = cursor.getString(2),
+                                characterId = cursor.getStringOrNull(3),
+                                mature = cursor.getInt(4) != 0,
+                            )
+                        )
+                    }
+                }
+            }
+        }.take(limit)
     }
 
     override suspend fun session(mode: StudyMode, size: Int): List<CharacterEntry> =

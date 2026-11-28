@@ -152,14 +152,15 @@ receive that transfer. A full backup or settings sync can include the profile
 pet when set. Google ML Kit receives the diagnostic data described
 above; Google does not receive notes or study history through Bihua.
 
-Local data is retained until the learner deletes it, clears it through
-Settings → Data → Start over, or uninstalls the app. Downloaded models remain in
-app storage until the app is uninstalled or its storage is cleared. Android
-crash files remain until a report is sent or copied, or the app prunes old
-files. Exported backups remain wherever they were saved until deleted. If a
-report is sent to the developer, it is kept only as long as needed to read and
-respond, then deleted when practical. Bihua has no user accounts, so there is no
-server account to delete.
+Local data is retained until the learner deletes it. Settings → Data → Start
+over clears cards, reviews, XP, word-practice entries, and confusion records, but
+keeps notes, study lists, hooks, reasons, and settings. It does not remove
+downloaded models, exported backups, or crash files. Uninstalling the app or
+clearing its storage removes the whole local database, downloaded models, and
+local crash files. Exported backups remain wherever they were saved until
+deleted. If a report is sent to the developer, it is kept only as long as needed
+to read and respond, then deleted when practical. Bihua has no user accounts, so
+there is no server account to delete.
 
 ## Backups
 
@@ -230,8 +231,9 @@ delete; clearing the app's storage or uninstalling it removes the local data.
 ## Your choices and rights
 
 - Delete individual data in the app where available, or use Settings → Data →
-  Start over to clear cards, reviews, XP, and confusions. Notes, study lists,
-  hooks, reasons, and settings stay until removed.
+  Start over to clear cards, reviews, XP, word-practice entries, and confusion
+  records. Notes, study lists, hooks, reasons, and settings stay until removed;
+  Start over does not remove downloaded models. Uninstall to remove everything.
 - Choose a different pet or clear the name in Settings → Profile.
 - Uninstall the app to remove its local database, downloaded models, and local
   crash files.
@@ -269,10 +271,10 @@ data internationally on its own.
 ## California privacy
 
 Bihua does not sell personal information and does not share it for cross-context
-behavioural advertising. It does not knowingly collect personal information from
-consumers under 16. The app has no account; local data can be deleted in
-Settings or by uninstalling. For a request about a report sent to the developer,
-use the contact details below.
+behavioural advertising. The app has no account; Settings → Data → Start over
+clears learning progress but keeps notes, study lists, and settings, while
+uninstalling removes all local data. For a request about a report sent to the
+developer, use the contact details below.
 
 ## Changes to this policy
 

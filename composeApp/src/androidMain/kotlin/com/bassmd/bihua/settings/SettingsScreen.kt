@@ -42,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.CircleShape
@@ -129,6 +130,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -299,6 +303,22 @@ fun SettingsScreen(
     var confirmMature by rememberSaveable { mutableStateOf(false) }
     var reminderHourMenu by remember { mutableStateOf(false) }
     var reminderMinuteMenu by remember { mutableStateOf(false) }
+    // Permission can be revoked while the app is in the background. Re-read it
+    // on resume so Reminders never claims it is working when Android is
+    // blocking the notification.
+    var notificationsAllowed by remember {
+        mutableStateOf(ReminderNotifications.canNotify(context))
+    }
+    val reminderLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(reminderLifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsAllowed = ReminderNotifications.canNotify(context)
+            }
+        }
+        reminderLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { reminderLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val weightProfileLabel = when (weightProfile) {
         AppSettings.SHARED_WEIGHTS -> "Shared"
         "SIMPLIFIED" -> "Simplified"
@@ -2040,11 +2060,19 @@ fun SettingsScreen(
                                             ?: day.toString()
                                     }
                                 }
-                                "On at %02d:%02d, %s.".format(
-                                    settings.reminderHour,
-                                    settings.reminderMinute,
-                                    days,
-                                )
+                                if (!notificationsAllowed) {
+                                    "Scheduled for %02d:%02d, %s. Notifications are blocked.".format(
+                                        settings.reminderHour,
+                                        settings.reminderMinute,
+                                        days,
+                                    )
+                                } else {
+                                    "On at %02d:%02d, %s.".format(
+                                        settings.reminderHour,
+                                        settings.reminderMinute,
+                                        days,
+                                    )
+                                }
                             } else {
                                 "Off. Nothing is scheduled."
                             },
@@ -2056,12 +2084,14 @@ fun SettingsScreen(
                                             context,
                                             Manifest.permission.POST_NOTIFICATIONS,
                                         ) != PackageManager.PERMISSION_GRANTED
-                                    if (needsPermission) {
-                                        notificationPermissionLauncher.launch(
+                                    when {
+                                        needsPermission -> notificationPermissionLauncher.launch(
                                             Manifest.permission.POST_NOTIFICATIONS,
                                         )
-                                    } else {
-                                        enableReminders()
+                                        !ReminderNotifications.canNotify(context) -> {
+                                            message = "Notifications are blocked. Allow them in Android Settings."
+                                        }
+                                        else -> enableReminders()
                                     }
                                 } else {
                                     val next = settings.copy(remindersEnabled = false)
@@ -2070,6 +2100,14 @@ fun SettingsScreen(
                                 }
                             },
                         )
+                        if (settings.remindersEnabled && !notificationsAllowed) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Notifications are blocked. Reminders cannot appear until you allow Bihua in Android Settings. The schedule is kept, but the test button is off.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                         if (settings.remindersEnabled) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(Modifier.height(10.dp))
@@ -2236,6 +2274,7 @@ fun SettingsScreen(
                                     )
                                 }
                             },
+                            enabled = notificationsAllowed,
                         ) {
                             Text("Send a test notification")
                         }
@@ -3037,6 +3076,17 @@ fun SettingsScreen(
                                                 }
                                             },
                                         )
+                                        // mDNS can stay silent on a network without
+                                        // multicast. Never leave the screen on a
+                                        // button that looks like it did nothing.
+                                        scope.launch {
+                                            delay(12_000)
+                                            if (syncServer === server && hostCode == null && hostError == null) {
+                                                server.stop()
+                                                syncServer = null
+                                                hostError = "Could not advertise on this network. Connect both devices to the same Wi-Fi network and try again."
+                                            }
+                                        }
                                     },
                                     enabled = progress != null,
                                     shape = CircleShape,

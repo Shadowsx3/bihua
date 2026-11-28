@@ -35,7 +35,7 @@ Privacy is **Yes → Diagnostics, Identifiers, and Usage Data**.
 | Requirement | Answer | Proof |
 |---|---|---|
 | Privacy policy URL | `https://shadowsx3.github.io/bihua/privacy.html` | `PRIVACY.md`, `docs/privacy.html` (deploy `docs/` before upload) |
-| Data safety | No developer collection. Android ML Kit diagnostics declared, collected, not shared; encryption yes; deletion by Start over/uninstall | `store/PLAY-CONSOLE-POLICY.md` |
+| Data safety | No developer collection. Android ML Kit diagnostics declared, collected, not shared; encryption yes; deletion: Start over clears progress but keeps notes/lists/settings, uninstall/clear storage removes everything | `store/PLAY-CONSOLE-POLICY.md` |
 | Permissions | Internet, network state, notifications, WorkManager declarations only; no camera/mic/location/photos/contacts/all files/exact alarm/ad ID | `make compliance`, `make play-audit` |
 | Ads | No ads, no ad ID | Manifest, listing |
 | Families | Not directed to children; 13+ | Listing, policy |
