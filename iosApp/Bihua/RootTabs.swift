@@ -311,12 +311,6 @@ struct RootTabsView: UIViewControllerRepresentable {
                 shell.view.backgroundColor = night
             }
             (navigation as? RootNavigationController)?.register(screen, route: route)
-            // Lay the Compose page out before it slides in. Without this the
-            // first frame reports a zero/unsafe size and the canvas reflows
-            // visibly after the transition ends.
-            screen.view.frame = navigation.view.bounds
-            screen.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            screen.view.layoutIfNeeded()
             navigation.pushViewController(screen, animated: true)
             if let coordinator = navigation.transitionCoordinator {
                 coordinator.animate(alongsideTransition: nil) { _ in
