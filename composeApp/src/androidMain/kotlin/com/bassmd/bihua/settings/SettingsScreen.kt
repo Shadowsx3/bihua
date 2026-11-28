@@ -160,7 +160,6 @@ import com.bassmd.bihua.content.CharacterOrder
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.diagnostics.CrashEntry
 import com.bassmd.bihua.diagnostics.CrashLog
-import com.bassmd.bihua.diagnostics.ReportKind
 import com.bassmd.bihua.fsrs.FsrsOptimizer
 import com.bassmd.bihua.fsrs.SbdOptimizer
 import com.bassmd.bihua.fsrs.FsrsWeights
@@ -221,8 +220,6 @@ fun SettingsScreen(
     onSectionOpened: () -> Unit = {},
     sectionState: androidx.compose.runtime.MutableState<String?>? = null,
     showReportState: androidx.compose.runtime.MutableState<Boolean>? = null,
-    reportWordsState: androidx.compose.runtime.MutableState<String>? = null,
-    reportKindState: androidx.compose.runtime.MutableState<String>? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -277,14 +274,9 @@ fun SettingsScreen(
     var showLicences by rememberSaveable { mutableStateOf(false) }
     var showStrokeRules by rememberSaveable { mutableStateOf(false) }
     val fallbackShowReport = rememberSaveable { mutableStateOf(false) }
-    val fallbackReportWords = rememberSaveable { mutableStateOf("") }
-    val fallbackReportKind = rememberSaveable { mutableStateOf(ReportKind.PROBLEM.name) }
     var showReport by (showReportState ?: fallbackShowReport)
-    var reportWords by (reportWordsState ?: fallbackReportWords)
-    var reportKindName by (reportKindState ?: fallbackReportKind)
     var crashEntry by remember { mutableStateOf<CrashEntry?>(null) }
     var crashVersion by remember { mutableIntStateOf(0) }
-    val reportKind = ReportKind.entries.firstOrNull { it.name == reportKindName } ?: ReportKind.PROBLEM
     LaunchedEffect(crashVersion, showReport) {
         crashEntry = withContext(Dispatchers.IO) { CrashLog.newest(context) }
     }
@@ -3219,6 +3211,20 @@ fun SettingsScreen(
                     }
                     SoftCard(Modifier.fillMaxWidth(), color = Sky.copy(alpha = 0.12f)) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Report a problem or idea", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                            Text(
+                                "A bug, a content correction, or an idea? Write it here, preview the " +
+                                    "exact text, then copy it or share it.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSoft,
+                            )
+                            TextButton(onClick = { showReport = true }) {
+                                Text("Open report composer")
+                            }
+                        }
+                    }
+                    SoftCard(Modifier.fillMaxWidth(), color = Sky.copy(alpha = 0.12f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Send feedback", style = MaterialTheme.typography.titleMedium, color = InkDark)
                             Text(
                                 "A bug, a missing word, or an idea? The support page is the fastest way to reach me.",
@@ -3410,20 +3416,11 @@ fun SettingsScreen(
     }
 
     if (showReport) {
-        ReportDialog(
-            kind = reportKind,
-            words = reportWords,
-            onKindChange = { reportKindName = it.name },
-            onWordsChange = { reportWords = it },
+        ReportSheet(
+            course = settings.studyMode.label,
             crash = crashEntry,
             onDismiss = { showReport = false },
-            onSent = {
-                reportWords = ""
-                reportKindName = ReportKind.PROBLEM.name
-                crashVersion++
-            },
             onCrashConsumed = { crashVersion++ },
-            onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } },
         )
     }
 

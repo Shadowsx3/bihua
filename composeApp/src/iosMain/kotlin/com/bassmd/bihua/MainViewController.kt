@@ -48,7 +48,10 @@ fun MainViewController(
                     onThemeChange = onThemeChange,
                     onPop = onPop,
                     onShareFile = onShareFile,
-                    onShareText = onShareText,
+                    onShareText = { subject, body ->
+                        onShareText(subject, body)
+                        true
+                    },
                     onRequestFilePicker = onRequestFilePicker,
                     onOnboardingChanged = onOnboardingChanged,
                     onRenderProgressPdf = onRenderProgressPdf,

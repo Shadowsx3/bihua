@@ -64,6 +64,8 @@ class MainActivity : ComponentActivity() {
             QaFlags.downloadNoticeMs = intent?.getLongExtra("qa_download_notice_ms", 0L) ?: 0L
             QaFlags.slowInkMs = intent?.getLongExtra("qa_slow_ink_ms", 0L) ?: 0L
             QaFlags.contentDelayMs = intent?.getLongExtra("qa_content_delay_ms", 0L) ?: 0L
+            QaFlags.failContentOnceMode = intent?.getStringExtra("qa_fail_content_mode")
+                ?.let { runCatching { com.bassmd.bihua.content.StudyMode.valueOf(it) }.getOrNull() }
             QaFlags.missingMode = intent?.getStringExtra("qa_missing_mode")
                 ?.let { runCatching { com.bassmd.bihua.content.StudyMode.valueOf(it) }.getOrNull() }
             QaFlags.longProblem = intent?.getBooleanExtra("qa_long_problem", false) == true

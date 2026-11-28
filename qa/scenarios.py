@@ -8,6 +8,7 @@ import random
 import re
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 from driver import Journey, JourneyFailure
@@ -104,6 +105,8 @@ SCENARIOS: list[ScenarioSpec] = [
     ScenarioSpec("report-flow", level="standard", state={"reviews": 5, "new": 2, "days": 5}, runner="report_flow"),
     ScenarioSpec("report-flow-dark", level="standard", state={"reviews": 5, "new": 2, "days": 5, "theme": "DARK"}, runner="report_flow"),
     ScenarioSpec("report-flow-large", level="standard", state={"reviews": 5, "new": 2, "days": 5}, runner="report_flow", font_scale=1.5),
+    ScenarioSpec("content-retry", level="standard", state={"reviews": 5, "new": 2, "days": 5}, runner="content_retry", fresh_data=True),
+    ScenarioSpec("tab-reselect", level="standard", state={"reviews": 5, "new": 2, "days": 5}, runner="tab_reselect", fresh_data=True),
     ScenarioSpec("progress-ranges", level="standard", state={"reviews": 20, "new": 2, "days": 12}, runner="progress_ranges"),
     ScenarioSpec("progress-screen", level="standard", state={"reviews": 30, "new": 5, "known": 20, "days": 30}, runner="progress_screen"),
     ScenarioSpec("progress-all-time", level="standard", state={"reviews": 30, "new": 5, "known": 20, "days": 800}, runner="progress_all_time"),
@@ -2193,6 +2196,39 @@ SETTINGS_MARKERS = [
 ]
 
 
+def _enabled_action(journey: Journey, label: str) -> bool | None:
+    """Whether the clickable control around [label] is enabled.
+
+    Compose puts the label text in an inner node whose own enabled flag stays
+    true even when its Button parent is disabled, so read the clickable parent.
+    """
+    node = journey.find(label, timeout=2)
+    if node is None:
+        return None
+    bounds = node.info.get("bounds") or {}
+    if not bounds:
+        return None
+    x = (bounds["left"] + bounds["right"]) // 2
+    y = (bounds["top"] + bounds["bottom"]) // 2
+    try:
+        root = ET.fromstring(journey.d.dump_hierarchy(compressed=False))
+    except Exception:
+        return None
+    for candidate in root.iter("node"):
+        if candidate.attrib.get("clickable") != "true":
+            continue
+        match = re.match(
+            r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",
+            candidate.attrib.get("bounds", ""),
+        )
+        if not match:
+            continue
+        x1, y1, x2, y2 = (int(part) for part in match.groups())
+        if x1 <= x <= x2 and y1 <= y <= y2:
+            return candidate.attrib.get("enabled") == "true"
+    return None
+
+
 def report_flow(journey: Journey, state: ScenarioState) -> None:
     """The report composer, the saved crash, and the rate link."""
     with journey.step("About without a crash"):
@@ -2205,10 +2241,9 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
         journey.screenshot("report-about")
         journey.tap_visible("Report a problem or idea", max_scrolls=10)
         journey.wait("Send a report", timeout=6)
-        send = journey.find("Send", timeout=2)
-        if send is not None and send.info.get("enabled"):
+        if _enabled_action(journey, "Send") is True:
             raise JourneyFailure("Send was enabled with no words and no crash")
-        if journey.exists("Include the saved report", timeout=0.5, exact=False):
+        if journey.exists("Include the saved crash text", timeout=0.5, exact=False):
             raise JourneyFailure("crash checkbox appeared without a crash")
         journey.tap("An idea")
         field = journey.d(className="android.widget.EditText")
@@ -2216,11 +2251,10 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
         time.sleep(0.2)
         field.send_keys("A week view for the widget.")
         time.sleep(0.3)
-        send = journey.find("Send", timeout=3)
-        if send is None or not send.info.get("enabled"):
+        if _enabled_action(journey, "Send") is not True:
             raise JourneyFailure("Send stayed disabled after writing words")
         journey.screenshot("report-composer")
-        journey.tap("Copy")
+        journey.tap("Copy report")
         journey.wait("Copied. Paste it wherever you like.", timeout=6, exact=False)
     with journey.step("a saved crash can be attached"):
         journey.d.shell("am force-stop com.bassmd.bihua")
@@ -2244,13 +2278,13 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
         journey.screenshot("report-about-crash")
         journey.tap_visible("Report a problem or idea", max_scrolls=10)
         journey.wait("Send a report", timeout=6)
-        if not journey.exists("Include the saved report", timeout=2, exact=False):
+        if not journey.exists("Include the saved crash text", timeout=2, exact=False):
             raise JourneyFailure("the saved crash was not offered")
         journey.screenshot("report-with-crash")
-        journey.tap("See what will be sent")
-        journey.wait("What will be sent", timeout=6)
+        journey.tap("Show preview")
+        journey.wait("Preview", timeout=6)
         journey.screenshot("report-preview")
-        journey.tap("Close")
+        journey.tap("Hide preview")
         time.sleep(0.4)
         journey.tap("Send")
         time.sleep(1.2)
@@ -2258,6 +2292,9 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
             raise JourneyFailure("Send did not leave the app")
         journey.d.press("back")
         time.sleep(0.8)
+        if journey.exists("Cancel", timeout=1):
+            journey.tap("Cancel")
+        time.sleep(0.4)
     with journey.step("the rate row leaves the app"):
         journey.open_tab("Settings")
         # Send leaves the app on the About page, so the row may already be
@@ -2269,6 +2306,83 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
         time.sleep(1.2)
         if journey.d.app_current().get("package") == "com.bassmd.bihua":
             raise JourneyFailure("Rate did not leave the app")
+    journey.assert_no_crash()
+
+
+def content_retry(journey: Journey, state: ScenarioState) -> None:
+    """A failed course reload keeps the last good grid and offers Retry.
+
+    The failure is forced by the debug-only ``qa_fail_content_mode`` intent
+    extra. Real Japanese loading is covered separately by
+    ``script-switch-loading``; nothing here makes the bundled course unreadable.
+    """
+    with journey.step("failed reload keeps the previous course"):
+        journey.device.shell("am force-stop com.bassmd.bihua")
+        journey.device.shell(
+            "am start -W -n com.bassmd.bihua/.MainActivity "
+            "--es qa_fail_content_mode JAPANESE"
+        )
+        journey.wait_home_greeting(timeout=15)
+        journey.assert_home()
+        for _ in range(3):
+            journey.tap("Japanese")
+            time.sleep(0.8)
+            if journey.exists("Showing the previous course", timeout=2):
+                break
+        else:
+            raise JourneyFailure("the failed Japanese switch never showed the retry banner")
+        journey.wait("Showing the previous course", timeout=8)
+        journey.screenshot("content-retry-banner")
+        journey.open_tab("Characters")
+        journey.wait("Showing the previous course", timeout=8)
+        # A failed reload must not turn the grid into "0 of 0".
+        if journey.find("爱, ài", timeout=1.5, exact=False) is None:
+            raise JourneyFailure("the previous characters disappeared after the failed reload")
+        journey.screenshot("content-retry-characters")
+    with journey.step("Retry loads the new course"):
+        journey.tap("Try again")
+        deadline = time.time() + 12
+        while time.time() < deadline:
+            if not journey.exists("Showing the previous course", timeout=0.5):
+                break
+            time.sleep(0.3)
+        else:
+            raise JourneyFailure("the retry banner stayed after the course loaded")
+        journey.screenshot("content-retry-recovered")
+        journey.tap("Simplified")
+        time.sleep(1.0)
+        journey.open_tab("Home")
+        journey.assert_home()
+    journey.assert_no_crash()
+
+
+def tab_reselect(journey: Journey, state: ScenarioState) -> None:
+    """Tapping the selected tab returns it to the root without losing other tabs."""
+    with journey.step("Home reselect returns to the top"):
+        journey.launch()
+        journey.assert_home()
+        for _ in range(4):
+            journey.scroll_down()
+        journey.screenshot("tab-reselect-home-scrolled")
+        journey.open_tab("Home")
+        journey.wait_home_greeting(timeout=8)
+        journey.screenshot("tab-reselect-home-root")
+    with journey.step("another tab keeps its section"):
+        _settings_section(journey, "Help & tour")
+        journey.wait("Grading", timeout=8, exact=False)
+        journey.open_tab("Home")
+        journey.assert_home()
+        journey.open_tab("Settings")
+        journey.wait("Grading", timeout=8, exact=False)
+        if journey.ensure_visible("Make Bihua yours", max_scrolls=2) is not None:
+            raise JourneyFailure("Settings forgot its Help section after a tab switch")
+        journey.screenshot("tab-reselect-settings-kept")
+    with journey.step("Settings reselect returns to its root"):
+        journey.open_tab("Settings")
+        journey.wait("Make Bihua yours", timeout=8, exact=False)
+        journey.screenshot("tab-reselect-settings-root")
+        journey.open_tab("Home")
+        journey.assert_home()
     journey.assert_no_crash()
 
 
@@ -4430,6 +4544,8 @@ RUNNERS = {
     "settings_writing_model": settings_writing_model,
     "known_list_preview": known_list_preview,
     "report_flow": report_flow,
+    "content_retry": content_retry,
+    "tab_reselect": tab_reselect,
     "review_modes": review_modes,
     "pronounce_kana": pronounce_kana,
     "draw_recognition": draw_recognition,

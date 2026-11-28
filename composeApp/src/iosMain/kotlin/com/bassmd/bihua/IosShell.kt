@@ -330,7 +330,7 @@ fun IosRouteScreen(
     onThemeChange: (Boolean) -> Unit = {},
     onPop: () -> Unit = {},
     onShareFile: (String) -> Unit = {},
-    onShareText: (String, String) -> Unit = { _, _ -> },
+    onShareText: (String, String) -> Boolean = { _, _ -> false },
     onRequestFilePicker: () -> Unit = {},
     onOnboardingChanged: (Boolean) -> Unit = {},
     onRenderProgressPdf: (String) -> Unit = {},

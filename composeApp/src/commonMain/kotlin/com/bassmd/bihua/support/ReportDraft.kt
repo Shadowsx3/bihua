@@ -34,7 +34,7 @@ data class ReportDraft(
     val script: String = "",
     val character: String = "",
     val correction: String = "",
-    /** iOS has no local crash file today. Null hides the row instead of faking it. */
+    /** Android passes a saved crash file here; iOS has none and hides the row. */
     val crashText: String? = null,
 )
 
@@ -53,7 +53,8 @@ object ReportWriter {
     fun isSendable(draft: ReportDraft): Boolean =
         draft.words.isNotBlank() ||
             draft.character.isNotBlank() ||
-            draft.correction.isNotBlank()
+            draft.correction.isNotBlank() ||
+            !draft.crashText.isNullOrBlank()
 
     fun build(draft: ReportDraft, facts: ReportFacts): String {
         val words = capWords(draft.words)

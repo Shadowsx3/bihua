@@ -54,16 +54,16 @@ import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
 
 /**
- * The iOS report composer. It shows the exact report before anything leaves the
- * device: no account, no automatic upload, and no "sent" claim after the share
- * sheet opens. Crash evidence is only offered when the platform really has a
- * crash file (it does not on iOS yet), so no dead row is drawn.
+ * The shared report composer used by iOS and Android. It shows the exact report
+ * before anything leaves the device: no account, no automatic upload, and no
+ * "sent" claim after the share sheet opens. Crash evidence is only offered when
+ * the platform really has crash text, so no dead row is drawn.
  */
 @Composable
 fun ReportComposerScreen(
     facts: ReportFacts,
     course: String,
-    onSend: (subject: String, body: String) -> Unit,
+    onSend: (subject: String, body: String) -> Boolean,
     onCopy: (String) -> Boolean,
     onClose: () -> Unit,
     crashText: String? = null,
@@ -73,7 +73,7 @@ fun ReportComposerScreen(
     var script by rememberSaveable(course) { mutableStateOf(course) }
     var character by rememberSaveable { mutableStateOf("") }
     var correction by rememberSaveable { mutableStateOf("") }
-    var includeCrash by rememberSaveable { mutableStateOf(false) }
+    var includeCrash by rememberSaveable(crashText) { mutableStateOf(crashText != null) }
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     val kind = ReportKind.entries.firstOrNull { it.name == kindName } ?: ReportKind.PROBLEM
@@ -290,9 +290,14 @@ fun ReportComposerScreen(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.Start,
         ) {
             TextButton(onClick = onClose) { Text("Cancel") }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             OutlinedButton(
                 onClick = {
                     if (onCopy(body)) {
@@ -303,15 +308,20 @@ fun ReportComposerScreen(
                 },
                 enabled = sendable,
                 shape = RoundedCornerShape(50),
+                modifier = Modifier.weight(1f),
             ) {
                 Icon(Icons.Rounded.ContentCopy, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Copy report")
+                Text("Copy report", maxLines = 1)
             }
             Button(
                 onClick = {
-                    onSend(ReportWriter.subject(draft), body)
-                    status = "The share sheet is open. Nothing is sent until you choose an app."
+                    val opened = onSend(ReportWriter.subject(draft), body)
+                    status = if (opened) {
+                        "The share sheet is open. Nothing is sent until you choose an app."
+                    } else {
+                        "Could not open a share app. Use Copy to keep the report."
+                    }
                 },
                 enabled = sendable,
                 shape = RoundedCornerShape(50),
@@ -319,7 +329,7 @@ fun ReportComposerScreen(
             ) {
                 Icon(Icons.Rounded.Send, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Send")
+                Text("Send", maxLines = 1)
             }
         }
         Spacer(Modifier.height(8.dp))

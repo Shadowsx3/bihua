@@ -3,10 +3,14 @@
 - The profile is a hand-drawn Mò pet in twelve looks, chosen from a 3 x 4 grid.
   There is no name field and no photo picker; the app never opens the photo
   library. Home greets you by time of day instead of by name.
-- Report a problem, a mistake, or an idea from Settings. Crash reports stay on
-  your phone until you send one, and the composer shows exactly what will be
-  sent. In landscape the sheet is centred on the screen and keeps its words and
-  actions above the keyboard. Rate Bihua from Settings, About.
+- Report a problem, a mistake, or an idea from Settings, About, or Help & tour.
+  The composer is shared with iOS: it has content script/character/correction
+  fields, shows exactly what will be sent, and never claims a report was sent.
+  Crash reports stay on your phone until you send one, and the saved crash can
+  be attached. Rate Bihua from Settings, About.
+- A failed course reload keeps the last good characters and shows the cause with
+  Retry, instead of an empty grid. Tapping the selected bottom-bar tab returns
+  that tab to its root without losing another tab's place.
 - The Today widget now shows the day's review and lesson amounts and the next
   hours. A dedicated Week ahead widget shows the next seven days; Word of the
   Day remains its own card.
