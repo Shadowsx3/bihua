@@ -13,8 +13,8 @@ The final upload set lives in `play-assets/`:
 - `play-assets/listing.md` — short and full description, category, tags, contact
 - `play-assets/full-description.txt` — plain-text description for the Play box
 - `play-assets/README.md` — specs, captions, and rebuild commands
-- `play-assets/upload-1.1.2/` — renamed upload staging, including the current
-  AAB slot
+- `play-assets/final-1.1.2/` — current upload set: signed target-37 AAB, five
+  phone, five 10-inch tablet, three foldable images
 
 The editable sources are `marketing/cards.html`, `marketing/cards-tablet.html`,
 `marketing/cards-fold.html`, `marketing/widget-card.html`, and

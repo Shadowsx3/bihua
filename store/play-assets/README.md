@@ -8,7 +8,7 @@ uses the same warm-paper message cards as the phone. The phone set adds Progress
 and the report composer; the tablet set is rebuilt with captions at 7" and 10";
 the fold set adds Progress and the report composer. The phone widget card in
 `phone/05-widgets.png` uses the real Today, Week ahead, and Word of the Day
-layout. The signed AAB and the renamed upload copies are in `upload-1.1.2/`.
+layout. The signed AAB and the current upload copies are in `final-1.1.2/`.
 
 ## Phone — 1080 × 1920, 9:16
 
@@ -106,13 +106,17 @@ CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 ## Upload record 1.1.2
 
-`upload-1.1.2/` is the staging slot. The signed bundle was rebuilt from the
-final 1.1.2 tree on 26 November 2026 (versionCode 23):
+`final-1.1.2/` is the upload slot. The signed bundle was rebuilt from the
+final 1.1.2 tree on 28 November 2026 (versionCode 23, target 37):
 
 - `bihua-1.1.2.aab` SHA-256:
-  `b255ae68c37f25c06f44b2487b267c73a49e3dcfeca9905b20baa9735ef711bc`
-- `app-release.apk` SHA-256:
-  `7e3bea1baf80fad3a67cea7ce4f216d5889bbe10c4ae00e120a95e9b2b2adfd4`
+  `cab7ab2b27a6a8f6053c11ab7c93fd7f9f2cdbf5817ede4d06ecc7b90276f346`
+- Images: 5 phone, 5 tablet (10-inch two-column), 3 fold (1:1, 4:3, folded
+  10:16).
+
+`upload-1.1.2/` is historical: its AAB is target 36 and predates the
+word-practice fix, and its image set mixes reversed-navigation captures. Do not
+upload it.
 
 The release name for the closed test is `1.1.2 closed test`. Notes live in
 `store/release-notes-1.1.2.txt`. The renamed image set is:

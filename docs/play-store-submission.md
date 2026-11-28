@@ -9,12 +9,12 @@ release checklist whenever the manifest, SDKs, or data flows change.
 - Package: `com.bassmd.bihua`
 - Version: `1.1.2` (`versionCode 23`)
 - Min SDK: 29 (Android 10)
-- Target SDK: 36 (Android 16)
+- Target SDK: 37
 - ABI: `arm64-v8a` only; Play accepts a 64-bit-only app.
 - Signed with the local release key (`keystore.properties`), never committed.
-- Upload artifact: `store/play-assets/upload-1.1.2/bihua-1.1.2.aab`
-  (SHA-256 `e66b5b85…`)
-- Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `1bcc530d…`)
+- Upload artifact: `store/play-assets/final-1.1.2/bihua-1.1.2.aab`
+  (SHA-256 `cab7ab2b…`)
+- Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `6bacc03f…`)
 - Privacy policy: `https://shadowsx3.github.io/bihua/privacy.html`
 - Support: the GitHub repository and its issue tracker.
 
@@ -150,17 +150,16 @@ Bihua server.
 - Canonical copy is `store/listing.md`; paste `store/short-description.txt`
   (71 characters) and `store/full-description.txt` (2,877 characters). The
   tracked record and five tags are in `docs/play-listing.md`.
-- The screenshot set is in `store/play-assets/upload-1.1.2/` (local, gitignored):
-  eight phone cards, six captioned 7-inch and six captioned 10-inch tablet
-  cards, seven fold cards, the feature graphic, and the icon. Progress and the
-  report composer appear on phone, tablet, and fold.
+- The screenshot set is in `store/play-assets/final-1.1.2/` (local, gitignored):
+  five phone cards, five captioned 10-inch tablet cards, three fold cards
+  (1:1, 4:3, folded 10:16), the feature graphic, and the icon.
 - The signed test APK on the landing page is for testers, not the Play build.
 - Upload the AAB to an internal testing track first, install from Play, and run
   the release smoke. Promote only after that smoke passes.
 
 ## Policy checks before upload
 
-- [ ] Target SDK 36 and versionCode 23.
+- [ ] Target SDK 37 and versionCode 23.
 - [ ] `make check`, `make lint`, and the release journeys are green, including `offline-first-run`.
 - [ ] AAB is signed and the Play upload certificate matches the upload key.
 - [ ] No debug build, `android:debuggable`, test-only flag, or debug signing in

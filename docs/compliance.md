@@ -40,7 +40,7 @@ Privacy is **Yes → Diagnostics, Identifiers, and Usage Data**.
 | Ads | No ads, no ad ID | Manifest, listing |
 | Families | Not directed to children; 13+ | Listing, policy |
 | Account deletion | No account | Policy |
-| Target API | 36 | `composeApp/build.gradle.kts` |
+| Target API | 37 | `composeApp/build.gradle.kts` |
 | Signing / ABI | Upload-key signed, arm64-only AAB | `make play-audit` |
 | Store listing | Real screenshots, no Mnemonic palace, no misleading claims | `store/play-assets/` |
 
