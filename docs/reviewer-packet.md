@@ -52,6 +52,14 @@ Reviewers must not boot extra devices or run two heavy builds at once.
 - Fold/multi-window continuity and foldable Play screenshots are pending.
 - Archive privacy report and ML Kit manifest/signature check are pending.
 
+## App Store Connect
+
+- App Privacy answered (ML Kit diagnostics/identifiers/usage, not linked,
+  not tracking).
+- Age rating 13+ answered.
+- DSA trader status and EU contact answered.
+- Remaining: screenshots, archive/upload, final review notes.
+
 ## Reviewer output
 
 Write `docs/appstore-review-findings.md` or `docs/play-review-findings.md`:
