@@ -459,7 +459,8 @@ struct RootTabsView: UIViewControllerRepresentable {
         if route.hasPrefix("list/") { return "Study list" }
         if route.hasPrefix("stroke/") { return "Stroke order" }
         if route.hasPrefix("compare/") { return "Compare" }
-        if route.hasPrefix("practice/") { return "Practice" }
+        // The Practice page draws its own title; a native one would duplicate it.
+        if route.hasPrefix("practice/") { return "" }
         if route.hasPrefix("paper/") { return "Practice sheet" }
         if route.hasPrefix("drill/") { return "Character drill" }
         if route.hasPrefix("character/") {
@@ -1162,7 +1163,7 @@ final class RootNavigationController: UINavigationController,
 
     /// Routes whose Compose screen already draws its own back or close control.
     static func ownsBackControl(_ route: String) -> Bool {
-        route == "word-practice" ||
+        route == "word-practice" || route == "mnemonic" ||
             route == "paper-list" || route.hasPrefix("paper/") ||
             route == "drill-list" || route.hasPrefix("drill/") ||
             route.hasPrefix("compare/")
