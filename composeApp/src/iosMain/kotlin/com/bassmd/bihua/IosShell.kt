@@ -34,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,12 +47,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import platform.Foundation.NSBundle
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.stringWithContentsOfFile
 import com.bassmd.bihua.content.CharacterEntry
+import com.bassmd.bihua.content.ContentLoadState
 import com.bassmd.bihua.content.DictionarySource
 import com.bassmd.bihua.content.IosContentRepository
 import com.bassmd.bihua.content.IosGuideRepository
@@ -114,6 +117,7 @@ import com.bassmd.bihua.ui.StudyListImportDialog
 import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.components.StudyToolsSheet
 import com.bassmd.bihua.platform.IosFileImport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.bassmd.bihua.ui.AcknowledgementsScreen
 import com.bassmd.bihua.ui.LicenceDocument
@@ -140,6 +144,8 @@ import com.bassmd.bihua.ui.TourStep
 import com.bassmd.bihua.practice.PracticeScreen
 import com.bassmd.bihua.practice.WordPracticeScreen as PracticeWordScreen
 import com.bassmd.bihua.ui.ProgressScreen
+import com.bassmd.bihua.ui.ReportComposerScreen
+import com.bassmd.bihua.support.ReportFacts
 import com.bassmd.bihua.learn.LearnScreen
 import com.bassmd.bihua.learn.MnemonicStudioScreen
 import com.bassmd.bihua.learn.NoRecommender
@@ -327,6 +333,7 @@ fun IosRouteScreen(
     onThemeChange: (Boolean) -> Unit = {},
     onPop: () -> Unit = {},
     onShareFile: (String) -> Unit = {},
+    onShareText: (String, String) -> Unit = { _, _ -> },
     onRequestFilePicker: () -> Unit = {},
     onOnboardingChanged: (Boolean) -> Unit = {},
     onRenderProgressPdf: (String) -> Unit = {},
@@ -335,6 +342,7 @@ fun IosRouteScreen(
     onRequestInkModel: (String) -> Unit = {},
     onShowTour: () -> Unit = {},
     onOrientationSetting: (String) -> Unit = {},
+    onSpeechUnavailable: (String) -> Unit = {},
 ) {
     val route = IosRoute.from(routeId)
     val settings = IosDesk.store.settings
@@ -399,23 +407,47 @@ fun IosRouteScreen(
         onOrientationSetting(settings.orientation.name.lowercase())
     }
 
-    val characters by produceState<List<CharacterEntry>?>(null, mode) {
-        value = runCatching { IosDesk.content.characters(mode) }.getOrDefault(emptyList())
+    val charactersState = remember { ContentLoadState<List<CharacterEntry>>() }
+    LaunchedEffect(mode, charactersState.attempt) {
+        charactersState.reload { IosDesk.content.characters(mode) }
     }
+    val characters = charactersState.value
+    val contentError = charactersState.error?.let { charactersState.explanation(mode.label) }
+    val retryContent: () -> Unit = { charactersState.retry() }
     val revision = IosDesk.progress.revision
     val decorated = remember(characters, revision) {
         characters?.let { IosDesk.progress.decorate(it) }
     }
     val activity = remember(revision, today) { IosDesk.progress.activity(35) }
-    val featured by produceState<WordContext?>(null, mode, today) {
-        value = runCatching {
+    val featured by produceState<WordContext?>(null, mode, today, characters) {
+        if (characters == null) return@produceState
+        value = try {
             IosDesk.content.featuredWord(
                 mode = mode,
                 epochDay = today.toEpochDays().toInt(),
             )
-        }.getOrNull()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
     }
     val scope = rememberCoroutineScope()
+    val speak: (String) -> Unit = { text ->
+        if (!IosDesk.speech.speak(text, mode)) {
+            onSpeechUnavailable(
+                "No ${mode.label} voice is installed. Add one in iOS Settings > " +
+                    "Accessibility > Spoken Content > Voices.",
+            )
+        }
+    }
+    // Turning read-aloud off or changing course must stop the old utterance.
+    LaunchedEffect(settings.readAloud, settings.studyMode) {
+        if (!settings.readAloud) IosDesk.speech.stop()
+    }
+    LaunchedEffect(settings.studyMode) { IosDesk.speech.stop() }
+    LaunchedEffect(routeId) { IosDesk.speech.stop() }
+    DisposableEffect(Unit) { onDispose { IosDesk.speech.stop() } }
 
     fun openWord(word: WordContext) {
         IosDesk.pendingWords = null
@@ -506,46 +538,90 @@ fun IosRouteScreen(
         }
     }
 
+    if (routeId == "report") {
+        Themed(settings.themeMode, maxWidth = 760.dp) {
+            val info = Services.current.info
+            val facts = remember(info.versionName, info.versionCode, mode.name) {
+                ReportFacts(
+                    versionName = info.versionName,
+                    versionCode = info.versionCode,
+                    debug = info.isDebug,
+                    platform = info.osVersion,
+                    device = info.deviceModel,
+                    course = mode.label,
+                    locale = NSBundle.mainBundle.preferredLocalizations.firstOrNull() as? String ?: "unknown",
+                    whenIso = kotlin.time.Clock.System.now().toString(),
+                )
+            }
+            ReportComposerScreen(
+                facts = facts,
+                course = mode.label,
+                onSend = { subject, body -> onShareText(subject, body) },
+                onCopy = { text -> Services.current.clipboard.copy(text) },
+                onClose = onPop,
+            )
+        }
+        return
+    }
+
     if (routeId == "quest") {
         // The quest is its own full-bleed storybook: no paper backdrop, no
         // safe-area box, and no tablet max-width. SpellQuestScreen owns its
         // insets so the scene can use every edge of the screen.
         BihuaTheme(settings.themeMode) {
             val loaded = decorated
+            var questRetry by remember { mutableIntStateOf(0) }
+            var questError by remember { mutableStateOf<String?>(null) }
             val quest by androidx.compose.runtime.produceState<com.bassmd.bihua.spellbook.QuestData?>(
                 initialValue = null,
                 loaded,
                 mode,
+                questRetry,
             ) {
+                questError = null
                 if (loaded != null) {
-                    value = runCatching { IosDesk.quests.load(mode, loaded) }.getOrNull()
+                    try {
+                        value = IosDesk.quests.load(mode, loaded)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        questError = failure.message?.takeIf { it.isNotBlank() }
+                            ?: "The bundled spellbook could not be read."
+                    }
                 }
             }
-            if (quest == null) {
-                Loading()
-            } else {
-                val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
-                    IosInkReader(onRequestInkCheck, onRequestInkModel)
-                }
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalPinyinNumbers provides false,
-                    LocalHangulRomanization provides true,
-                    LocalBihuaPalette provides LightPalette,
-                ) {
-                    SpellQuestScreen(
-                        mode = mode,
-                        characters = loaded.orEmpty(),
-                        data = quest!!,
-                        reduceMotion = settings.reduceMotion,
-                        onSpeak = { text -> IosDesk.speech.speak(text, mode) },
-                        onClose = onPop,
-                        brush = settings.brush,
-                        progress = IosDesk.progress,
-                        dark = settings.themeMode == ThemeMode.DARK,
-                        reader = reader,
-                        onSound = { cue -> IosDesk.play(cue) },
+            when {
+                contentError != null -> ContentFailureState(contentError, retryContent)
+                loaded == null -> Loading()
+                quest == null && questError != null -> ContentFailureState(
+                    message = "The spell quest content could not be read. $questError",
+                    onRetry = { questRetry++ },
+                )
+                quest == null -> Loading()
+                else -> {
+                    val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
+                        IosInkReader(onRequestInkCheck, onRequestInkModel)
+                    }
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalPinyinNumbers provides false,
+                        LocalHangulRomanization provides true,
+                        LocalBihuaPalette provides LightPalette,
+                    ) {
+                        SpellQuestScreen(
+                            mode = mode,
+                            characters = loaded,
+                            data = quest!!,
+                            reduceMotion = settings.reduceMotion,
+                            onSpeak = speak,
+                            onClose = onPop,
+                            brush = settings.brush,
+                            progress = IosDesk.progress,
+                            dark = settings.themeMode == ThemeMode.DARK,
+                            reader = reader,
+                            onSound = { cue -> IosDesk.play(cue) },
 
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -768,7 +844,7 @@ fun IosRouteScreen(
                 PaperDrillScreen(
                     entries = entries,
                     mode = mode,
-                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onSpeak = speak,
                     speechEnabled = settings.readAloud,
                     onClose = {
                         IosDesk.pendingPaperEntries = emptyList()
@@ -789,7 +865,7 @@ fun IosRouteScreen(
                 PaperDrillScreen(
                     entries = listOf(entry),
                     mode = mode,
-                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onSpeak = speak,
                     speechEnabled = settings.readAloud,
                     onClose = onPop,
                 )
@@ -885,7 +961,7 @@ fun IosRouteScreen(
                     showStrokeNumbers = settings.showStrokeNumbers,
                     writingSize = settings.writingSize,
                     allowFinger = settings.allowFingerDrawing,
-                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onSpeak = speak,
                     speechEnabled = settings.readAloud,
                     recognitionService = reader,
                     onCompleted = { IosDesk.progress.recordWordPractice(mode, word) },
@@ -910,8 +986,15 @@ fun IosRouteScreen(
         Themed(settings.themeMode) {
             val loaded = decorated
             if (loaded == null) {
-                Loading()
+                if (contentError != null) {
+                    ContentFailureState(contentError, retryContent)
+                } else {
+                    Loading()
+                }
             } else {
+                Column(Modifier.fillMaxSize()) {
+                if (contentError != null) ContentFailureBanner(contentError, retryContent)
+                Box(Modifier.weight(1f)) {
                 val source = remember(mode) {
                     object : DictionarySource {
                         override suspend fun searchWords(
@@ -940,13 +1023,15 @@ fun IosRouteScreen(
                     initialQuery = argumentValue("-dictionary-query").orEmpty(),
                     characters = loaded,
                     speechEnabled = settings.readAloud,
-                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onSpeak = speak,
                     onPracticeWord = { word -> openWord(word) },
                     onOpenCharacter = { id -> onPush("character/$id") },
                     onCopyText = { text -> Services.current.clipboard.copy(text) },
                     showTitle = false,
                     recentRevision = revision,
                 )
+                }
+                }
             }
         }
         return
@@ -955,7 +1040,11 @@ fun IosRouteScreen(
         Themed(settings.themeMode) {
             val loaded = characters
             if (loaded == null) {
-                Loading()
+                if (contentError != null) {
+                    ContentFailureState(contentError, retryContent)
+                } else {
+                    Loading()
+                }
             } else {
                 val wantsResume = remember { IosDesk.consumeResumeReview() }
                 val pending = IosDesk.pendingReviewIds
@@ -1131,7 +1220,7 @@ fun IosRouteScreen(
                         xpEarned = sessionXp,
                         leveledUp = sessionLevelUp,
                         undoSignal = undoSignal,
-                        onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                        onSpeak = speak,
                         speechEnabled = settings.readAloud,
                         onGrade = { item, grade, elapsedMs, task, strokes ->
                             val entry = loaded.firstOrNull { it.id == item.id }
@@ -1471,7 +1560,13 @@ fun IosRouteScreen(
         val loaded = decorated
         val raw = characters
         if (loaded == null || raw == null) {
-            Themed(settings.themeMode) { Loading() }
+            Themed(settings.themeMode) {
+                if (contentError != null) {
+                    ContentFailureState(contentError, retryContent)
+                } else {
+                    Loading()
+                }
+            }
             return
         }
         var showStudyTools by remember { mutableStateOf(false) }
@@ -1516,7 +1611,12 @@ fun IosRouteScreen(
         // The native tour overlay sits above the tab bar, so it can walk into
         // Characters, Practice, and Settings without losing its spotlight.
         Box(Modifier.fillMaxSize()) {
-            Themed(settings.themeMode, maxWidth = 1100.dp) {
+            Column(Modifier.fillMaxSize()) {
+                if (contentError != null) {
+                    ContentFailureBanner(contentError, retryContent)
+                }
+                Box(Modifier.weight(1f)) {
+                    Themed(settings.themeMode, maxWidth = 1100.dp) {
                 com.bassmd.bihua.ui.HomeScreen(
                     profile = profile,
                     mode = mode,
@@ -1582,7 +1682,7 @@ fun IosRouteScreen(
                     featuredWord = featured,
                     speechEnabled = settings.readAloud,
                     reduceMotion = settings.reduceMotion,
-                    onSpeak = { text -> IosDesk.speech.speak(text, mode) },
+                    onSpeak = speak,
                     showStudyTools = true,
                     showSpellQuest = true,
                     showTourInvite = !settings.tourInviteDismissed,
@@ -1598,6 +1698,8 @@ fun IosRouteScreen(
                         )
                     },
                 )
+                    }
+                }
             }
             if (showStudyTools) {
                 StudyToolsSheet(
@@ -1699,10 +1801,19 @@ fun IosRouteScreen(
         val loaded = decorated
         val raw = characters
         if (loaded == null && route != IosRoute.SETTINGS) {
-            Loading()
+            if (contentError != null) {
+                ContentFailureState(contentError, retryContent)
+            } else {
+                Loading()
+            }
             return@Themed
         }
-        when (route) {
+        Column(Modifier.fillMaxSize()) {
+            if (contentError != null && route != IosRoute.SETTINGS) {
+                ContentFailureBanner(contentError, retryContent)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (route) {
             IosRoute.CHARACTERS -> {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
                     IosInkReader(onRequestInkCheck, onRequestInkModel)
@@ -2014,6 +2125,7 @@ fun IosRouteScreen(
                     },
                     actions = SettingsActions(
                         onTestSound = { IosDesk.sfx.play(IosSfx.Effect.CHECK) },
+                        onOpenReport = { onPush("report") },
                         knownList = knownHost,
                         supportsPressure = false,
                         supportsSharedGlyphs = false,
@@ -2082,7 +2194,9 @@ fun IosRouteScreen(
                     }
                 }
             }
-            IosRoute.HOME -> Unit
+                IosRoute.HOME -> Unit
+                }
+            }
         }
         IosDesk.pendingListImport?.let { preview ->
             StudyListImportDialog(

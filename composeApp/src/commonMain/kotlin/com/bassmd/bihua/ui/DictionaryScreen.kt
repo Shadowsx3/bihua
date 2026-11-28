@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,7 +77,9 @@ import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
 import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
+import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 /**
@@ -105,31 +108,47 @@ fun DictionaryScreen(
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var loading by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<WordResult>>(emptyList()) }
+    var searchError by remember { mutableStateOf<String?>(null) }
+    var searchAttempt by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var recent by remember { mutableStateOf<List<WordPracticeEntry>>(emptyList()) }
     var examples by remember { mutableStateOf<List<WordContext>>(emptyList()) }
 
     LaunchedEffect(mode, source, includeMatureContent, recentRevision) {
-        recent = runCatching {
+        recent = try {
             source.recentWordPractice(mode, 8, includeMatureContent)
-        }.getOrDefault(emptyList())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
-    LaunchedEffect(query, mode, source, includeMatureContent) {
+    LaunchedEffect(query, mode, source, includeMatureContent, searchAttempt) {
         val needle = query.trim()
         if (needle.isEmpty()) {
             results = emptyList()
+            searchError = null
             loading = false
             return@LaunchedEffect
         }
         loading = true
+        searchError = null
         // A short pause keeps each keystroke from touching the database while
         // the learner is still typing a word.
         delay(220)
-        results = runCatching {
-            source.searchWords(mode, needle, 60, includeMatureContent)
-        }.getOrDefault(emptyList())
-        loading = false
+        try {
+            results = source.searchWords(mode, needle, 60, includeMatureContent)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // Keep the previous results: "Nothing matches" would be a lie when
+            // the content file itself failed to load.
+            searchError = failure.message?.takeIf { it.isNotBlank() }
+                ?: "The dictionary content could not be read."
+        } finally {
+            loading = false
+        }
     }
 
     val detail = selected?.let { word ->
@@ -150,13 +169,17 @@ fun DictionaryScreen(
         examples = if (id == null) {
             emptyList()
         } else {
-            runCatching {
+            try {
                 source.words(id, includeMatureContent)
                     .filterNot { !includeMatureContent && it.mature }
                     .filter { it.word != detail?.word }
                     .distinctBy { it.word }
                     .take(6)
-            }.getOrDefault(emptyList())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
         }
     }
 
@@ -280,29 +303,44 @@ fun DictionaryScreen(
             ) {
                 CircularProgressIndicator(color = Mint)
             }
+            searchError != null && results.isEmpty() -> DictionarySearchFailure(
+                message = searchError.orEmpty(),
+                onRetry = { searchAttempt++ },
+                modifier = Modifier.weight(1f),
+            )
             results.isEmpty() -> DictionaryEmpty(query = query, mode = mode)
-            else -> LazyColumn(
+            else -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                item {
-                    Text(
-                        "${results.size} ${if (results.size == 1) "word" else "words"}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkSoft,
-                        modifier = Modifier.padding(vertical = 4.dp),
+                searchError?.let { message ->
+                    DictionarySearchBanner(
+                        message = message,
+                        onRetry = { searchAttempt++ },
                     )
                 }
-                items(results, key = { "${it.word}\u0000${it.reading}" }) { result ->
-                    WordRow(
-                        result = result,
-                        mode = mode,
-                        onClick = { selected = result.word },
-                    )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    item {
+                        Text(
+                            "${results.size} ${if (results.size == 1) "word" else "words"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+                    items(results, key = { "${it.word}\u0000${it.reading}" }) { result ->
+                        WordRow(
+                            result = result,
+                            mode = mode,
+                            onClick = { selected = result.word },
+                        )
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
                 }
-                item { Spacer(Modifier.height(8.dp)) }
             }
         }
     }
@@ -429,6 +467,56 @@ private fun DictionaryLanding(
             style = MaterialTheme.typography.labelSmall,
             color = InkSoft,
         )
+    }
+}
+
+@Composable
+private fun DictionarySearchFailure(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 28.dp, start = 12.dp, end = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            "The dictionary didn't load",
+            style = MaterialTheme.typography.titleMedium,
+            color = InkDark,
+        )
+        Text(
+            message,
+            style = MaterialTheme.typography.bodySmall,
+            color = InkSoft,
+            textAlign = TextAlign.Center,
+        )
+        OutlinedButton(onClick = onRetry, shape = RoundedCornerShape(50)) {
+            Text("Try again")
+        }
+    }
+}
+
+@Composable
+private fun DictionarySearchBanner(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    SoftCard(Modifier.fillMaxWidth(), color = Rose.copy(alpha = 0.14f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Showing the previous results. $message",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkDark,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(onClick = onRetry, shape = RoundedCornerShape(50)) {
+                Text("Try again")
+            }
+        }
     }
 }
 

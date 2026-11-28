@@ -2,7 +2,6 @@
 
 package com.bassmd.bihua.content
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,13 +43,7 @@ class IosContentRepository {
 
     suspend fun characters(mode: StudyMode): List<CharacterEntry> =
         withContext(Dispatchers.Default) {
-            try {
-                load(mode).characters
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                emptyList()
-            }
+            load(mode).characters
         }
 
     /**
@@ -81,13 +74,7 @@ class IosContentRepository {
     ): List<WordResult> = withContext(Dispatchers.Default) {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return@withContext emptyList()
-        val words = try {
-            load(mode).words
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            return@withContext emptyList()
-        }
+        val words = load(mode).words
         words.asSequence()
             .filter { includeMature || !it.mature }
             .filter {
@@ -128,13 +115,7 @@ class IosContentRepository {
         characterId: String,
         includeMature: Boolean = false,
     ): List<WordContext> = withContext(Dispatchers.Default) {
-        val byCharacter = try {
-            load(mode).wordsByCharacter[characterId]
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            null
-        }
+        val byCharacter = load(mode).wordsByCharacter[characterId]
         byCharacter
             ?.asSequence()
             ?.filter { includeMature || !it.mature }
@@ -163,13 +144,7 @@ class IosContentRepository {
         epochDay: Int,
         includeMature: Boolean = false,
     ): WordContext? = withContext(Dispatchers.Default) {
-        val allWords = try {
-            load(mode).words
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            return@withContext null
-        }
+        val allWords = load(mode).words
         val words = allWords
             .filter { !it.mature || includeMature }
             .filter { it.level != null && it.level <= 2 }

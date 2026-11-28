@@ -1084,6 +1084,49 @@ final class BihuaUITests: XCTestCase {
         app.buttons["Cancel"].tap()
     }
 
+    func testReportComposerPreviewsAndCopiesTheReport() {
+        let app = launch()
+        tabButton(app, "Settings").tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+
+        let open = app.descendants(matching: .any)["Open report composer"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        open.tap()
+
+        let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        input.typeText("The second stroke did not register.")
+
+        let show = app.buttons["Show preview"]
+        for _ in 0..<8 where !show.isHittable { app.swipeUp() }
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        XCTAssertTrue(show.isHittable)
+        show.tap()
+
+        // The preview is the exact text, not a summary or a mock "sent" state.
+        XCTAssertTrue(containing(app, "Kind: Something broke").waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Platform: iOS").exists)
+        XCTAssertTrue(containing(app, "The second stroke did not register.").exists)
+
+        let copy = app.buttons["Copy report"]
+        for _ in 0..<6 where !copy.isHittable { app.swipeUp() }
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.isHittable)
+        copy.tap()
+        XCTAssertTrue(containing(app, "Copied. Paste it wherever you like.").waitForExistence(timeout: 5))
+
+        // Send hands the same body to the system sheet. It never claims the
+        // report was sent; the learner still chooses Mail or Messages there.
+        let send = app.buttons["Send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertTrue(send.isHittable)
+        send.tap()
+        let sheet = app.sheets.firstMatch
+        let activity = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10) || activity.waitForExistence(timeout: 2))
+    }
+
     func testAboutOpensTermsAndKeepsPrivacy() {
         let app = launch()
         openSettingsSection(app, "About")
