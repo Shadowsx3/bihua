@@ -110,7 +110,6 @@ class AndroidBackupImportTest {
 
         assertTrue("xp_log (Android only)" in snapshot.unsupported)
         assertTrue("player (Android only)" in snapshot.unsupported)
-        assertTrue("confusion (Android only)" in snapshot.unsupported)
     }
 
     @Test

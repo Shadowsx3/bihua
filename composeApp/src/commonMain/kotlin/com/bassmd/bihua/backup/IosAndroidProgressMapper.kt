@@ -4,6 +4,7 @@ package com.bassmd.bihua.backup
 
 import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.progress.IosCardState
+import com.bassmd.bihua.progress.IosConfusion
 import com.bassmd.bihua.progress.IosProgressFile
 import com.bassmd.bihua.progress.IosReviewEvent
 import com.bassmd.bihua.progress.IosWordPractice
@@ -68,6 +69,7 @@ internal object IosAndroidProgressMapper {
                         intervalDays = review.intervalDays.toFloat(),
                         elapsedMs = review.elapsedMs,
                         strokes = review.strokes,
+                        mode = state.mode,
                     )
                 }
             val lastAt = state.lastReviewAtMs.takeIf { it > 0 }
@@ -78,6 +80,7 @@ internal object IosAndroidProgressMapper {
                 ?: 0L
             cards[characterId] = IosCardState(
                 id = characterId,
+                mode = state.mode,
                 status = status(state, nowMs),
                 reps = state.reps,
                 lapses = state.lapses,
@@ -165,6 +168,17 @@ internal object IosAndroidProgressMapper {
             }
         }
 
+        val confusions = linkedMapOf<String, IosConfusion>()
+        snapshot.confusions.forEach { row ->
+            if (row.seenId.isBlank() || row.wroteId.isBlank()) return@forEach
+            confusions["${row.seenId}\u0000${row.wroteId}"] = IosConfusion(
+                seenId = row.seenId,
+                wroteId = row.wroteId,
+                count = row.count.coerceAtLeast(1),
+                lastAtMs = row.lastAtMs,
+            )
+        }
+
         return IosProgressFile(
             cards = cards,
             questMet = questMet,
@@ -175,6 +189,7 @@ internal object IosAndroidProgressMapper {
             notes = notes,
             session = null,
             wordPractice = wordPractice,
+            confusions = confusions,
         )
     }
 

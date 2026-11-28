@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.DayActivity
 import com.bassmd.bihua.content.StudyStatus
+import com.bassmd.bihua.backup.IosImportPlan
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.Sbd7
 import com.bassmd.bihua.fsrs.SbdMemory
@@ -244,6 +245,207 @@ class ProgressStore(private val context: Context) :
         source.copyTo(target, overwrite = true)
         listOf("-journal", "-wal", "-shm").forEach { suffix ->
             java.io.File(target.path + suffix).delete()
+        }
+    }
+
+    /**
+     * Replaces every progress table with an already validated iOS backup.
+     *
+     * The caller maps and validates the whole document first; this method only
+     * writes. Everything runs in one transaction, so a failure leaves the old
+     * schedule untouched.
+     */
+    internal suspend fun importIos(plan: IosImportPlan) = withContext(Dispatchers.IO) {
+        val cardsById = plan.cards.associateBy { it.id }
+        writableDatabase.inTransaction {
+            listOf(
+                "card",
+                "review_log",
+                "note",
+                "mnemonic",
+                "palace_peg",
+                "spell_quest_met",
+                "spell_quest_road",
+                "word_practice",
+                "confusion",
+                "xp_log",
+                "player",
+            ).forEach { table -> delete(table, null, null) }
+
+            plan.cards.forEach { card ->
+                insertWithOnConflict(
+                    "card",
+                    null,
+                    ContentValues().apply {
+                        put("id", card.id)
+                        put("character_id", card.characterId)
+                        put("glyph_group_id", card.glyphGroupId)
+                        put("mode", card.mode)
+                        put("s_long", card.sLong)
+                        put("s_short", card.sShort)
+                        put("difficulty", card.difficulty)
+                        put("due_at", card.dueAtMs)
+                        put("last_review_at", card.lastReviewAtMs)
+                        put("reps", card.reps)
+                        put("lapses", card.lapses)
+                        put("introduced_at", card.introducedAtMs)
+                        put("known_dots", card.knownDots)
+                        put("last_grade", card.lastGrade)
+                        put("sbd_log_s", card.sbdLogS)
+                        put("sbd_grade", card.sbdGrade)
+                        put("sbd_n", card.sbdN)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.reviews.forEach { review ->
+                val card = cardsById[review.cardId]
+                insert(
+                    "review_log",
+                    null,
+                    ContentValues().apply {
+                        put("card_id", review.cardId)
+                        put("character_id", review.characterId)
+                        put("reviewed_at", review.reviewedAtMs)
+                        put("grade", review.grade)
+                        put("interval_days", review.intervalDays)
+                        put("s_long", card?.sLong ?: 0.0)
+                        put("s_short", card?.sShort ?: 0.0)
+                        put("difficulty", card?.difficulty ?: 0.0)
+                        put("reverted", 0)
+                        put("elapsed_ms", review.elapsedMs)
+                        put("task", review.task)
+                        put("strokes", review.strokes)
+                        put("reason", review.reason)
+                        put("sbd_log_s", card?.sbdLogS)
+                        put("sbd_grade", card?.sbdGrade)
+                        put("sbd_n", card?.sbdN)
+                    },
+                )
+            }
+
+            plan.notes.forEach { note ->
+                insertWithOnConflict(
+                    "note",
+                    null,
+                    ContentValues().apply {
+                        put("character_id", note.characterId)
+                        put("text", note.text)
+                        put("updated_at", note.updatedAtMs)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.mnemonics.forEach { mnemonic ->
+                insertWithOnConflict(
+                    "mnemonic",
+                    null,
+                    ContentValues().apply {
+                        put("mode", mnemonic.mode)
+                        put("character", mnemonic.character)
+                        put("part1", mnemonic.part1)
+                        put("part2", mnemonic.part2)
+                        put("part3", mnemonic.part3)
+                        put("person", mnemonic.person)
+                        put("place", mnemonic.place)
+                        put("action", mnemonic.action)
+                        put("story", mnemonic.story)
+                        put("strength", mnemonic.strength)
+                        put("updated_at", mnemonic.updatedAtMs)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.palace.forEach { peg ->
+                insertWithOnConflict(
+                    "palace_peg",
+                    null,
+                    ContentValues().apply {
+                        put("mode", peg.mode)
+                        put("kind", peg.kind)
+                        put("label", peg.label)
+                        put("note", peg.note)
+                        put("updated_at", peg.updatedAtMs)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.questMet.forEach { met ->
+                insertWithOnConflict(
+                    "spell_quest_met",
+                    null,
+                    ContentValues().apply {
+                        put("mode", met.mode)
+                        put("character", met.character)
+                        put("met_at", met.metAtMs)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.questRoad.forEach { road ->
+                insertWithOnConflict(
+                    "spell_quest_road",
+                    null,
+                    ContentValues().apply {
+                        put("mode", road.mode)
+                        put("chapter", road.chapter)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.wordPractice.forEach { word ->
+                insertWithOnConflict(
+                    "word_practice",
+                    null,
+                    ContentValues().apply {
+                        put("mode", word.mode)
+                        put("word", word.word)
+                        put("reading", word.reading)
+                        put("meaning", word.meaning)
+                        put("practiced_at", word.practicedAtMs)
+                        put("completions", word.completions)
+                        put("mature", if (word.mature) 1 else 0)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.confusions.forEach { confusion ->
+                insertWithOnConflict(
+                    "confusion",
+                    null,
+                    ContentValues().apply {
+                        put("seen_id", confusion.seenId)
+                        put("wrote_id", confusion.wroteId)
+                        put("count", confusion.count)
+                        put("last_at", confusion.lastAtMs)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+
+            plan.xpLog.forEach { row ->
+                insertWithOnConflict(
+                    "xp_log",
+                    null,
+                    ContentValues().apply {
+                        put("card_id", row.cardId)
+                        put("day", row.day)
+                        put("xp", row.xp)
+                    },
+                    SQLiteDatabase.CONFLICT_IGNORE,
+                )
+            }
+            execSQL(
+                "INSERT INTO player(id, xp) VALUES(1, ?)",
+                arrayOf<Any>(plan.playerXp),
+            )
         }
     }
 

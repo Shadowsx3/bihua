@@ -88,6 +88,13 @@ data class AndroidWordPracticeRow(
     val mature: Boolean,
 )
 
+data class AndroidConfusionRow(
+    val seenId: String,
+    val wroteId: String,
+    val count: Int,
+    val lastAtMs: Long,
+)
+
 data class AndroidProgressSnapshot(
     val cards: List<AndroidCardRow>,
     val reviews: List<AndroidReviewRow>,
@@ -97,6 +104,7 @@ data class AndroidProgressSnapshot(
     val questMet: List<AndroidQuestMetRow>,
     val questRoad: List<AndroidQuestRoadRow>,
     val wordPractice: List<AndroidWordPracticeRow>,
+    val confusions: List<AndroidConfusionRow> = emptyList(),
     /** Tables or headers Android writes that iOS intentionally does not keep. */
     val unsupported: List<String>,
 )
@@ -113,10 +121,11 @@ object AndroidProgressDatabase {
         "spell_quest_met",
         "spell_quest_road",
         "word_practice",
+        "confusion",
     )
 
     /** Android-only tables. XP is derived from the review history on iOS. */
-    private val androidOnlyTables = setOf("xp_log", "player", "confusion")
+    private val androidOnlyTables = setOf("xp_log", "player")
 
     /**
      * Throws [BackupException] when the file is not a readable SQLite database.
@@ -240,6 +249,17 @@ object AndroidProgressDatabase {
                     practicedAtMs = row.long("practiced_at"),
                     completions = row.int("completions"),
                     mature = row.int("mature") != 0,
+                )
+            },
+            confusions = db.rows(tables, "confusion").mapNotNull { row ->
+                val seenId = row.string("seen_id")
+                val wroteId = row.string("wrote_id")
+                if (seenId.isBlank() || wroteId.isBlank()) return@mapNotNull null
+                AndroidConfusionRow(
+                    seenId = seenId,
+                    wroteId = wroteId,
+                    count = row.int("count"),
+                    lastAtMs = row.long("last_at"),
                 )
             },
             unsupported = unsupported,
