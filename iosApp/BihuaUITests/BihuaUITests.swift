@@ -403,7 +403,7 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
 
-        let mark = element(app, "Mark known")
+        let mark = containing(app, "Mark known")
         for _ in 0..<4 where !mark.isHittable { scrollCharacterDetail(app) }
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         mark.tap()
@@ -1046,7 +1046,7 @@ final class BihuaUITests: XCTestCase {
         first.tap()
         XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
 
-        let suspend = app.buttons["Suspend"]
+        let suspend = containing(app, "Suspend")
         for _ in 0..<12 where !suspend.isHittable { scrollCharacterDetail(app) }
         XCTAssertTrue(suspend.waitForExistence(timeout: 5))
         XCTAssertTrue(suspend.isHittable, "Suspend must be reachable above the tab bar")
@@ -1079,6 +1079,155 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 10))
         sheet.tap()
         XCTAssertTrue(containing(app, "Paper check").waitForExistence(timeout: 10))
+    }
+
+    /// The practice tools are one grid now. Each tile still opens its real
+    /// screen and returns to the same character page.
+    func testCharacterDetailPracticeToolsOpen() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Stroke order").exists)
+        XCTAssertTrue(containing(app, "Compare").exists)
+        XCTAssertTrue(containing(app, "Practice sheet").exists)
+        XCTAssertTrue(containing(app, "Character drill").exists)
+
+        containing(app, "Stroke order").tap()
+        XCTAssertTrue(containing(app, "Play again").waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(containing(app, "Stroke order").waitForExistence(timeout: 10))
+        containing(app, "Compare").tap()
+        XCTAssertTrue(containing(app, "Add a character to compare").waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(containing(app, "Practice sheet").waitForExistence(timeout: 10))
+        containing(app, "Practice sheet").tap()
+        XCTAssertTrue(containing(app, "Paper check").waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(containing(app, "Character drill").waitForExistence(timeout: 10))
+        containing(app, "Character drill").tap()
+        XCTAssertTrue(containing(app, "Drawing drill").waitForExistence(timeout: 10))
+    }
+
+    /// A note typed on the redesigned page is the one the store keeps.
+    func testCharacterDetailNoteSaves() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+
+        let add = app.buttons["Add note"].firstMatch
+        for _ in 0..<8 where !add.isHittable {
+            scrollCharacterDetail(app)
+            usleep(300_000)
+        }
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        if !app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 2) {
+            // A swipe can still be settling when the tap lands; one retry is
+            // the same tap a learner makes.
+            add.tap()
+        }
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
+
+        let field = app.textViews.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        app.typeText("Heart under the roof")
+
+        let save = app.buttons["Save note"].firstMatch
+        for _ in 0..<4 where !save.isHittable {
+            scrollCharacterDetail(app)
+            usleep(300_000)
+        }
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(containing(app, "Heart under the roof").waitForExistence(timeout: 10))
+    }
+
+    /// At AX5 the tiles keep their words whole and the manage rows wrap.
+    func testCharacterDetailAx5Snapshot() {
+        let app = launch(["-font-scale", "3.12"])
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(containing(app, "Practice tools").waitForExistence(timeout: 10))
+        for _ in 0..<2 { app.swipeUp() }
+        usleep(500_000)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "character-detail-ax5-tools"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// The redesigned detail keeps its hierarchy in a short landscape window.
+    func testCharacterDetailLandscapeSnapshot() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(containing(app, "Practice tools").waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        usleep(1_000_000)
+        XCTAssertTrue(containing(app, "Practice").waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "character-detail-landscape"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Pin, skip today, and suspend are real toggles with visible state, not
+    /// decorative rows.
+    func testCharacterDetailManageToggles() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+
+        let pin = containing(app, "Pin")
+        for _ in 0..<8 where !pin.isHittable {
+            scrollCharacterDetail(app)
+            usleep(300_000)
+        }
+        XCTAssertTrue(pin.waitForExistence(timeout: 5))
+        pin.tap()
+        XCTAssertTrue(containing(app, "Pinned to the top").waitForExistence(timeout: 5))
+
+        let skip = containing(app, "Skip today")
+        for _ in 0..<4 where !skip.isHittable {
+            scrollCharacterDetail(app)
+            usleep(300_000)
+        }
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        skip.tap()
+        if !containing(app, "Hidden until tomorrow").waitForExistence(timeout: 1) {
+            skip.tap()
+        }
+        XCTAssertTrue(containing(app, "Hidden until tomorrow").waitForExistence(timeout: 5))
+
+        let suspend = containing(app, "Suspend")
+        for _ in 0..<4 where !suspend.isHittable {
+            scrollCharacterDetail(app)
+            usleep(300_000)
+        }
+        XCTAssertTrue(suspend.waitForExistence(timeout: 5))
+        suspend.tap()
+        if !containing(app, "Resume always").waitForExistence(timeout: 1) {
+            suspend.tap()
+        }
+        XCTAssertTrue(containing(app, "Resume always").waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Paused from reviews").exists)
     }
 
     func testSpellQuestGrimoireOpens() {

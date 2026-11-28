@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -45,7 +47,13 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.FormatListNumbered
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +62,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,8 +108,8 @@ import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.InkDark
 import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.Lilac
-import com.bassmd.bihua.ui.theme.LocalBihuaPalette
 import com.bassmd.bihua.ui.theme.Mint
+import com.bassmd.bihua.ui.theme.Paper
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
 
@@ -744,7 +753,11 @@ fun CharacterDetailOverviewScreen(
         // The height guard matters: iPhone landscape is wide but short, and
         // must stay on the compact stacked path.
         val wideHeader = maxWidth >= 700.dp && maxHeight >= 600.dp
-        val isDark = LocalBihuaPalette.current.isDark
+        // The hero glyph keeps its visual size when Dynamic Type grows; the
+        // reading and meaning around it still scale and wrap.
+        val glyphSize = with(LocalDensity.current) {
+            (if (compactHeight) 48.dp else 76.dp).toSp()
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -757,7 +770,7 @@ fun CharacterDetailOverviewScreen(
         ) {
         item {
             Column(
-                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 12.dp else 16.dp),
             ) {
                 if (wideHeader) {
                     Row(
@@ -766,29 +779,15 @@ fun CharacterDetailOverviewScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(entry.character, fontSize = 76.sp, color = InkDark)
+                            Text(entry.character, fontSize = glyphSize, color = InkDark)
                             Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
                             Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
-                            CopyMenuButton(
-                                choices = listOf(
-                                    CopyChoice("Copy character", ClipboardText.character(entry)),
-                                    CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
-                                    CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
-                                    CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
-                                ),
-                                onCopy = onCopyText,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
                         }
-                        // The wide header gives the status its own column
-                        // instead of leaving a phone-sized block against a
-                        // far-right pill with dead space between them.
                         CharacterStatusBlock(
                             entry = entry,
-                            isDark = isDark,
                             onCopyText = onCopyText,
                             modifier = Modifier
-                                .widthIn(min = 250.dp)
+                                .widthIn(max = 240.dp)
                                 .background(
                                     PaperWarm.copy(alpha = 0.62f),
                                     RoundedCornerShape(22.dp),
@@ -801,185 +800,175 @@ fun CharacterDetailOverviewScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                entry.character,
-                                fontSize = if (compactHeight) 44.sp else 76.sp,
-                                color = InkDark,
-                            )
-                            if (compactHeight) {
-                                // Landscape phones are about 400dp tall. One
-                                // reading/meaning line keeps every tool and
-                                // status control above the floating tab bar.
-                                Text(
-                                    "$reading · ${entry.meaning}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = InkDark,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                Text(
-                                    reading,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = InkSoft,
-                                )
-                                Text(
-                                    entry.meaning,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = InkDark,
-                                )
-                            }
-                            if (!compactHeight) {
-                                CopyMenuButton(
-                                    choices = listOf(
-                                        CopyChoice("Copy character", ClipboardText.character(entry)),
-                                        CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
-                                        CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
-                                        CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
-                                    ),
-                                    onCopy = onCopyText,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                            }
-                        }
+                        Text(entry.character, fontSize = glyphSize, color = InkDark)
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
                         CharacterStatusBlock(
                             entry = entry,
-                            isDark = isDark,
                             onCopyText = onCopyText,
-                            showCopy = compactHeight,
+                            modifier = Modifier.widthIn(max = 190.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    if (compactHeight) {
+                        Text(
+                            "$reading · ${entry.meaning}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = InkDark,
+                        )
+                    } else {
+                        Text(reading, style = MaterialTheme.typography.titleMedium, color = InkSoft)
+                        Text(entry.meaning, style = MaterialTheme.typography.bodyLarge, color = InkDark)
+                    }
+                }
+                if (onPractice != null) {
+                    androidx.compose.material3.Button(
+                        onClick = onPractice,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .semantics { contentDescription = "Practice this character" },
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Brush,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Practice",
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
-                val secondaryActions: @Composable () -> Unit = {
-                    if (onCompare != null) {
-                        DetailAction(
-                            icon = Icons.Rounded.Compare,
-                            label = "Compare",
-                            onClick = onCompare,
-                        )
+                val tools = buildList {
+                    onStrokeOrder?.let {
+                        add(PracticeTool(Icons.Rounded.FormatListNumbered, "Stroke order", it))
                     }
-                    if (onPaper != null) {
-                        DetailAction(
-                            icon = Icons.Rounded.Brush,
-                            label = "Practice sheet",
-                            onClick = onPaper,
-                        )
+                    onCompare?.let {
+                        add(PracticeTool(Icons.Rounded.Compare, "Compare", it))
                     }
-                    if (onDrill != null) {
-                        DetailAction(
-                            icon = Icons.Rounded.Edit,
-                            label = "Character drill",
-                            onClick = onDrill,
-                        )
+                    onPaper?.let {
+                        add(PracticeTool(Icons.Rounded.Print, "Practice sheet", it))
+                    }
+                    onDrill?.let {
+                        add(PracticeTool(Icons.Rounded.Edit, "Character drill", it))
                     }
                 }
-                val statusActions: @Composable () -> Unit = {
-                    DetailButton(
-                        label = if (known) "Mark learning" else "Mark known",
-                        onClick = { onSetStatus(if (known) StudyStatus.LEARNING else StudyStatus.KNOWN) },
-                    )
-                    DetailButton(
-                        label = if (inStudyList) "In study list" else "Add to list",
-                        onClick = onToggleStudyList,
-                    )
-                }
-                val studyActions: @Composable () -> Unit = {
-                    onTogglePin?.let { toggle ->
-                        DetailButton(
-                            label = if (pinned) "Unpin" else "Pin",
-                            onClick = toggle,
+                if (tools.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Practice tools",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkDark,
                         )
-                    }
-                    onSkip?.let { skip ->
-                        DetailButton(
-                            label = if (skipped) "Resume today" else "Skip today",
-                            onClick = skip,
-                        )
-                    }
-                    onSuspend?.let { suspend ->
-                        DetailButton(
-                            label = if (suspended) "Resume always" else "Suspend",
-                            onClick = suspend,
-                        )
+                        PracticeToolGrid(tools)
                     }
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (onPractice != null) {
-                        androidx.compose.material3.Button(
-                            onClick = onPractice,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                SoftCard(Modifier.fillMaxWidth()) {
+                    Column {
+                        Text("Manage", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                        Spacer(Modifier.height(4.dp))
+                        ManageSwitchRow(
+                            title = "Mark known",
+                            detail = if (known) "Known" else "Not marked known",
+                            checked = known,
+                            onCheckedChange = { checked ->
+                                onSetStatus(
+                                    if (checked) StudyStatus.KNOWN else StudyStatus.LEARNING,
+                                )
+                            },
+                        )
+                        ManageDivider()
+                        ManageActionRow(
+                            title = "Add to study list",
+                            detail = if (inStudyList) "In your study list" else null,
+                            onClick = onToggleStudyList,
                         ) {
                             Icon(
-                                Icons.Rounded.Brush,
+                                if (inStudyList) Icons.Rounded.Check else Icons.Rounded.Add,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                tint = InkSoft,
+                                modifier = Modifier.size(20.dp),
                             )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Practice this character", textAlign = TextAlign.Center)
                         }
-                    }
-                    if (onStrokeOrder != null) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = onStrokeOrder,
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) { Text("Stroke order", textAlign = TextAlign.Center) }
-                    }
-                }
-                if (compactHeight) {
-                    // Phone landscape is only about 340dp of visible height
-                    // above the floating bar. The three secondary groups keep
-                    // their order but share one wrap, so every tool and status
-                    // control sits on the first screen instead of peeking out
-                    // from under the tab bar.
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        secondaryActions()
-                        statusActions()
-                        studyActions()
-                    }
-                } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        secondaryActions()
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        statusActions()
-                    }
-                    if (onTogglePin != null || onSkip != null || onSuspend != null) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            studyActions()
+                        onTogglePin?.let { toggle ->
+                            ManageDivider()
+                            ManageSwitchRow(
+                                title = "Pin",
+                                detail = if (pinned) "Pinned to the top" else "Keep it near the top",
+                                checked = pinned,
+                                onCheckedChange = { toggle() },
+                            )
+                        }
+                        onSkip?.let { skip ->
+                            ManageDivider()
+                            ManageSwitchRow(
+                                title = "Skip today",
+                                detail = if (skipped) "Hidden until tomorrow" else "Hide it until tomorrow",
+                                checked = skipped,
+                                onCheckedChange = { skip() },
+                            )
+                        }
+                        onSuspend?.let { suspend ->
+                            ManageDivider()
+                            ManageActionRow(
+                                title = if (suspended) "Resume always" else "Suspend",
+                                detail = if (suspended) "Paused from reviews" else "Pause it from reviews",
+                                onClick = suspend,
+                            ) {
+                                Icon(
+                                    if (suspended) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                    contentDescription = null,
+                                    tint = InkSoft,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        onReview?.let { review ->
+                            ManageDivider()
+                            ManageActionRow(
+                                title = "Review this character",
+                                onClick = review,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = InkSoft,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
-                if (onReview != null) {
-                    androidx.compose.material3.TextButton(
-                        onClick = onReview,
-                        modifier = Modifier.heightIn(min = 44.dp),
-                    ) {
-                        Text("Review this character")
+            }
+        }
+        item {
+            SoftCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                    Spacer(Modifier.height(6.dp))
+                    DetailRow("Level", entry.levelLabel.ifBlank { "Level ${entry.level}" })
+                    if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
+                    entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
+                    if (meta != null) {
+                        if (meta.radical.isNotBlank()) DetailRow("Radical", meta.radical)
+                        if (meta.decomposition.isNotBlank() && structureText(meta.decomposition) != "—") {
+                            DetailRow("Structure", structureText(meta.decomposition))
+                            if (onOpenComponent != null) {
+                                val components = structureComponents(meta.decomposition)
+                                    .filter { it != entry.character && it in availableComponents }
+                                if (components.isNotEmpty()) {
+                                    DetailTokenRow("Components", components, onOpenComponent)
+                                }
+                            }
+                        }
+                        if (meta.etymology.isNotBlank()) {
+                            DetailRow("Etymology", meta.etymology)
+                        }
                     }
                 }
             }
@@ -1020,47 +1009,6 @@ fun CharacterDetailOverviewScreen(
                         )
                     } else {
                         Text(note, style = MaterialTheme.typography.bodyMedium, color = InkDark)
-                    }
-                }
-            }
-        }
-        item {
-            SoftCard(Modifier.fillMaxWidth()) {
-                Column {
-                    Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
-                    Spacer(Modifier.height(6.dp))
-                    DetailRow("Level", entry.levelLabel.ifBlank { "Level ${entry.level}" })
-                    if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
-                    entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
-                    if (meta != null) {
-                        if (meta.radical.isNotBlank()) DetailRow("Radical", meta.radical)
-                        if (meta.decomposition.isNotBlank() && structureText(meta.decomposition) != "—") {
-                            DetailRow("Structure", structureText(meta.decomposition))
-                            if (onOpenComponent != null) {
-                                val components = structureComponents(meta.decomposition)
-                                    .filter { it != entry.character && it in availableComponents }
-                                if (components.isNotEmpty()) {
-                                    FlowRow(
-                                        modifier = Modifier.padding(start = 110.dp, top = 2.dp, bottom = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        components.forEach { component ->
-                                            FilterChip(
-                                                selected = false,
-                                                onClick = { onOpenComponent(component) },
-                                                label = { Text(component) },
-                                                shape = CircleShape,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (meta.etymology.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(meta.etymology, style = MaterialTheme.typography.bodyMedium, color = InkDark)
-                        }
                     }
                 }
             }
@@ -1311,18 +1259,14 @@ private fun FilterPill(
 }
 
 /**
- * Status, the two known dots, and (in phone landscape) the copy menu. The
- * inactive dot gets a sage ring in dark mode: a plain surfaceVariant fill is
- * nearly the same value as the night paper, so the empty half of the pair
- * disappeared.
+ * Status, the two known dots, and the copy menu. The copy action stays a small
+ * icon so the header has one quiet control instead of another capsule.
  */
 @Composable
 private fun CharacterStatusBlock(
     entry: CharacterEntry,
-    isDark: Boolean,
     onCopyText: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
-    showCopy: Boolean = false,
 ) {
     Column(
         modifier = modifier,
@@ -1330,24 +1274,20 @@ private fun CharacterStatusBlock(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Pill(entry.status.label, statusColor(entry.status).copy(alpha = 0.55f))
-            if (showCopy) {
-                // Phone landscape: keep the copy menu beside the status pill
-                // so it does not add a fourth row above the fold.
-                CopyMenuButton(
-                    choices = listOf(
-                        CopyChoice("Copy character", ClipboardText.character(entry)),
-                        CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
-                        CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
-                        CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
-                    ),
-                    onCopy = onCopyText,
-                )
-            }
+            CopyMenuButton(
+                choices = listOf(
+                    CopyChoice("Copy character", ClipboardText.character(entry)),
+                    CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                    CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
+                    CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                ),
+                onCopy = onCopyText,
+            )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(2) { index ->
                 val known = index < entry.knownDots
@@ -1365,59 +1305,148 @@ private fun CharacterStatusBlock(
             "${entry.knownDots} of 2 known",
             style = MaterialTheme.typography.labelSmall,
             color = InkSoft,
+            textAlign = TextAlign.End,
         )
     }
 }
 
+private class PracticeTool(
+    val icon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+)
+
 @Composable
-private fun DetailButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    androidx.compose.material3.OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        modifier = modifier.heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-    ) {
-        Text(label, textAlign = TextAlign.Center)
+private fun PracticeToolGrid(tools: List<PracticeTool>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tools.chunked(2).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { tool ->
+                    PracticeToolTile(tool, Modifier.weight(1f))
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
     }
 }
 
 @Composable
-private fun DetailAction(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
+private fun PracticeToolTile(
+    tool: PracticeTool,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = PaperWarm,
-        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.16f)),
-        modifier = modifier.heightIn(min = 48.dp),
+        onClick = tool.onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = Paper,
+        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.12f)),
+        modifier = modifier.heightIn(min = 88.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(17.dp),
+            // Keep the 2x2 shape at accessibility sizes while preventing a
+            // single word from breaking mid-word. The label still grows with
+            // Dynamic Type, but stops at the width the tile can actually draw.
+            val scaledDefault = with(LocalDensity.current) { 14.sp.toDp() }
+            val fitted = minOf(scaledDefault, maxWidth / 5.6f)
+            val labelStyle = MaterialTheme.typography.labelLarge.copy(
+                fontSize = with(LocalDensity.current) { fitted.toSp() },
+                lineHeight = with(LocalDensity.current) { (fitted * 1.2f).toSp() },
             )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = InkDark,
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    tool.icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    tool.label,
+                    style = labelStyle,
+                    color = InkDark,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun ManageSwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    detail: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = InkDark)
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = InkSoft)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun ManageActionRow(
+    title: String,
+    onClick: () -> Unit,
+    detail: String? = null,
+    trailing: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = InkDark)
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = InkSoft)
+            }
+        }
+        trailing()
+    }
+}
+
+@Composable
+private fun ManageDivider() {
+    HorizontalDivider(color = InkSoft.copy(alpha = 0.12f))
 }
 
 @Composable
@@ -1448,5 +1477,52 @@ private fun DetailRow(label: String, value: String) {
             color = InkDark,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun DetailTokenRow(
+    label: String,
+    tokens: List<String>,
+    onOpen: (String) -> Unit,
+) {
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    val content: @Composable () -> Unit = {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tokens.forEach { token ->
+                FilterChip(
+                    selected = false,
+                    onClick = { onOpen(token) },
+                    label = { Text(token) },
+                    shape = CircleShape,
+                    modifier = Modifier.heightIn(min = 44.dp),
+                )
+            }
+        }
+    }
+    if (stacked) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = InkSoft)
+            Spacer(Modifier.height(4.dp))
+            content()
+        }
+        return
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = InkSoft,
+            modifier = Modifier.width(110.dp),
+        )
+        Box(Modifier.weight(1f)) { content() }
     }
 }
