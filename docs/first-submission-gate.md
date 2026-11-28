@@ -58,6 +58,12 @@ signed only when every box has current evidence.
 - [ ] `make compliance` green against the final target-37 APK.
 - [ ] Archive/TestFlight upload and clean-device internal install.
 
+## Upload hold
+
+Do **not** upload to App Store Connect, TestFlight, or Google Play, and do not
+submit any version for review until the developer explicitly approves it.
+Local archives/AABs and signing validation are allowed; store submission is not.
+
 ## E. Sign-off
 
 | Area | Signed by | Date | Evidence |
