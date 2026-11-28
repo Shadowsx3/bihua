@@ -7,23 +7,17 @@ Nothing here uploads by itself; the upload is a separate, confirmed action.
 
 1. `make verify-ui` is green on iPhone and iPad simulators.
 2. `make ios-content-check` is green.
-3. `make compliance` is green; no widget `.appex`, no App Group. The archive
-   links the ML Kit digital-ink pod for device handwriting.
+3. `make compliance` is green; no widget `.appex`, no App Group, no ML Kit in
+   the first build.
 4. The live policy matches the binary:
    - Privacy policy: <https://shadowsx3.github.io/bihua/privacy.html>
    - User privacy choices: <https://shadowsx3.github.io/bihua/privacy.html#rights>
 5. App Store Connect:
-   - **Data Collection:** “Yes.” Declare Diagnostics (Other Diagnostic Data),
-     Identifiers (Device ID), and Usage Data (Product Interaction, Other Usage
-     Data), all not linked and not tracking, for App Functionality + Analytics.
-   - **Age rating:** **13+** with Infrequent/Mild Sexual Content and Nudity;
-     Shared Location: No, Dating: No. Mature glosses are off by default and
-     gated.
-   - **DSA trader status:** **Yes — trader**; public EU contact details and ToS
-     `https://shadowsx3.github.io/bihua/terms.html`.
+   - **Data Collection:** “No, we do not collect data from this app.”
+   - **Age rating:** 16+ (mature glosses are off by default and gated).
    - Privacy policy URL and choices URL above.
-   - Screenshots from `.qa/ios/store/` for an iPhone with Dynamic Island
-     (medium display) and an iPad 13-inch, captured from the test build.
+   - Screenshots from `.qa/ios/store/iPhone-17-Pro-Max/` and
+     `.qa/ios/store/iPad-Pro-13-inch-M5/`, captured from the test build.
 6. Clean install test with no network: onboarding → Home → Learn 5 new →
    write → reveal → grade → relaunch → progress kept.
 
@@ -43,17 +37,10 @@ The archive itself succeeds on the tested tree:
 build/ios/Bihua.xcarchive
 ```
 
-Export currently stops with:
-
-```text
-error: exportArchive No Accounts
-error: No profiles for 'com.bassmd.bihua' were found
-```
-
-That is an account/provisioning blocker, not a code failure. Sign in under
-Xcode → Settings → Accounts, enable automatic signing for `com.bassmd.bihua`,
-and re-run the script. The iOS app needs no App Group, widget, or
-foldable capability; the ML Kit digital-ink pod is linked for device builds.
+Export uses an App Store Connect API key plus the distribution identity in the
+login keychain. The distribution certificate and App Store profile are created
+through the API when missing. The iOS app needs no App Group or widget
+capability; ML Kit is linked for the handwriting reader.
 
 ## Upload
 
@@ -74,8 +61,8 @@ used for review, including a clean install with no network.
 
 ## What not to claim
 
-The iOS app has no widgets, local sync, foldables, or crash attachment.
-It includes the full Android lesson and practice screens, word practice, spell
-quest and grimoire, compare, PDF reports, the worksheet PDF, sounds, and the ML
-Kit reader with its automatic model download. Remaining deferred work is tracked
-in 
+The iOS app has no widgets, local sync, foldables, or crash attachment. PDF
+reports, the worksheet PDF, spell quest, compare, the ML Kit reader, and sounds
+are present. Parity is complete; the intentional absences are listed in
+`README.md`. Version 1.0 build 5 was submitted for App Review on 28 November
+2026 and is waiting for review, with a manual release.
