@@ -1,6 +1,6 @@
-# Character detail redesign
+# Character detail redesign (iOS)
 
-The current page is functionally complete but reads as a wall of pills. The
+The current iOS page is functionally complete but reads as a wall of pills. The
 goal is fewer capsule buttons, clearer groups, and the same actions.
 
 ## Keep
@@ -46,7 +46,7 @@ goal is fewer capsule buttons, clearer groups, and the same actions.
 
 ## Implementation notes
 
-- Shared `CharacterDetailOverviewScreen` so phone/tablet stay consistent.
+- Shared `CharacterDetailOverviewScreen` (iOS phone + iPad two-pane) so both stay consistent. Android keeps its own screen.
 - iPad two-pane detail uses the same body.
 - 44pt/48dp targets; labels never truncate or wrap vertically.
 - Do not ship until the store reviewers finish on the current build, then
