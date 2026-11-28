@@ -154,3 +154,15 @@ version in the “Ready to Submit” state until the developer approves submissi
 - Installed on the real iPhone and confirmed fixed by the owner.
 - Build 4 carries the fix for TestFlight and App Review: delivery
   `bf9395bf-eb0d-455c-a658-d461d2d75495`, VALID, attached to version 1.0.
+
+## Paper check back arrow — real bug found by the suite
+
+- After the native bar was hidden on Paper check, its in-content back arrow was
+  wired to the default no-op on iOS; only the X closed the page. The two suite
+  failures led back to this.
+- `IosShell` now passes `onBackToCharacter = { onPop() }` for both `paper/` and
+  `paper-list/`.
+- The family `Compare both` test now waits for the scroll to settle before the
+  tap, and retries once.
+- Both tests re-ran green on iPhone 17 Pro and iPad Pro 13. TestFlight build 5
+  carries the fix.
