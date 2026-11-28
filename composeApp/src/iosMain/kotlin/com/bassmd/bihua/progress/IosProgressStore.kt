@@ -117,6 +117,21 @@ internal data class IosProgressFile(
     val session: LearnSessionState? = null,
     /** Free word practice is not a card, so it lives beside the schedule. */
     val wordPractice: Map<String, IosWordPractice> = emptyMap(),
+    /**
+     * Recognition pairs: the character the learner was writing (seen) and the
+     * one the recognizer read (wrote). Newer documents use this table; older
+     * ones have no field and keep their Again history as a legacy fallback.
+     */
+    val confusions: Map<String, IosConfusion> = emptyMap(),
+)
+
+/** One seen/wrote recognition pair, stored like Android's `confusion` row. */
+@Serializable
+internal data class IosConfusion(
+    val seenId: String = "",
+    val wroteId: String = "",
+    val count: Int = 1,
+    val lastAtMs: Long = 0L,
 )
 
 /** One practised dictionary word, newest write wins per word and script. */
@@ -189,11 +204,19 @@ class IosProgressStore(
      * dispatcher. Home and Review call this from `produceState` or a
      * `LaunchedEffect`; they never scan histories during composition.
      */
-    suspend fun xpTotal(dayStartHour: Int = DayBoundary.DEFAULT_HOUR): Int {
-        val snapshot = file.cards
+    suspend fun xpTotal(
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+        mode: StudyMode? = null,
+    ): Int {
+        // Only the active course's cards reach the ledger, so Home's level and
+        // the session's XP feedback never mix Simplified, Traditional, Japanese,
+        // or Korean history.
+        val snapshot = file.cards.filter { (id, card) -> matchesMode(id, card, mode) }
         return withContext(Dispatchers.Default) {
             XpLedger.totalXp(
-                cards = snapshot.values.map { card ->
+                cards = snapshot.map { (id, card) ->
+                    // Reviews carry the course they were graded in; a card
+                    // created before scoping falls back to its own mode.
                     val firstEvent = card.history.firstOrNull()
                     // A known-list import or a manual memory level creates the
                     // card without a review, so its first stored review is not
@@ -202,7 +225,9 @@ class IosProgressStore(
                         card.firstAtMs > 0L &&
                         card.firstAtMs < firstEvent.atMs
                     XpCard(
-                        reviews = card.history.map { XpReview(it.atMs, it.grade) },
+                        reviews = card.history
+                            .filter { event -> mode == null || eventMode(event, id, card) == mode }
+                            .map { XpReview(it.atMs, it.grade) },
                         existedBeforeHistory = existedBefore,
                         knownDotsBefore = if (existedBefore) card.knownProgress else 0,
                     )
@@ -918,12 +943,12 @@ class IosProgressStore(
         }
     }
 
-    fun gradeMix(fromMs: Long?, toMs: Long): GradeMix {
+    fun gradeMix(fromMs: Long?, toMs: Long, mode: StudyMode? = null): GradeMix {
         var again = 0
         var hard = 0
         var good = 0
         var easy = 0
-        forEachEvent(fromMs, toMs) { event ->
+        forEachEvent(fromMs, toMs, mode) { event ->
             when (event.grade) {
                 1 -> again++
                 2 -> hard++
@@ -934,9 +959,9 @@ class IosProgressStore(
         return GradeMix(again = again, hard = hard, good = good, easy = easy)
     }
 
-    fun taskStats(fromMs: Long?, toMs: Long): Map<String, TaskStat> {
+    fun taskStats(fromMs: Long?, toMs: Long, mode: StudyMode? = null): Map<String, TaskStat> {
         val counts = LinkedHashMap<String, MutableList<Int>>()
-        forEachEvent(fromMs, toMs) { event ->
+        forEachEvent(fromMs, toMs, mode) { event ->
             val row = counts.getOrPut(event.task.ifBlank { "WRITE" }) { mutableListOf(0, 0, 0) }
             row[0] = row[0] + 1
             if (event.grade > 1) row[1] = row[1] + 1
@@ -952,17 +977,17 @@ class IosProgressStore(
     }
 
     /** Total time spent inside graded recalls in the window. */
-    fun practiceTimeMs(fromMs: Long?, toMs: Long): Long {
+    fun practiceTimeMs(fromMs: Long?, toMs: Long, mode: StudyMode? = null): Long {
         var total = 0L
-        forEachEvent(fromMs, toMs) { event -> total += event.elapsedMs.coerceAtLeast(0L) }
+        forEachEvent(fromMs, toMs, mode) { event -> total += event.elapsedMs.coerceAtLeast(0L) }
         return total
     }
 
     /** Stroke-weighted writing pace, or null until real stroke timings exist. */
-    fun writingPace(fromMs: Long?, toMs: Long): WritingPace? {
+    fun writingPace(fromMs: Long?, toMs: Long, mode: StudyMode? = null): WritingPace? {
         var strokes = 0
         var elapsed = 0L
-        forEachEvent(fromMs, toMs) { event ->
+        forEachEvent(fromMs, toMs, mode) { event ->
             if (event.task == "WRITE" && event.strokes > 0 && event.elapsedMs > 0) {
                 strokes += event.strokes
                 elapsed += event.elapsedMs
@@ -982,11 +1007,15 @@ class IosProgressStore(
         fromMs: Long?,
         toMs: Long,
         limit: Int = 24,
+        mode: StudyMode? = null,
     ): List<CharacterEntry> {
         val latest = mutableMapOf<String, Long>()
         file.cards.forEach { (id, card) ->
+            if (!matchesMode(id, card, mode)) return@forEach
             card.history.forEach { event ->
-                if (inRange(event.atMs, fromMs, toMs)) {
+                if (inRange(event.atMs, fromMs, toMs) &&
+                    (mode == null || eventMode(event, id, card) == mode)
+                ) {
                     latest[id] = maxOf(latest[id] ?: 0L, event.atMs)
                 }
             }
@@ -1003,11 +1032,15 @@ class IosProgressStore(
         fromMs: Long?,
         toMs: Long,
         limit: Int = 12,
+        mode: StudyMode? = null,
     ): List<CharacterEntry> {
         val latest = mutableMapOf<String, IosReviewEvent>()
         file.cards.forEach { (id, card) ->
+            if (!matchesMode(id, card, mode)) return@forEach
             card.history.forEach { event ->
-                if (inRange(event.atMs, fromMs, toMs)) {
+                if (inRange(event.atMs, fromMs, toMs) &&
+                    (mode == null || eventMode(event, id, card) == mode)
+                ) {
                     val current = latest[id]
                     if (current == null || event.atMs > current.atMs) latest[id] = event
                 }
@@ -1025,8 +1058,12 @@ class IosProgressStore(
         fromMs: Long?,
         toMs: Long,
         limit: Int = 12,
+        mode: StudyMode? = null,
     ): List<CharacterEntry> = file.cards.entries
-        .filter { (_, card) -> card.firstAtMs > 0 && inRange(card.firstAtMs, fromMs, toMs) }
+        .filter { (id, card) ->
+            matchesMode(id, card, mode) &&
+                card.firstAtMs > 0 && inRange(card.firstAtMs, fromMs, toMs)
+        }
         .sortedByDescending { it.value.firstAtMs }
         .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
         .take(limit)
@@ -1084,12 +1121,52 @@ class IosProgressStore(
     }
 
     /**
-     * The characters this learner most often got wrong, newest evidence first.
-     * A confusion is an Again grade on a writing, pronunciation, or meaning
-     * recall; the same count/order/limit as Android's `topConfusions`, read from
-     * the stored review history instead of a separate evidence table.
+     * Records that the recognizer read [wroteId] while the learner was writing
+     * [seenId]. This is evidence about the learner's own confusion, not a grade,
+     * and matches Android's `confusion` row: one count per pair, latest time.
+     */
+    fun recordConfusion(
+        seenId: String,
+        wroteId: String,
+        nowMs: Long = nowMs(),
+    ): Boolean {
+        if (seenId.isBlank() || wroteId.isBlank() || seenId == wroteId) return false
+        val key = "$seenId\u0000$wroteId"
+        val current = file.confusions[key]
+        val next = IosConfusion(
+            seenId = seenId,
+            wroteId = wroteId,
+            count = (current?.count ?: 0) + 1,
+            lastAtMs = nowMs,
+        )
+        file = file.copy(confusions = file.confusions + (key to next))
+        revision += 1
+        save()
+        return true
+    }
+
+    /**
+     * The characters the learner most often confuses. Real recognition pairs
+     * come first, ordered by count then newest evidence and limited exactly like
+     * Android's `topConfusions` query.
+     *
+     * LEGACY: documents written before the pair table keep their Again history.
+     * Until the first real pair is recorded, derive the same count from Again
+     * reviews so older progress is not hidden. Once the table has any row, it
+     * is the only source, just as on Android.
      */
     fun topConfusions(characters: List<CharacterEntry>, limit: Int = 12): List<CharacterEntry> {
+        val byId = characters.associateBy { it.id }
+        if (file.confusions.isNotEmpty()) {
+            return file.confusions.values
+                .sortedWith(
+                    compareByDescending<IosConfusion> { it.count }
+                        .thenByDescending { it.lastAtMs },
+                )
+                .take(limit)
+                .mapNotNull { pair -> byId[pair.seenId] }
+                .distinctBy { it.id }
+        }
         val counts = mutableMapOf<String, ConfusionCount>()
         file.cards.forEach { (id, card) ->
             card.history.forEach { event ->
@@ -1102,7 +1179,6 @@ class IosProgressStore(
                 )
             }
         }
-        val byId = characters.associateBy { it.id }
         return counts.entries
             .sortedWith(
                 compareByDescending<Map.Entry<String, ConfusionCount>> { it.value.count }
@@ -1114,10 +1190,20 @@ class IosProgressStore(
 
     private data class ConfusionCount(val count: Int, val lastAtMs: Long)
 
-    private fun forEachEvent(fromMs: Long?, toMs: Long, block: (IosReviewEvent) -> Unit) {
-        file.cards.values.forEach { card ->
+    private fun forEachEvent(
+        fromMs: Long?,
+        toMs: Long,
+        mode: StudyMode?,
+        block: (IosReviewEvent) -> Unit,
+    ) {
+        file.cards.forEach { (id, card) ->
+            if (!matchesMode(id, card, mode)) return@forEach
             card.history.forEach { event ->
-                if (inRange(event.atMs, fromMs, toMs)) block(event)
+                if (inRange(event.atMs, fromMs, toMs) &&
+                    (mode == null || eventMode(event, id, card) == mode)
+                ) {
+                    block(event)
+                }
             }
         }
     }

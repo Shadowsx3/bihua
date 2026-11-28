@@ -237,6 +237,10 @@ fun LearnScreen(
     onRemoveMeaningSynonym: (String, String) -> Unit = { _, _ -> },
     onlyAgainAndGood: Boolean = false,
     recognitionService: com.bassmd.bihua.ai.InkReader? = null,
+    /** The active course, used to turn a recognized glyph into a character id. */
+    courseCharacters: List<com.bassmd.bihua.content.CharacterEntry> = emptyList(),
+    /** Receives (seenId, wroteId) when recognition disagrees with the target. */
+    onConfusion: (String, String) -> Unit = { _, _ -> },
     onLoadWords: suspend (LearnItem, Boolean) -> List<com.bassmd.bihua.content.WordContext> = { _, _ -> emptyList() },
     onLoadVariants: suspend (String) -> Set<String> = { emptySet() },
     pinyinNumbers: Boolean = false,
@@ -484,6 +488,16 @@ fun LearnScreen(
                 )
                 if (askedIndex == index && askedRound == drawingRound) {
                     recognition = result
+                }
+                // A recognized glyph that differs from the target is real
+                // confusion evidence, exactly the pair PracticeScreen records.
+                val asked = items.getOrNull(askedIndex)
+                val writtenGlyph = result.candidates.firstOrNull()
+                if (asked != null && writtenGlyph != null && writtenGlyph != asked.character) {
+                    val read = courseCharacters.firstOrNull { it.character == writtenGlyph }
+                    if (read != null && read.id != asked.id) {
+                        runCatching { onConfusion(asked.id, read.id) }
+                    }
                 }
             } catch (cancel: CancellationException) {
                 throw cancel

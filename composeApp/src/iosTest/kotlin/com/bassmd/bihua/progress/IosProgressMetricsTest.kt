@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -202,6 +203,135 @@ class IosProgressMetricsTest {
     }
 
     @Test
+    fun realRecognitionPairsDriveConfusionsByCountAndLastSeen() {
+        val now = localNoon()
+        val a = entry(id = "SIMPLIFIED:U+672A", glyph = "未")
+        val b = entry(id = "SIMPLIFIED:U+672B", glyph = "末")
+        val c = entry(id = "SIMPLIFIED:U+571F", glyph = "土")
+        val d = entry(id = "SIMPLIFIED:U+58EB", glyph = "士")
+        val e = entry(id = "SIMPLIFIED:U+65E5", glyph = "日")
+        val f = entry(id = "SIMPLIFIED:U+66F0", glyph = "曰")
+
+        assertTrue(store.recordConfusion(a.id, b.id, now - 9_000))
+        assertTrue(store.recordConfusion(a.id, b.id, now - 8_000))
+        assertTrue(store.recordConfusion(c.id, d.id, now - 7_000))
+        assertTrue(store.recordConfusion(e.id, f.id, now - 6_000))
+        // A pair is not a confusion when the recognizer saw the same character.
+        assertEquals(false, store.recordConfusion(a.id, a.id, now))
+
+        val all = listOf(a, b, c, d, e, f)
+        assertEquals(
+            listOf(a.id, e.id, c.id),
+            store.topConfusions(all, limit = 12).map { it.id },
+        )
+        assertEquals(
+            listOf(a.id, e.id),
+            store.topConfusions(all, limit = 2).map { it.id },
+        )
+        // Count comes before recency: a second evidence for c ties a's count,
+        // and c is newer, so it moves to the front.
+        assertTrue(store.recordConfusion(c.id, d.id, now - 5_000))
+        assertEquals(
+            listOf(c.id, a.id, e.id),
+            store.topConfusions(all, limit = 12).map { it.id },
+        )
+    }
+
+    @Test
+    fun legacyAgainHistoryStaysVisibleUntilARealPairExists() {
+        val now = localNoon()
+        val a = entry(id = "SIMPLIFIED:U+672A", glyph = "未")
+        val b = entry(id = "SIMPLIFIED:U+672B", glyph = "末")
+        val legacy = IosProgressFile(
+            version = 2,
+            cards = mapOf(
+                a.id to IosCardState(
+                    id = a.id,
+                    mode = StudyMode.SIMPLIFIED.name,
+                    firstAtMs = now,
+                    lastAtMs = now,
+                    history = listOf(IosReviewEvent(atMs = now, grade = 1, task = "WRITE")),
+                ),
+            ),
+        )
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        assertTrue(store.importJson(json.encodeToString(IosProgressFile.serializer(), legacy)))
+
+        // No pair table yet: the Again review is the clearly-marked fallback.
+        assertEquals(listOf(a.id), store.topConfusions(listOf(a, b), limit = 12).map { it.id })
+
+        // Once a real pair exists the table is the only source, like Android.
+        assertTrue(store.recordConfusion(b.id, a.id, now))
+        assertEquals(listOf(b.id), store.topConfusions(listOf(a, b), limit = 12).map { it.id })
+    }
+
+    @Test
+    fun scopedMetricsNeverCountAnotherCourse() {
+        val settings = AppSettings()
+        val now = localNoon()
+        val sim = entry(id = "SIMPLIFIED:U+6C34", glyph = "水")
+        val jp = entry(id = "JAPANESE:U+6C34", glyph = "水", mode = StudyMode.JAPANESE)
+
+        store.grade(sim, grade = 3, settings = settings, task = "WRITE", elapsedMs = 1_000, strokes = 5, nowMs = now)
+        store.grade(sim, grade = 1, settings = settings, task = "WRITE", elapsedMs = 1_500, strokes = 4, nowMs = now + 1)
+        store.grade(jp, grade = 4, settings = settings, task = "MEANING", elapsedMs = 700, strokes = 0, nowMs = now + 2)
+
+        val from = now - 60_000
+        val to = now + 60_000
+        val chars = listOf(sim, jp)
+
+        val simMix = store.gradeMix(from, to, StudyMode.SIMPLIFIED)
+        assertEquals(1, simMix.again)
+        assertEquals(1, simMix.good)
+        assertEquals(2, simMix.total)
+        val jpMix = store.gradeMix(from, to, StudyMode.JAPANESE)
+        assertEquals(1, jpMix.easy)
+        assertEquals(1, jpMix.total)
+        assertEquals(3, store.gradeMix(from, to).total)
+
+        val simTasks = store.taskStats(from, to, StudyMode.SIMPLIFIED)
+        assertEquals(setOf("WRITE"), simTasks.keys)
+        assertEquals(2, simTasks.getValue("WRITE").reviews)
+        val jpTasks = store.taskStats(from, to, StudyMode.JAPANESE)
+        assertEquals(setOf("MEANING"), jpTasks.keys)
+        assertEquals(1, jpTasks.getValue("MEANING").reviews)
+
+        assertEquals(2_500L, store.practiceTimeMs(from, to, StudyMode.SIMPLIFIED))
+        assertEquals(700L, store.practiceTimeMs(from, to, StudyMode.JAPANESE))
+        assertEquals(9, store.writingPace(from, to, StudyMode.SIMPLIFIED)?.strokes)
+        assertEquals(2_500L, store.writingPace(from, to, StudyMode.SIMPLIFIED)?.elapsedMs)
+        assertEquals(null, store.writingPace(from, to, StudyMode.JAPANESE))
+
+        assertEquals(listOf(sim.id), store.reviewedInRange(chars, from, to, mode = StudyMode.SIMPLIFIED).map { it.id })
+        assertEquals(listOf(jp.id), store.reviewedInRange(chars, from, to, mode = StudyMode.JAPANESE).map { it.id })
+        assertEquals(listOf(sim.id), store.recentMistakes(chars, from, to, mode = StudyMode.SIMPLIFIED).map { it.id })
+        assertEquals(emptyList(), store.recentMistakes(chars, from, to, mode = StudyMode.JAPANESE).map { it.id })
+        assertEquals(listOf(sim.id), store.recentlyLearned(chars, from, to, mode = StudyMode.SIMPLIFIED).map { it.id })
+        assertEquals(listOf(jp.id), store.recentlyLearned(chars, from, to, mode = StudyMode.JAPANESE).map { it.id })
+    }
+
+    @Test
+    fun xpAndLevelAreCourseScoped() {
+        val settings = AppSettings()
+        val now = localNoon()
+        val sim = entry(id = "SIMPLIFIED:U+6C34", glyph = "水")
+        val jp = entry(id = "JAPANESE:U+6C34", glyph = "水", mode = StudyMode.JAPANESE)
+
+        store.grade(sim, grade = 3, settings = settings, nowMs = now)
+        store.grade(jp, grade = 4, settings = settings, nowMs = now)
+
+        val simXp = runBlocking { store.xpTotal(settings.dayStartHour, StudyMode.SIMPLIFIED) }
+        val jpXp = runBlocking { store.xpTotal(settings.dayStartHour, StudyMode.JAPANESE) }
+        val allXp = runBlocking { store.xpTotal(settings.dayStartHour) }
+
+        assertEquals(10, simXp) // 6 base + 4 first review
+        assertEquals(12, jpXp) // 8 base + 4 first review
+        assertEquals(22, allXp)
+        assertEquals(1, PlayerStats.forXp(simXp).level)
+        assertEquals(1, PlayerStats.forXp(jpXp).level)
+    }
+
+    @Test
     fun legacyDocumentsKeepReviewsAndGainTheirCourse() {
         val now = localNoon()
         val legacy = IosProgressFile(
@@ -238,6 +368,53 @@ class IosProgressMetricsTest {
             entry(id = "SIMPLIFIED:U+6C34", glyph = "水"),
             entry(id = "JAPANESE:U+6C34", glyph = "水", mode = StudyMode.JAPANESE),
         )), limit = 12).size)
+    }
+
+    @Test
+    fun oldJsonWithoutModeFieldsMigratesEveryEvent() {
+        val now = localNoon()
+        // A version-1 backup from before course scoping: no card mode, no event
+        // mode, and no confusions field at all.
+        val text = """
+            {
+              "version": 1,
+              "cards": {
+                "SIMPLIFIED:U+6C34": {
+                  "id": "SIMPLIFIED:U+6C34",
+                  "status": "REVIEW",
+                  "reps": 2,
+                  "firstAtMs": $now,
+                  "lastAtMs": $now,
+                  "history": [
+                    {"atMs": $now, "grade": 3, "task": "WRITE"},
+                    {"atMs": ${now + 1}, "grade": 1, "task": "WRITE"}
+                  ]
+                },
+                "TRADITIONAL:U+6C34": {
+                  "id": "TRADITIONAL:U+6C34",
+                  "status": "REVIEW",
+                  "reps": 1,
+                  "firstAtMs": ${now - 1_000},
+                  "lastAtMs": ${now - 1_000},
+                  "history": [
+                    {"atMs": ${now - 1_000}, "grade": 4, "task": "MEANING"}
+                  ]
+                }
+              }
+            }
+        """.trimIndent()
+
+        assertTrue(store.importJson(text))
+        assertEquals(3, store.totalReviews)
+        assertEquals(2, store.gradeMix(null, now + 60_000, StudyMode.SIMPLIFIED).total)
+        assertEquals(1, store.gradeMix(null, now + 60_000, StudyMode.TRADITIONAL).total)
+
+        // The migration writes the inferred course back into the document and
+        // keeps every review event.
+        val exported = store.exportJson()
+        assertTrue(exported.contains("\"mode\":\"SIMPLIFIED\""))
+        assertTrue(exported.contains("\"mode\":\"TRADITIONAL\""))
+        assertEquals(3, Regex("\"atMs\"").findAll(exported).count())
     }
 
     private fun localNoon(): Long {
