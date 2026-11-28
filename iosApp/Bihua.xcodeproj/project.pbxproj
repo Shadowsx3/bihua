@@ -13,6 +13,7 @@
 		28D46EEC689DADBFDF8BAC6D /* guide_04.json in Resources */ = {isa = PBXBuildFile; fileRef = 4057272350F0B0CE832BEC4E /* guide_04.json */; };
 		30B9F95E1A233F4571BC816B /* guide_14.json in Resources */ = {isa = PBXBuildFile; fileRef = 844149251D0D7BAAA4D921CF /* guide_14.json */; };
 		412AE50E12C080BC16842D20 /* guide_28.json in Resources */ = {isa = PBXBuildFile; fileRef = 43ED0E39E59A36C42432F7F7 /* guide_28.json */; };
+		A1B2C3D4E5F60718293A4B5C /* PdfSmokeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* PdfSmokeView.swift */; };
 		425B278A754E2C1D30A6664E /* guide_21.json in Resources */ = {isa = PBXBuildFile; fileRef = 8E8C63F04EC20D2DD32FD13D /* guide_21.json */; };
 		48724F787D07411149DCA698 /* content_traditional.json in Resources */ = {isa = PBXBuildFile; fileRef = B7F13160EFB76B885ECE52D8 /* content_traditional.json */; };
 		4C7265C4D41610CE2CE9F23D /* content_simplified.json in Resources */ = {isa = PBXBuildFile; fileRef = F51A9C1E7FF2C9C8C67283B3 /* content_simplified.json */; };
@@ -100,6 +101,7 @@
 		98616560CDCBDF3136510275 /* guide_22.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_22.json; sourceTree = "<group>"; };
 		9BD3D8ABFD0802DF656933F0 /* guide_08.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_08.json; sourceTree = "<group>"; };
 		9D49C06409696DC9BADD24C4 /* guide_12.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_12.json; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5D /* PdfSmokeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PdfSmokeView.swift; sourceTree = "<group>"; };
 		A5D98EC987E25B3EA1FB7001 /* guide_13.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = guide_13.json; sourceTree = "<group>"; };
 		B240B2D11D75A70540CD5CFD /* WorksheetPdfRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorksheetPdfRenderer.swift; sourceTree = "<group>"; };
 		B5F1FC04F37A2AA63702FBB4 /* BihuaUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BihuaUITests.swift; sourceTree = "<group>"; };
@@ -190,6 +192,7 @@
 				10ADA2B723EA595DE9DA3A85 /* BihuaApp.swift */,
 				5CB651110315480FC65479AF /* Info.plist */,
 				FDEA166DC5BEAB03D8075F9D /* InkRecognition.swift */,
+				A1B2C3D4E5F60718293A4B5D /* PdfSmokeView.swift */,
 				463142BDD076E8496F2F6DAB /* PrivacyInfo.xcprivacy */,
 				D2FD5BFFD12B18F6D9770E26 /* ProgressPdfRenderer.swift */,
 				1C40D2C9C8E2D79990C3A39E /* RootTabs.swift */,
@@ -389,6 +392,7 @@
 			files = (
 				D2112E265BEE9CD9FA758228 /* BihuaApp.swift in Sources */,
 				E5770537E532B5544EDA9337 /* InkRecognition.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* PdfSmokeView.swift in Sources */,
 				C58112C37F5E44D4EE368A0D /* ProgressPdfRenderer.swift in Sources */,
 				BB79D99DAB7D2383FD37F384 /* RootTabs.swift in Sources */,
 				986E73724D57C8FF0A419AFD /* RootView.swift in Sources */,

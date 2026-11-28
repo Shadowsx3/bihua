@@ -13,57 +13,6 @@ import androidx.core.graphics.PathParser
 import java.io.OutputStream
 import kotlin.math.min
 
-enum class WorksheetTemplate(val label: String) {
-    TRACE("Trace + write"),
-    TRACE_TWICE("Trace twice"),
-    COPY("Model + copy"),
-    MEMORY("Write from memory"),
-    ALTERNATE("Alternate"),
-    TRACE_ALL("Trace only"),
-}
-
-enum class WorksheetGrid(val label: String) {
-    MI_ZI("Mi zi ge"),
-    TIAN_ZI("Tian zi ge"),
-    BLANK("Plain boxes"),
-}
-
-enum class WorksheetPage(val label: String, val width: Int, val height: Int) {
-    A4("A4", 595, 842),
-    LETTER("Letter", 612, 792),
-}
-
-data class WorksheetStroke(
-    val points: List<Pair<Float, Float>> = emptyList(),
-    val pathData: String? = null,
-)
-
-data class WorksheetCharacter(
-    val character: String,
-    val reading: String,
-    val meaning: String,
-    val strokes: List<WorksheetStroke> = emptyList(),
-    val levelLabel: String = "",
-)
-
-data class WorksheetOptions(
-    val title: String,
-    val subtitle: String,
-    val characters: List<WorksheetCharacter>,
-    val template: WorksheetTemplate = WorksheetTemplate.TRACE,
-    val grid: WorksheetGrid = WorksheetGrid.MI_ZI,
-    val page: WorksheetPage = WorksheetPage.A4,
-    val cellsPerCharacter: Int = 6,
-    val charactersPerPage: Int = 6,
-    val showReading: Boolean = true,
-    val showMeaning: Boolean = true,
-    val showStrokeCount: Boolean = false,
-    val showLevel: Boolean = false,
-    val showNumbers: Boolean = true,
-    val includeCover: Boolean = true,
-    val studentName: String = "",
-)
-
 /**
  * A4 or Letter print template. Every page has a quiet header, generous writing
  * squares, a guided first box, and a footer. No colour is required to read it.
@@ -366,15 +315,15 @@ object WorksheetPdf {
             if (stroke.points.isNotEmpty()) {
                 val path = Path()
                 stroke.points.forEachIndexed { pointIndex, point ->
-                    val x = inner.left + point.first.coerceIn(0f, 1f) * inner.width()
-                    val y = inner.top + point.second.coerceIn(0f, 1f) * inner.height()
+                    val x = inner.left + point.x.coerceIn(0f, 1f) * inner.width()
+                    val y = inner.top + point.y.coerceIn(0f, 1f) * inner.height()
                     if (pointIndex == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 canvas.drawPath(path, guide)
                 if (options.showNumbers) {
                     val start = stroke.points.first()
-                    val nx = inner.left + start.first.coerceIn(0f, 1f) * inner.width()
-                    val ny = inner.top + start.second.coerceIn(0f, 1f) * inner.height()
+                    val nx = inner.left + start.x.coerceIn(0f, 1f) * inner.width()
+                    val ny = inner.top + start.y.coerceIn(0f, 1f) * inner.height()
                     val badge = paint(0f, PAPER).apply { alpha = 245 }
                     val ring = paint(1f, GUIDE).apply {
                         alpha = 190

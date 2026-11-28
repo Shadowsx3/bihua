@@ -26,8 +26,18 @@ final class BihuaUITests: XCTestCase {
             .firstMatch
     }
 
-    private func tabButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        let tab = app.tabBars.buttons[label]
+    /// Scrolls the current Compose list until the label is hittable. Chips
+    /// below the fold are common on the phone layout.
+    @discardableResult
+    private func scrollTo(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let target = app.staticTexts[label].firstMatch
+        for _ in 0..<14 where !target.isHittable {
+            app.swipeUp()
+        }
+        return target
+    }
+
+    private func tabButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {        let tab = app.tabBars.buttons[label]
         if tab.waitForExistence(timeout: 2) { return tab }
         let segmented = app.segmentedControls.buttons[label]
         if segmented.waitForExistence(timeout: 2) { return segmented }
@@ -1059,16 +1069,86 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Close"].exists)
     }
 
-    func testPracticeSheetOpensTheShareSheet() {
+    func testPracticeSheetBuildsAndSharesARealWorksheet() {
         let app = launch()
         tabButton(app, "Practice").tap()
         let sheetButton = containing(app, "Sheet")
         XCTAssertTrue(sheetButton.waitForExistence(timeout: 10))
         usleep(400_000)
         sheetButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Practice sheets"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Share"].exists)
+        XCTAssertTrue(app.buttons["Save to Files"].exists)
+
+        // A real source, a real template, and Letter paper all reach the
+        // renderer. Recent mistakes may be empty on a fresh install, so the
+        // source still falls back to course order instead of failing.
+        app.staticTexts["Recent mistakes"].firstMatch.tap()
+        scrollTo(app, "Model + copy").tap()
+        scrollTo(app, "Letter").tap()
+        for _ in 0..<16 where !app.buttons["Share"].isHittable {
+            app.swipeDown()
+        }
+        // A Compose list keeps decelerating after the last swipe; a tap that
+        // lands mid-fling is treated as a scroll and never reaches the button.
+        usleep(1_200_000)
+        app.buttons["Share"].tap()
+
         let sheet = app.sheets.firstMatch
         let activity = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10) || activity.waitForExistence(timeout: 2))
+        let airDrop = app.staticTexts["AirDrop"]
+        let copy = app.buttons["Copy"]
+        let appeared = sheet.waitForExistence(timeout: 60)
+            || activity.waitForExistence(timeout: 5)
+            || airDrop.waitForExistence(timeout: 5)
+            || copy.waitForExistence(timeout: 5)
+        if !appeared {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.lifetime = .keepAlways
+            add(shot)
+            print(app.debugDescription)
+        }
+        XCTAssertTrue(appeared, "the share sheet did not appear")
+    }
+
+    func testWorksheetSaveToFilesOpensTheDocumentPicker() {
+        let app = launch()
+        tabButton(app, "Practice").tap()
+        let sheetButton = containing(app, "Sheet")
+        XCTAssertTrue(sheetButton.waitForExistence(timeout: 10))
+        usleep(400_000)
+        sheetButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Practice sheets"].waitForExistence(timeout: 10))
+        app.buttons["Save to Files"].tap()
+        // UIDocumentPicker for export opens the Files browser. The stable
+        // shared affordances are the Save button and the Cancel/Close control.
+        let save = app.buttons["Save"]
+        let cancel = app.buttons["Cancel"]
+        let browse = app.buttons.matching(identifier: "BackButton").firstMatch
+        XCTAssertTrue(
+            save.waitForExistence(timeout: 20) || cancel.waitForExistence(timeout: 2) || browse.exists,
+            "the document picker did not appear"
+        )
+        if save.exists { save.tap() }
+        XCTAssertTrue(app.staticTexts["Practice sheets"].waitForExistence(timeout: 10))
+    }
+
+    func testPdfSmokeCoversProgressAndWorksheetSections() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-skip-onboarding", "-pdf-smoke"]
+        app.launch()
+        XCTAssertTrue(
+            app.staticTexts["PDF SMOKE progress pages=3"].waitForExistence(timeout: 30),
+            "the progress renderer should produce three pages"
+        )
+        XCTAssertTrue(app.staticTexts["PDF SMOKE progress text=ok"].exists)
+        XCTAssertTrue(
+            app.staticTexts["PDF SMOKE worksheet pages=4"].waitForExistence(timeout: 10),
+            "cover plus three practice pages"
+        )
+        XCTAssertTrue(app.staticTexts["PDF SMOKE worksheet text=ok"].exists)
     }
 
     func testProgressPdfOpensTheShareSheet() {

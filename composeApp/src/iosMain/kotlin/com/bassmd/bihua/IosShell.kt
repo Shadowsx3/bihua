@@ -78,11 +78,8 @@ import com.bassmd.bihua.platform.IosSpeech
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.progress.IosProgressStore
 import com.bassmd.bihua.progress.IosGradeUndo
-import com.bassmd.bihua.progress.PdfCharacter
-import com.bassmd.bihua.progress.PdfStat
 import com.bassmd.bihua.progress.ProgressPdfData
-import com.bassmd.bihua.progress.WorksheetPdfCharacter
-import com.bassmd.bihua.progress.WorksheetPdfData
+import com.bassmd.bihua.progress.progressPdfData
 import com.bassmd.bihua.progress.PlayerStats
 import com.bassmd.bihua.progress.ProgressRange
 import com.bassmd.bihua.progress.progressWindow
@@ -151,7 +148,6 @@ import com.bassmd.bihua.learn.LearnScreen
 import com.bassmd.bihua.learn.MnemonicStudioScreen
 import com.bassmd.bihua.learn.NoRecommender
 import com.bassmd.bihua.ui.StrokeOrderScreen
-import com.bassmd.bihua.ui.formatDuration
 import com.bassmd.bihua.ui.components.BihuaBackground
 import com.bassmd.bihua.ui.components.BihuaSnackbarHost
 import com.bassmd.bihua.ui.theme.BihuaTheme
@@ -530,25 +526,21 @@ fun IosRouteScreen(
         onRequestFilePicker()
     }
 
-    fun openWorksheet() {
-        val entries = decorated.orEmpty().take(12)
-        val data = WorksheetPdfData(
-            title = "Bihua practice sheet",
-            subtitle = "${mode.label} · write each character, then write it from memory.",
-            characters = entries.map { entry ->
-                WorksheetPdfCharacter(
-                    character = entry.character,
-                    reading = entry.reading,
-                    meaning = entry.meaning,
-                )
-            },
-        )
-        val text = kotlinx.serialization.json.Json { encodeDefaults = true }
-            .encodeToString(WorksheetPdfData.serializer(), data)
-        val name = "bihua-worksheet-tools.json"
-        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-            onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
+    if (routeId == "worksheet") {
+        val loaded = decorated
+        if (loaded == null) {
+            Themed(settings.themeMode) { Loading() }
+        } else {
+            IosWorksheetScreen(
+                mode = mode,
+                characters = loaded,
+                themeMode = settings.themeMode,
+                pinyinNumbers = settings.pinyinNumbers,
+                onRequestFilePicker = onRequestFilePicker,
+                onRender = onRenderWorksheetPdf,
+            )
         }
+        return
     }
 
     if (routeId == "report") {
@@ -1805,7 +1797,7 @@ fun IosRouteScreen(
                     },
                     onOpenWorksheet = {
                         showStudyTools = false
-                        openWorksheet()
+                        onPush("worksheet")
                     },
                     onDismiss = { showStudyTools = false },
                 )
@@ -1871,26 +1863,7 @@ fun IosRouteScreen(
                     onConfusion = { seen, wrote ->
                         IosDesk.progress.recordConfusion(seen, wrote)
                     },
-                    onWorksheetPdf = {
-                        val entries = loaded.orEmpty().take(12)
-                        val data = WorksheetPdfData(
-                            title = "Bihua practice sheet",
-                            subtitle = "${mode.label} · write each character, then write it from memory.",
-                            characters = entries.map { entry ->
-                                WorksheetPdfCharacter(
-                                    character = entry.character,
-                                    reading = entry.reading,
-                                    meaning = entry.meaning,
-                                )
-                            },
-                        )
-                        val text = kotlinx.serialization.json.Json { encodeDefaults = true }
-                            .encodeToString(WorksheetPdfData.serializer(), data)
-                        val name = "bihua-worksheet.json"
-                        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                            onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
-                        }
-                    },
+                    onWorksheetPdf = { onPush("worksheet") },
                 )
             }
             IosRoute.PROGRESS -> {
@@ -1973,11 +1946,6 @@ fun IosRouteScreen(
                 val averageInterval = remember(revision, chars) {
                     progress.averageInterval(chars)
                 }
-                val reviewTotal = remember(rangeActivity) { rangeActivity.sumOf { it.reviewed } }
-                val learnedTotal = remember(rangeActivity) { rangeActivity.sumOf { it.learned } }
-                val studyDayTotal = remember(rangeActivity) {
-                    rangeActivity.count { it.reviewed + it.learned > 0 }
-                }
                 ProgressScreen(
                     mode = mode,
                     characters = chars,
@@ -2012,40 +1980,26 @@ fun IosRouteScreen(
                     onOpenCharacter = { entry -> onPush("character/${entry.id}") },
                     onReview = { onPush("review") },
                     onExportPdf = {
-                        val reportCharacters = reviewedInRange
-                            .ifEmpty { recentlyLearned }
-                            .ifEmpty { chars.take(20) }
-                            .map { entry ->
-                                PdfCharacter(
-                                    character = entry.character,
-                                    reading = entry.reading,
-                                    meaning = entry.meaning,
-                                    status = entry.status.label,
-                                )
-                            }
-                        val stats = buildList {
-                            add(PdfStat("Range", window.label))
-                            add(PdfStat("Reviews", "$reviewTotal"))
-                            add(PdfStat("Learned", "$learnedTotal"))
-                            add(PdfStat("Known", "${chars.count { it.status == com.bassmd.bihua.content.StudyStatus.KNOWN }}"))
-                            add(PdfStat("Study days", "$studyDayTotal"))
-                            if (gradeMix.total > 0) {
-                                add(PdfStat("Pass rate", "${(gradeMix.passRate * 100).toInt()}%"))
-                            }
-                            if (averageInterval > 0f) {
-                                add(PdfStat("Average interval", "${averageInterval.toInt()} days"))
-                            }
-                            if (practiceTimeMs > 0L) {
-                                add(PdfStat("Practice time", formatDuration(practiceTimeMs)))
-                            }
-                            if (streakDays > 0) add(PdfStat("Streak", "$streakDays days"))
-                        }
-                        val data = ProgressPdfData(
-                            title = "Progress report",
-                            course = mode.label,
-                            generatedOn = progressToday.toString(),
-                            stats = stats,
-                            characters = reportCharacters,
+                        val data = progressPdfData(
+                            window = window,
+                            modeLabel = mode.label,
+                            profileName = "",
+                            generatedOn = progressToday,
+                            characters = chars,
+                            days = rangeActivity,
+                            history = history,
+                            gradeMix = gradeMix,
+                            averageInterval = averageInterval,
+                            practiceTimeMs = practiceTimeMs,
+                            streakDays = streakDays,
+                            writingPace = writingPace,
+                            previousWritingPace = previousWritingPace,
+                            taskStats = taskStats,
+                            memoryBuckets = memoryBuckets,
+                            touched = reviewedInRange,
+                            mistakes = mistakes,
+                            confusions = confusions,
+                            recentlyLearned = recentlyLearned,
                         )
                         val text = kotlinx.serialization.json.Json { encodeDefaults = true }
                             .encodeToString(ProgressPdfData.serializer(), data)
@@ -2165,27 +2119,7 @@ fun IosRouteScreen(
                             onSelectTab(IosRoute.HOME.id)
                         },
                         onOpenMnemonicPalace = { onPush("mnemonic") },
-                        onOpenWorksheet = loaded?.let { entries ->
-                            {
-                                val data = WorksheetPdfData(
-                                    title = "Bihua practice sheet",
-                                    subtitle = "${mode.label} · write each character, then write it from memory.",
-                                    characters = entries.take(12).map { entry ->
-                                        WorksheetPdfCharacter(
-                                            character = entry.character,
-                                            reading = entry.reading,
-                                            meaning = entry.meaning,
-                                        )
-                                    },
-                                )
-                                val text = kotlinx.serialization.json.Json { encodeDefaults = true }
-                                    .encodeToString(WorksheetPdfData.serializer(), data)
-                                val name = "bihua-worksheet-settings.json"
-                                if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                                    onRenderWorksheetPdf("${Services.current.files.filesDir}/$name")
-                                }
-                            }
-                        },
+                        onOpenWorksheet = loaded?.let { { onPush("worksheet") } },
                         onVacationEnded = { elapsed ->
                             IosDesk.progress.shiftDueDates(elapsed)
                         },
