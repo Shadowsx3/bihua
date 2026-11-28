@@ -1644,6 +1644,7 @@ fun IosRouteScreen(
                             compact = compact,
                         )
                     },
+                    bottomClearance = IosTabChrome.bottomClearance,
                 )
                     }
                 }
@@ -1782,6 +1783,7 @@ fun IosRouteScreen(
                         )
                     },
                     modifier = Modifier.padding(bottom = 8.dp),
+                    bottomClearance = IosTabChrome.bottomClearance,
                 )
             }
             IosRoute.PRACTICE -> {
@@ -2094,6 +2096,7 @@ fun IosRouteScreen(
                     initialSection = IosDesk.requestedSettingsSection,
                     onInitialSectionOpened = { IosDesk.requestedSettingsSection = null },
                     modifier = Modifier.padding(bottom = 8.dp),
+                    bottomClearance = IosTabChrome.bottomClearance,
                 )
                 if (showAcknowledgements) {
                     val info = Services.current.info

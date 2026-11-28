@@ -6,6 +6,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -119,6 +121,8 @@ fun CharactersOverviewScreen(
     allowFinger: Boolean = true,
     detailPane: (@Composable (entry: CharacterEntry, onSelectEntry: (CharacterEntry) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** Space the native shell reserves below the last row for the tab bar. */
+    bottomClearance: Dp = 0.dp,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(CharacterStatusFilter.ALL) }
@@ -179,6 +183,7 @@ fun CharactersOverviewScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
+                    bottomClearance = bottomClearance,
                 )
                 val selected = selectedId?.let { id -> characters.firstOrNull { it.id == id } }
                 if (selected != null) {
@@ -214,6 +219,7 @@ fun CharactersOverviewScreen(
                 onDrawSearch = { showDrawSearch = true },
                 recognitionService = recognitionService,
                 modifier = Modifier.fillMaxSize(),
+                bottomClearance = bottomClearance,
             )
         }
     }
@@ -313,50 +319,50 @@ private fun CharactersListPane(
     onDrawSearch: () -> Unit,
     recognitionService: com.bassmd.bihua.ai.InkReader?,
     modifier: Modifier = Modifier,
+    bottomClearance: Dp = 0.dp,
 ) {
     Column(modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier
-                        .weight(1f)
-                        .tourAnchor("characters.search"),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    placeholder = {
-                        val compactSearch = LocalDensity.current.fontScale > 1.3f
-                        Text(
-                            if (compactSearch) "Search" else "Search characters",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+            val searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
+                CappedFontScale(FIELD_TEXT_MAX_SCALE) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        modifier = fieldModifier
+                            .tourAnchor("characters.search")
+                            .fieldName("Search characters"),
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        placeholder = {
+                            Text(
+                                "Search characters",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { onQueryChange("") }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                                }
+                            } else if (recognitionService != null) {
+                                IconButton(onClick = onDrawSearch) {
+                                    Icon(
+                                        Icons.Rounded.Edit,
+                                        contentDescription = "Draw search",
+                                    )
+                                }
                             }
-                        } else if (recognitionService != null) {
-                            IconButton(onClick = onDrawSearch) {
-                                Icon(
-                                    Icons.Rounded.Edit,
-                                    contentDescription = "Draw search",
-                                )
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                )
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    )
+                }
+            }
+            val filterButton: @Composable () -> Unit = {
                 Surface(
                     onClick = onOpenFilters,
                     shape = CircleShape,
@@ -377,11 +383,7 @@ private fun CharactersListPane(
                     }
                 }
             }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            val chips: @Composable () -> Unit = {
                 CharacterStatusFilter.entries.forEach { item ->
                     FilterPill(
                         label = item.label,
@@ -391,6 +393,45 @@ private fun CharactersListPane(
                         horizontalPadding = 12.dp,
                         onClick = { onFilterChange(item) },
                     )
+                }
+            }
+            if (LocalDensity.current.fontScale > 1.3f) {
+                // At AX sizes the filter button used to squeeze the placeholder
+                // to "Search" and the five status chips wrapped into three rows.
+                // Give the field the full width and keep the chips on one
+                // horizontally scrollable line beside the button.
+                searchField(Modifier.fillMaxWidth())
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        chips()
+                    }
+                    filterButton()
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    searchField(Modifier.weight(1f))
+                    filterButton()
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    chips()
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -446,7 +487,7 @@ private fun CharactersListPane(
                 start = 20.dp,
                 end = 20.dp,
                 top = 8.dp,
-                bottom = 28.dp,
+                bottom = 28.dp + bottomClearance,
             ),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -87,6 +87,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterOrder
@@ -341,6 +342,8 @@ fun SettingsScreen(
     initialSection: String? = null,
     onInitialSectionOpened: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Space the native shell reserves below the last row for the tab bar. */
+    bottomClearance: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -516,16 +519,31 @@ fun SettingsScreen(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(
+            start = 20.dp,
+            end = 20.dp,
+            top = 8.dp,
+            bottom = 28.dp + bottomClearance,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             if (section == null) {
                 Column {
-                    Text("Settings", style = MaterialTheme.typography.headlineLarge, color = InkDark)
+                    Text(
+                        "Settings",
+                        style = cappedTextStyle(
+                            MaterialTheme.typography.headlineLarge,
+                            DISPLAY_TEXT_MAX_SCALE,
+                        ).wordBoundaryWrap(),
+                        color = InkDark,
+                    )
                     Text(
                         "Make Bihua yours. Changes save on this device.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = cappedTextStyle(
+                            MaterialTheme.typography.bodyMedium,
+                            DISPLAY_TEXT_MAX_SCALE,
+                        ).wordBoundaryWrap(),
                         color = InkSoft,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -549,7 +567,10 @@ fun SettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             section.label,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = cappedTextStyle(
+                                MaterialTheme.typography.headlineSmall,
+                                HEADING_TEXT_MAX_SCALE,
+                            ).wordBoundaryWrap(),
                             color = InkDark,
                         )
                         Text(
@@ -860,50 +881,52 @@ fun SettingsScreen(
 
 @Composable
 private fun SendReportRow(onClick: () -> Unit) {
-    SoftCard(
-        Modifier.fillMaxWidth(),
-        color = Sky.copy(alpha = 0.12f),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .semantics { contentDescription = "Open report composer" }
-                .clickable(onClick = onClick)
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    CappedFontScale(HEADING_TEXT_MAX_SCALE) {
+        SoftCard(
+            Modifier.fillMaxWidth(),
+            color = Sky.copy(alpha = 0.12f),
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Sky.copy(alpha = 0.9f),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .semantics { contentDescription = "Open report composer" }
+                    .clickable(onClick = onClick)
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Rounded.EditNote,
-                        contentDescription = null,
-                        tint = AccentInk,
-                        modifier = Modifier.size(22.dp),
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Sky.copy(alpha = 0.9f),
+                ) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.EditNote,
+                            contentDescription = null,
+                            tint = AccentInk,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Send a report",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = InkDark,
+                    )
+                    Text(
+                        "A bug, a content correction, or an idea. Preview it before you send.",
+                        style = MaterialTheme.typography.bodySmall.wordBoundaryWrap(),
+                        color = InkSoft,
                     )
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Send a report",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = InkDark,
-                )
-                Text(
-                    "A bug, a content correction, or an idea. Preview it before you send.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSoft,
+                Icon(
+                    Icons.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = InkSoft,
                 )
             }
-            Icon(
-                Icons.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = InkSoft,
-            )
         }
     }
 }
@@ -923,17 +946,21 @@ private fun SettingsHome(
             entry.keywords.contains(needle, ignoreCase = true)
     }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Search settings") },
-            leadingIcon = {
-                Icon(Icons.Rounded.Search, contentDescription = null, tint = InkSoft)
-            },
-            shape = RoundedCornerShape(18.dp),
-        )
+        CappedFontScale(FIELD_TEXT_MAX_SCALE) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fieldName("Search settings"),
+                singleLine = true,
+                placeholder = { Text("Search settings") },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Search, contentDescription = null, tint = InkSoft)
+                },
+                shape = RoundedCornerShape(18.dp),
+            )
+        }
         if (onOpenReport != null && needle.isEmpty()) {
             SendReportRow(onClick = onOpenReport)
         }
@@ -1057,7 +1084,11 @@ private fun SectionContent(
     onProfileChangeWeightProfile: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        message?.let { MessageLine(it) }
+        // Data renders the status inside its own card; showing the same
+        // sentence as a page banner duplicated the backup confirmation.
+        if (section != SettingsSection.DATA) {
+            message?.let { MessageLine(it) }
+        }
         when (section) {
             SettingsSection.PROFILE -> ProfileSection(profile, onProfileChange)
             SettingsSection.COURSE -> CourseSection(settings, onSettingsChange)

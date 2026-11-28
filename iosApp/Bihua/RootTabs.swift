@@ -3,6 +3,29 @@ import UIKit
 import UniformTypeIdentifiers
 import BihuaKit
 
+/// A navigation-bar control with the HIG's 44pt minimum even when the compact
+/// iOS 26 bar only reserves 36pt of height. Both the hit test and the
+/// accessibility frame grow around the glyph; the visual circle is unchanged.
+final class BihuaBarButton: UIButton {
+    private let minimumTarget: CGFloat = 44
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let dx = max(0, minimumTarget - bounds.width) / 2
+        let dy = max(0, minimumTarget - bounds.height) / 2
+        return bounds.insetBy(dx: -dx, dy: -dy).contains(point)
+    }
+
+    override var accessibilityFrame: CGRect {
+        get {
+            let frame = super.accessibilityFrame
+            let dx = max(0, minimumTarget - frame.width) / 2
+            let dy = max(0, minimumTarget - frame.height) / 2
+            return frame.insetBy(dx: -dx, dy: -dy)
+        }
+        set { super.accessibilityFrame = newValue }
+    }
+}
+
 /// Native chrome colours for the tab bar, navigation bars, and their bar-button
 /// items. The tint is dynamic so an initial dark launch already gets light
 /// glyphs before the shared theme reports back through `applyTheme`.
@@ -430,12 +453,28 @@ struct RootTabsView: UIViewControllerRepresentable {
             selectedImage: UIImage(systemName: icon)
         )
         if route == "characters" {
-            let dictionary = UIBarButtonItem(
-                image: UIImage(systemName: "character.book.closed.fill"),
-                primaryAction: UIAction { _ in onPush("dictionary") }
+            // A plain UIBarButtonItem image only reserves its 17pt glyph (36pt
+            // total in the accessibility tree). Give the Dictionary action a
+            // real 44×44pt custom view so the semantic and touch targets meet
+            // the HIG minimum.
+            let dictionaryButton = BihuaBarButton(type: .system)
+            dictionaryButton.translatesAutoresizingMaskIntoConstraints = false
+            dictionaryButton.setImage(
+                UIImage(systemName: "character.book.closed.fill"),
+                for: .normal
             )
+            dictionaryButton.tintColor = BihuaChrome.tint
+            dictionaryButton.accessibilityLabel = "Dictionary"
+            NSLayoutConstraint.activate([
+                dictionaryButton.widthAnchor.constraint(equalToConstant: 44),
+                dictionaryButton.heightAnchor.constraint(equalToConstant: 44),
+            ])
+            dictionaryButton.addAction(
+                UIAction { _ in onPush("dictionary") },
+                for: .touchUpInside
+            )
+            let dictionary = UIBarButtonItem(customView: dictionaryButton)
             dictionary.accessibilityLabel = "Dictionary"
-            dictionary.tintColor = BihuaChrome.tint
             screen.navigationItem.rightBarButtonItem = dictionary
         }
         return navigation
@@ -474,6 +513,7 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
     private var onboardingHidden = false
     private var immersiveHidden = false
     private var lastAppliedHidden: Bool?
+    private var lastReportedTabClearance: CGFloat = -1
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         (selectedViewController as? RootNavigationController)?.supportedInterfaceOrientations
@@ -601,6 +641,7 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
             return
         }
         let clearance = bounds.maxY - barFrame.minY
+        var contentExtra: CGFloat = 0
         for child in viewControllers ?? [] {
             let base: CGFloat
             if child.isViewLoaded {
@@ -612,16 +653,29 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
                 base = max(0, view.safeAreaInsets.bottom)
             }
             let extra = max(0, clearance - base)
+            contentExtra = max(contentExtra, extra)
             if abs(child.additionalSafeAreaInsets.bottom - extra) > 0.5 {
                 child.additionalSafeAreaInsets.bottom = extra
             }
         }
+        // Compose draws the scroll lists, and UIKit's additional safe area does
+        // not always reach WindowInsets.safeDrawing. Tell the shared screens how
+        // much is still covered; IosTabChrome feeds their content padding.
+        reportTabClearance(contentExtra)
+    }
+
+    private func reportTabClearance(_ extra: CGFloat) {
+        let value = extra > 0 ? extra + 8 : 0
+        guard abs(value - lastReportedTabClearance) > 0.5 else { return }
+        lastReportedTabClearance = value
+        IosTabChromeKt.setTabBarClearance(points: Double(value))
     }
 
     private func setBottomClearance(_ value: CGFloat) {
         for child in viewControllers ?? [] where child.additionalSafeAreaInsets.bottom != value {
             child.additionalSafeAreaInsets.bottom = value
         }
+        reportTabClearance(value)
     }
 
     /// The writing flow may ask for portrait or landscape; Auto leaves the

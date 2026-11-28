@@ -153,7 +153,9 @@ fun ReportComposerScreen(
                 minLines = 4,
                 maxLines = 8,
                 shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fieldName("Your words"),
             )
             if (kind == ReportKind.CONTENT) {
                 Spacer(Modifier.height(12.dp))
@@ -179,7 +181,9 @@ fun ReportComposerScreen(
                             label = { Text("Script") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldName("Script"),
                         )
                         OutlinedTextField(
                             value = character,
@@ -190,7 +194,9 @@ fun ReportComposerScreen(
                             label = { Text("Character or word") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldName("Character or word"),
                         )
                         OutlinedTextField(
                             value = correction,
@@ -202,7 +208,9 @@ fun ReportComposerScreen(
                             minLines = 2,
                             maxLines = 4,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fieldName("Expected correction"),
                         )
                     }
                 }
