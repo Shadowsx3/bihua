@@ -9,12 +9,12 @@ release checklist whenever the manifest, SDKs, or data flows change.
 - Package: `com.bassmd.bihua`
 - Version: `1.1.2` (`versionCode 23`)
 - Min SDK: 29 (Android 10)
-- Target SDK: 36 (Android 16)
+- Target SDK: 37
 - ABI: `arm64-v8a` only; Play accepts a 64-bit-only app.
 - Signed with the local release key (`keystore.properties`), never committed.
-- Upload artifact: `store/play-assets/upload-1.1.2/bihua-1.1.2.aab`
-  (SHA-256 `e66b5b85…`)
-- Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `1bcc530d…`)
+- Upload artifact: `store/play-assets/final-1.1.2/bihua-1.1.2.aab`
+  (SHA-256 `c7acfa3f…`)
+- Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `e6edfeb5…`)
 - Privacy policy: `https://shadowsx3.github.io/bihua/privacy.html`
 - Support: the GitHub repository and its issue tracker.
 
@@ -144,7 +144,7 @@ Bihua server.
   the grimoire use their wide spreads.”
 - Title, short description, full description, and screenshots match the
   current build. Do not claim features that are not in 1.1.2.
-- The screenshot set is in `store/play-assets/upload-1.1.2/` (local, gitignored):
+- The screenshot set is in `store/play-assets/ready-1.1.2/` (local, gitignored):
   eight phone cards, six captioned 7-inch and six captioned 10-inch tablet
   cards, seven fold cards, the feature graphic, and the icon. Progress and the
   report composer appear on phone, tablet, and fold.
@@ -154,7 +154,7 @@ Bihua server.
 
 ## Policy checks before upload
 
-- [ ] Target SDK 36 and versionCode 23.
+- [x] Target SDK 37 and versionCode 23.
 - [ ] `make check`, `make lint`, and the release journeys are green, including `offline-first-run`.
 - [ ] AAB is signed and the Play upload certificate matches the upload key.
 - [ ] No debug build, `android:debuggable`, test-only flag, or debug signing in
