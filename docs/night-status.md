@@ -42,3 +42,17 @@ No uploads or submissions. This is the working log for the morning hand-off.
 - Second App Store + Play reviewer pass on the final build.
 - Android widgets/sync smoke; iOS 18 / Android 17 evidence if runtimes exist.
 - Final AAB + archive prepared, not uploaded.
+
+## iOS signing blocker
+
+`scripts/ios-archive.sh` built the Release archive but export failed:
+
+```
+error: exportArchive No Accounts
+error: exportArchive No signing certificate "iOS Distribution" found
+```
+
+A valid Team Store provisioning profile for `com.bassmd.bihua` exists in Xcode,
+but its distribution private key is not in this keychain. An archive/IPA cannot
+be exported until the developer signs into Xcode with the distribution identity
+or supplies the App Store Connect issuer ID for the existing API key.
