@@ -7,26 +7,26 @@ Updated: 2026-11-26
 - **iOS release candidate:** 21/21 XCUITest journeys pass on iPhone 17 Pro and
   iPad Pro 13-inch; Android `make check`, lint, compliance, content check, and
   `make play-audit` are green.
-- **iOS archive:** resolved. Distribution certificate and App Store profile
-  were created through the App Store Connect API; TestFlight builds 1-5 and the
-  App Store submission are complete. The device build links the ML Kit
-  digital-ink pod; no widget and no App Group.
+- **iOS archive:** `build/ios/Bihua.xcarchive` builds and is signed with the
+  development certificate. No widget, no App Group, no ML Kit. IPA export stops
+  at `No Accounts` / no App Store profile, so TestFlight and upload still need
+  the Xcode account and distribution profile.
 - **Android 1.1.2:** AAB and release APK rebuilt from the final shared tree;
   versionCode 23, arm64-only, signed; AAB SHA-256
   `b7ecbc3a182af224e2538a226449df329445707e931725b2a10e810a9c7e26ae`.
 - **Docs:** privacy, support, App Privacy answers, age 13+, content rights,
-  screenshots, and the release runbook are current. Widgets, local sync,
-  foldables, and crash attachment are absent by design; the ML Kit reader,
-  spell quest, PDF, compare, worksheet PDF, and sounds are in the build.
+  screenshots, and the release runbook are current. Widgets and local sync are
+  absent by design; spell quest, PDF, compare, ML Kit reader, and sounds are
+  post-1.0.
 
 ## Status at 01:45 (2026-11-27)
 
 - **iOS 1.0 is feature-complete for the first review scope.** Onboarding,
   real content, persisted FSRS-7 progress, review, Characters, Dictionary,
   Practice, Word practice, stroke-order playback, Compare, Progress PDF,
-  worksheet PDF, spell quest and grimoire, Settings, study lists, speech,
-  sounds, reminders, and JSON backup export/import are working. Widgets, sync,
-  foldables, and crash attachment are deliberately out.
+  Settings, study lists, speech, sounds, reminders, and JSON backup
+  export/import are working. Widgets, sync, PDF, spell quest,
+  compare, the ML Kit reader, and sounds are deliberately out.
 - **Backup transfer works both ways**: Settings → Data exports a JSON file
   through the share sheet and imports it through the Files picker. The file
   carries settings, pet, and progress.
@@ -34,13 +34,12 @@ Updated: 2026-11-26
   grading and persistence, tabs, course/pet persistence, character detail and
   swipe-back, dictionary search, study lists, Start over, backup sheet/picker,
   Practice, landscape, Dynamic Type, and dark chrome.
-- **Privacy**: iOS App Privacy is Yes for ML Kit SDK Diagnostics, Identifiers,
-  and Usage Data, not linked and not tracking. The live policy matches.
-- **Parity**: the Android quest, lesson, practice, and word-practice screens now
-  run from commonMain on both clients; ML Kit recognition passed on an iPad.
+- **Privacy**: iOS App Privacy is Yes for ML Kit diagnostics and usage. The live
+  policy says that explicitly and still
+  declares Android ML Kit diagnostics separately.
 - **Next:** TestFlight internal pass, screenshots from the frozen build, then
-  submit. Remaining deferred work: widgets, local sync, foldables, and crash
-  attachment.
+  submit. Post-1.0: spell quest, PDF, compare, reader, and the remaining
+  Android-only report features.
 
 ## Status at 23:30 (2026-11-26)
 

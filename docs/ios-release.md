@@ -14,7 +14,7 @@ Nothing here uploads by itself; the upload is a separate, confirmed action.
    - User privacy choices: <https://shadowsx3.github.io/bihua/privacy.html#rights>
 5. App Store Connect:
    - **Data Collection:** “No, we do not collect data from this app.”
-   - **Age rating:** 16+ (mature glosses are off by default and gated).
+   - **Age rating:** 13+ (mature words and definitions are off by default and gated).
    - Privacy policy URL and choices URL above.
    - Screenshots from `.qa/ios/store/iPhone-17-Pro-Max/` and
      `.qa/ios/store/iPad-Pro-13-inch-M5/`, captured from the test build.

@@ -50,7 +50,7 @@ through ML Kit, not linked, not tracking, App Functionality + Analytics.
 4. **Required-reason reasons are internally consistent**: app and SDKs use the
    standard User Defaults, File Timestamp, Disk Space, and Boot Time reasons.
    Xcode accepted the archive; no missing-reason warning was emitted.
-5. **Data not collected:** no location, contacts, photos, audio, health,
+5. **No sensitive categories:** no location, contacts, photos, audio, health,
    financial, messages, browsing, or advertising data. No ATT prompt and no
    tracking domains.
 
