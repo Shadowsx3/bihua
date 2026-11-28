@@ -1134,6 +1134,8 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Write the word").waitForExistence(timeout: 10))
     }
 
+
+
     func testSpellQuestOpensTheRoad() {
         let app = launch(["-push", "quest"])
         XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))
