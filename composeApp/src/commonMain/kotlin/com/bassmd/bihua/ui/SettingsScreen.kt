@@ -167,6 +167,8 @@ data class SettingsActions(
     val knownList: SettingsKnownListHost? = null,
     /** False on iOS: a Pencil reports touch, but the shared brush keeps one width. */
     val supportsPressure: Boolean = true,
+    /** False on iPhone: only an iPad can pair an Apple Pencil. */
+    val supportsApplePencil: Boolean = true,
     /** False until iOS cards can be keyed by glyph group across scripts. */
     val supportsSharedGlyphs: Boolean = true,
     val weights: SettingsWeightHost? = null,
@@ -1081,6 +1083,7 @@ private fun SectionContent(
                 settings = settings,
                 onSettingsChange = onSettingsChange,
                 supportsPressure = actions.supportsPressure,
+                supportsApplePencil = actions.supportsApplePencil,
             )
             SettingsSection.DISPLAY -> DisplaySection(
                 settings = settings,
@@ -2135,6 +2138,7 @@ private fun WritingSection(
     settings: AppSettings,
     onSettingsChange: (AppSettings) -> Unit,
     supportsPressure: Boolean,
+    supportsApplePencil: Boolean,
 ) {
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
@@ -2163,6 +2167,35 @@ private fun WritingSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = InkSoft,
             )
+            if (supportsApplePencil) {
+                ToggleRow(
+                    title = "Allow finger drawing",
+                    detail = if (settings.allowFingerDrawing) {
+                        "Finger and Apple Pencil both draw. Keep it on for quick notes."
+                    } else {
+                        "Apple Pencil only. Finger touches do not draw."
+                    },
+                    checked = settings.allowFingerDrawing,
+                    onCheckedChange = { onSettingsChange(settings.copy(allowFingerDrawing = it)) },
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                ) {
+                    Text(
+                        "Draw with a finger",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = InkDark,
+                    )
+                    Text(
+                        "Always on. iPhone does not support Apple Pencil.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkSoft,
+                    )
+                }
+            }
             BrushSlider(
                 title = "Thinnest line",
                 value = settings.brush.minWidthDp,

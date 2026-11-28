@@ -350,8 +350,8 @@ Fixed:
 
 Still intentionally absent or outstanding:
 - [~] richer progress PDF/worksheet parity (agent running)
-- [ ] iPad Characters two-pane grid+detail (next UI batch)
-- [ ] onboarding pace/brush/recall/share-progress pages (next UI batch)
+- [x] iPad Characters two-pane grid+detail (`feat/tablet-onboarding`; tile selection updates the right pane, filters fall back to the first result)
+- [x] onboarding pace/brush/recall/share-progress pages (`feat/tablet-onboarding`; every choice persists before Home)
 - [ ] quest ambient soundscape (audio batch)
 - [ ] visible Settings/Home model status with progress/retry (audio/settings batch)
 - Apple Pencil pressure

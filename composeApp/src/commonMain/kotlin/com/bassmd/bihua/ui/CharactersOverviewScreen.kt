@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,9 +103,11 @@ import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Sky
 
 /**
- * The first shared Characters pass for iOS: the real grid, search, and status
- * filters over the shared content model. The full Android detail (notes,
- * mnemonics, history, synonyms) arrives with the shared progress store.
+ * The shared Characters screen. On a phone the grid pushes the detail page; on
+ * an iPad-sized window the same screen keeps the grid on the left and the
+ * selected character on the right, like Android's tablet layout. The detail
+ * itself is supplied by the caller so the iOS shell can keep its real note,
+ * mnemonic, history, and tool actions.
  */
 @Composable
 fun CharactersOverviewScreen(
@@ -113,6 +117,7 @@ fun CharactersOverviewScreen(
     recognitionService: com.bassmd.bihua.ai.InkReader? = null,
     brush: com.bassmd.bihua.settings.BrushConfig = com.bassmd.bihua.settings.BrushConfig(),
     allowFinger: Boolean = true,
+    detailPane: (@Composable (entry: CharacterEntry, onSelectEntry: (CharacterEntry) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -122,6 +127,7 @@ fun CharactersOverviewScreen(
     var frequencyLimit by rememberSaveable { mutableStateOf<Int?>(null) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showDrawSearch by rememberSaveable { mutableStateOf(false) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val levels = remember(characters) {
         characters.map { it.levelLabel.ifBlank { "Level ${it.level}" } }.distinct()
     }
@@ -136,174 +142,79 @@ fun CharactersOverviewScreen(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // iPad portrait and landscape clear both thresholds. iPhone landscape
+        // is wide but short, and must keep the pushed phone detail.
+        val wide = detailPane != null && maxWidth >= 700.dp && maxHeight >= 600.dp
+        // Keep the open card while it is still in the result set. A filter or
+        // search that hides it falls back to the first result, so the right
+        // pane never shows a character the learner just filtered away. The
+        // effect follows the result set, not the selection: tapping a component
+        // can still open a character outside the current filter, as on Android.
+        LaunchedEffect(wide, filtered) {
+            if (!wide) return@LaunchedEffect
+            if (filtered.isEmpty()) {
+                selectedId = null
+            } else if (selectedId == null || filtered.none { it.id == selectedId }) {
+                selectedId = filtered.first().id
+            }
+        }
+        if (wide) {
+            Row(Modifier.fillMaxSize()) {
+                CharactersListPane(
+                    characters = characters,
+                    filtered = filtered,
+                    query = query,
+                    onQueryChange = { query = it },
+                    filter = filter,
+                    onFilterChange = { filter = it },
+                    levelFilter = levelFilter,
+                    frequencyLimit = frequencyLimit,
+                    writingOnly = writingOnly,
+                    selectedId = selectedId,
+                    onSelect = { entry -> selectedId = entry.id },
+                    onOpenFilters = { showFilters = true },
+                    onDrawSearch = { showDrawSearch = true },
+                    recognitionService = recognitionService,
                     modifier = Modifier
                         .weight(1f)
-                        .tourAnchor("characters.search"),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    placeholder = {
-                        val compactSearch = LocalDensity.current.fontScale > 1.3f
-                        Text(
-                            if (compactSearch) "Search" else "Search characters",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                            }
-                        } else if (recognitionService != null) {
-                            IconButton(onClick = { showDrawSearch = true }) {
-                                Icon(
-                                    androidx.compose.material.icons.Icons.Rounded.Edit,
-                                    contentDescription = "Draw search",
-                                )
-                            }
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        .fillMaxHeight(),
                 )
-                Surface(
-                    onClick = { showFilters = true },
-                    shape = CircleShape,
-                    color = if (levelFilter != null || writingOnly) Mint.copy(alpha = 0.28f) else PaperWarm,
-                    border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.16f)),
-                    modifier = Modifier.size(52.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Rounded.FilterList,
-                            contentDescription = "Filters",
-                            tint = InkDark,
-                        )
-                    }
-                }
-            }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CharacterStatusFilter.entries.forEach { item ->
-                    FilterPill(
-                        label = item.label,
-                        selected = filter == item,
-                        accent = Mint,
-                        selectedFill = Mint.copy(alpha = 0.28f),
-                        horizontalPadding = 12.dp,
-                        onClick = { filter = item },
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${filtered.size} of ${characters.size} characters",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = InkSoft,
-                    modifier = Modifier.weight(1f),
-                )
-                if (levelFilter != null || writingOnly || frequencyLimit != null) {
-                    Text(
-                        listOfNotNull(
-                            levelFilter,
-                            frequencyLimit?.let { "Top $it" },
-                            "Writing set".takeIf { writingOnly },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkSoft,
-                    )
-                }
-            }
-        }
-        if (filtered.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text("Nothing matches that filter.", style = MaterialTheme.typography.titleMedium, color = InkDark)
-                Text(
-                    "Try another status or search.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = InkSoft,
-                )
-            }
-            return
-        }
-        val groups = remember(filtered) {
-            val grouped = LinkedHashMap<String, MutableList<CharacterEntry>>()
-            filtered.forEach { entry ->
-                val label = entry.levelLabel.ifBlank { "Level ${entry.level}" }
-                grouped.getOrPut(label) { mutableListOf() }.add(entry)
-            }
-            grouped.toList()
-        }
-        val showHeaders = query.isBlank() && groups.size > 1
-        var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(88.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 8.dp,
-                bottom = 28.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (!showHeaders) {
-                items(filtered, key = { it.id }) { entry ->
-                    CharacterCard(entry = entry, onClick = { onOpen(entry) })
-                }
-            } else {
-                groups.forEach { (label, group) ->
-                    val isCollapsed = label in collapsed
-                    item(
-                        key = "level:$label",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        LevelHeader(
-                            label = label,
-                            count = group.size,
-                            collapsed = isCollapsed,
-                            onToggle = {
-                                collapsed = if (isCollapsed) {
-                                    collapsed - label
-                                } else {
-                                    collapsed + label
-                                }
+                val selected = selectedId?.let { id -> characters.firstOrNull { it.id == id } }
+                if (selected != null) {
+                    Box(
+                        modifier = Modifier
+                            .width(390.dp)
+                            .fillMaxHeight()
+                            .padding(start = 4.dp)
+                            .semantics {
+                                contentDescription = "Character detail for ${selected.character}"
                             },
-                        )
-                    }
-                    if (!isCollapsed) {
-                        items(group, key = { it.id }) { entry ->
-                            CharacterCard(
-                                entry = entry,
-                                showLevel = false,
-                                onClick = { onOpen(entry) },
-                            )
+                    ) {
+                        androidx.compose.runtime.key(selected.id) {
+                            detailPane(selected) { next -> selectedId = next.id }
                         }
                     }
                 }
             }
+        } else {
+            CharactersListPane(
+                characters = characters,
+                filtered = filtered,
+                query = query,
+                onQueryChange = { query = it },
+                filter = filter,
+                onFilterChange = { filter = it },
+                levelFilter = levelFilter,
+                frequencyLimit = frequencyLimit,
+                writingOnly = writingOnly,
+                selectedId = null,
+                onSelect = onOpen,
+                onOpenFilters = { showFilters = true },
+                onDrawSearch = { showDrawSearch = true },
+                recognitionService = recognitionService,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 
@@ -386,6 +297,205 @@ fun CharactersOverviewScreen(
 
 
 @Composable
+private fun CharactersListPane(
+    characters: List<CharacterEntry>,
+    filtered: List<CharacterEntry>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    filter: CharacterStatusFilter,
+    onFilterChange: (CharacterStatusFilter) -> Unit,
+    levelFilter: String?,
+    frequencyLimit: Int?,
+    writingOnly: Boolean,
+    selectedId: String?,
+    onSelect: (CharacterEntry) -> Unit,
+    onOpenFilters: () -> Unit,
+    onDrawSearch: () -> Unit,
+    recognitionService: com.bassmd.bihua.ai.InkReader?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier
+                        .weight(1f)
+                        .tourAnchor("characters.search"),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    placeholder = {
+                        val compactSearch = LocalDensity.current.fontScale > 1.3f
+                        Text(
+                            if (compactSearch) "Search" else "Search characters",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            }
+                        } else if (recognitionService != null) {
+                            IconButton(onClick = onDrawSearch) {
+                                Icon(
+                                    Icons.Rounded.Edit,
+                                    contentDescription = "Draw search",
+                                )
+                            }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                )
+                Surface(
+                    onClick = onOpenFilters,
+                    shape = CircleShape,
+                    color = if (levelFilter != null || writingOnly || frequencyLimit != null) {
+                        Mint.copy(alpha = 0.28f)
+                    } else {
+                        PaperWarm
+                    },
+                    border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.16f)),
+                    modifier = Modifier.size(52.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.FilterList,
+                            contentDescription = "Filters",
+                            tint = InkDark,
+                        )
+                    }
+                }
+            }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CharacterStatusFilter.entries.forEach { item ->
+                    FilterPill(
+                        label = item.label,
+                        selected = filter == item,
+                        accent = Mint,
+                        selectedFill = Mint.copy(alpha = 0.28f),
+                        horizontalPadding = 12.dp,
+                        onClick = { onFilterChange(item) },
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${filtered.size} of ${characters.size} characters",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
+                    modifier = Modifier.weight(1f),
+                )
+                if (levelFilter != null || writingOnly || frequencyLimit != null) {
+                    Text(
+                        listOfNotNull(
+                            levelFilter,
+                            frequencyLimit?.let { "Top $it" },
+                            "Writing set".takeIf { writingOnly },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = InkSoft,
+                    )
+                }
+            }
+        }
+        if (filtered.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Nothing matches that filter.", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                Text(
+                    "Try another status or search.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
+                )
+            }
+            return
+        }
+        val groups = remember(filtered) {
+            val grouped = LinkedHashMap<String, MutableList<CharacterEntry>>()
+            filtered.forEach { entry ->
+                val label = entry.levelLabel.ifBlank { "Level ${entry.level}" }
+                grouped.getOrPut(label) { mutableListOf() }.add(entry)
+            }
+            grouped.toList()
+        }
+        val showHeaders = query.isBlank() && groups.size > 1
+        var collapsed by rememberSaveable { mutableStateOf(emptySet<String>()) }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(88.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 8.dp,
+                bottom = 28.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!showHeaders) {
+                items(filtered, key = { it.id }) { entry ->
+                    CharacterCard(
+                        entry = entry,
+                        selected = entry.id == selectedId,
+                        onClick = { onSelect(entry) },
+                    )
+                }
+            } else {
+                groups.forEach { (label, group) ->
+                    val isCollapsed = label in collapsed
+                    item(
+                        key = "level:$label",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        LevelHeader(
+                            label = label,
+                            count = group.size,
+                            collapsed = isCollapsed,
+                            onToggle = {
+                                collapsed = if (isCollapsed) {
+                                    collapsed - label
+                                } else {
+                                    collapsed + label
+                                }
+                            },
+                        )
+                    }
+                    if (!isCollapsed) {
+                        items(group, key = { it.id }) { entry ->
+                            CharacterCard(
+                                entry = entry,
+                                showLevel = false,
+                                selected = entry.id == selectedId,
+                                onClick = { onSelect(entry) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LevelHeader(
     label: String,
     count: Int,
@@ -430,6 +540,7 @@ private fun LevelHeader(
 private fun CharacterCard(
     entry: CharacterEntry,
     showLevel: Boolean = true,
+    selected: Boolean = false,
     onClick: () -> Unit,
 ) {
     val reading = Pinyin.display(entry.reading, entry.mode, numbers = false)
@@ -453,8 +564,11 @@ private fun CharacterCard(
                 }
             },
         shape = RoundedCornerShape(20.dp),
-        color = PaperWarm,
-        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.12f)),
+        color = if (selected) Sky.copy(alpha = 0.40f) else PaperWarm,
+        border = BorderStroke(
+            1.dp,
+            if (selected) Sky else InkSoft.copy(alpha = 0.12f),
+        ),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
