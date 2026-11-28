@@ -180,3 +180,21 @@ version in the “Ready to Submit” state until the developer approves submissi
   marketing URLs, 14 screenshots, product-page header, search-results asset,
   review notes, no sign-in, and build 5 valid.
 - The app will not go live on approval because the release is manual.
+
+## Post-submission fixes — queued for 1.0.1
+
+App Store 1.0 (build 5) is frozen in review. These fixes are for the next
+update, not a new submission:
+
+- **Spell quest Cast** now enters the busy state before the recognition
+  coroutine starts, disables Cast and Undo/Clear, and shows a spinner plus
+  “Reading your ink…”. A second tap cannot start a second cast.
+- **Lesson “Next”** has the same 350 ms guard as the grade row, so a double tap
+  cannot skip the trace step.
+- **All iOS back/close buttons** share a 400 ms pop guard, so a double tap
+  cannot pop the page underneath.
+- **iOS native chrome** (tab bar, navigation bars, iPad sidebar, back chevrons)
+  now resolves its tint against the chosen app theme rather than the system
+  trait, verified with app-light/system-dark and app-dark/system-light.
+- Audited other async actions: word-practice check, quest Walk on, and lesson
+  grades already had guards; Android bottom bar icons were verified in dark.
