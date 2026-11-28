@@ -169,3 +169,14 @@ version in the “Ready to Submit” state until the developer approves submissi
 
 - Build 5 (`f7e0b627-d36e-4066-b497-7f06983072be`) is VALID and attached to
   version 1.0; it includes the Paper check back-arrow fix.
+
+## App Store submission — 28 Nov 19:13 UTC
+
+- Version 1.0, build 5 (`f7e0b627-d36e-4066-b497-7f06983072be`), manual release.
+- Review submission `641800e4-28f5-40e6-859b-6fff8e4f9cf5`, state
+  **WAITING_FOR_REVIEW**.
+- Before submitting: name/SKU, Education category, 12+/13+ rating, third-party
+  content rights, privacy policy URL, privacy choices URL (added), support and
+  marketing URLs, 14 screenshots, product-page header, search-results asset,
+  review notes, no sign-in, and build 5 valid.
+- The app will not go live on approval because the release is manual.
