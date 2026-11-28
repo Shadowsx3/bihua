@@ -20,6 +20,18 @@ Source renders: `store/appstore-assets/final-1.0/{iphone,ipad}/`. They are
 composed from real captures with the warm caption band from
 `store/marketing/cards-store.html`; every file is flat RGB with no alpha.
 
+## Product page header and search results
+
+| Placement | API type | Size | Source |
+|---|---|---|---|
+| Product page header | `PRODUCT_PAGE_HEADER_ASSET` | 3840 × 1646 (21:9) | `store/marketing/store-creative.html` |
+| Search results | `APP_STORE_SEARCH_RESULTS_ASSET` | 2880 × 1920 (3:2) | same page, `?layout=vertical` |
+
+Both were uploaded to Asset Library as `CREATIVE_ASSETS`, processed to
+`PREPARE_FOR_SUBMISSION`, and placed on the en-US localization; the placements
+are `ACTIVE` and travel with version 1.0 when it is submitted. Key artwork
+(mascot, wordmark, headline) sits inside the documented safe areas.
+
 ## Re-upload
 
 1. Re-render the captioned cards (Chrome, window size equals the slot size).

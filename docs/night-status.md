@@ -123,3 +123,20 @@ version in the “Ready to Submit” state until the developer approves submissi
 - Play AAB `5d44979b…`, versionCode 23, target 37, signed; re-cut after the
   status-bar, quest-strip, and gift fixes. Landing APK `02853317…`.
 - No App Store review submission and no Play review submission.
+
+
+## Navigation, iPad layout, and metadata — 28 Nov, evening
+
+- One back control per page on iOS. Paper check, word practice, drawing drill,
+  and the mnemonic studio hide the native bar and use their own back/close.
+  Compare now draws its own back and close; the native bar is hidden. Practice
+  keeps the native back but drops the duplicated title. Report keeps the native
+  title and back plus its own Cancel.
+- The lesson/review route is no longer capped at 900dp, so the iPad spread fills
+  the canvas instead of leaving a hard paper edge inside the decorated
+  background.
+- The quest gate copy no longer changes when the ink-model check resolves; the
+  intro renders once and stays put.
+- App Store Connect: copyright set to “© 2026 Jose Manuel Buslon”, release type
+  set to manual, build 1.0 (2) attached, and both creative assets uploaded —
+  product page header 3840×1646 and search results 2880×1920, placed `ACTIVE`.
