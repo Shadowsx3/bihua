@@ -349,10 +349,10 @@ Fixed:
 - dead quest branch removed
 
 Still intentionally absent or outstanding:
-- richer progress PDF/worksheet parity
-- iPad Characters two-pane grid+detail
-- onboarding pace/brush/recall/share-progress pages
-- quest ambient soundscape
-- visible Settings/Home model status with progress/retry
+- [~] richer progress PDF/worksheet parity (agent running)
+- [ ] iPad Characters two-pane grid+detail (next UI batch)
+- [ ] onboarding pace/brush/recall/share-progress pages (next UI batch)
+- [ ] quest ambient soundscape (audio batch)
+- [ ] visible Settings/Home model status with progress/retry (audio/settings batch)
 - Apple Pencil pressure
 - Rate row (blocked by the App Store record)
