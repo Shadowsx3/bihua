@@ -47,7 +47,7 @@ if [ -f "$APK" ]; then
   SDK="$(printf '%s\n' "$BADGING_FULL" | sed -n "s/.*targetSdkVersion:'\([^']*\)'.*/\1/p" | head -1)"
   [ -n "$CODE" ] && ok "Android versionCode $CODE" || bad "Android versionCode missing"
   [ -n "$NAME" ] && ok "Android versionName $NAME" || bad "Android versionName missing"
-  [ "$SDK" = "36" ] && ok "Android targetSdk 36" || bad "Android targetSdk ${SDK:-missing}"
+  [ "$SDK" = "37" ] && ok "Android targetSdk 37" || bad "Android targetSdk ${SDK:-missing} (expected 37)"
 
   ALLOWED="android.permission.INTERNET
 android.permission.ACCESS_NETWORK_STATE
