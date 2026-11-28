@@ -71,3 +71,52 @@ uploaded:
 
 Wait for processing, then install via TestFlight/internal testers and keep the
 version in the “Ready to Submit” state until the developer approves submission.
+
+## Second store passes and final polish — 28 Nov, afternoon
+
+### Reviewers
+
+- App Store pass 2: 2 P0 / 2 P1 / 10 P2 (`docs/appstore-review-findings-pass2.md`).
+  Closed: Release archive/IPA, screenshot alpha, iPad detail error, privacy
+  evidence. Design P2s (Characters chrome, AX5 chips, iPad Settings, iPad Home)
+  fixed in `feat/ipad-design` and merged.
+- Play pass 2: 0 P0 / 2 P1 (release collateral) / 2 P2
+  (`docs/play-review-findings-pass2.md`). Closed both P1s: target-37 AAB rebuilt
+  and staged in `store/play-assets/final-1.1.2/`, runbook and screenshots pointed
+  at the final set with refreshed hashes.
+
+### App fixes after the passes
+
+- Android: window follows the current paper, so a theme-changing backup import
+  no longer leaves white bar icons on cream (`0c238ef`). Spell-quest night strip
+  painted behind the system bars; the light-theme quest no longer shows a cream
+  band with white icons (`f17644c`).
+- iOS spell quest: a grimoire gift starts drawing at once. The faint full
+  character flash and the pre-roll scan/veil are gone; the circle stays empty
+  until the first stroke (`76cc41a`). iPadOS 26 glass tab platter is hidden with
+  the tab bar so it cannot linger over the quest intro.
+- iOS: design pass — Characters root owns its title and a 44pt Dictionary,
+  AX5 chips never collide with Filters, iPad sidebar keeps all five
+  destinations visible at 810pt, iPad Home fills the canvas (`04a6a9f`).
+
+### Evidence
+
+- iPhone 17 Pro full UI suite on `e150f25`: 73 passed, 0 failed, 4 skipped
+  (all 77 executed).
+- iPad full suite on the suite build: 78 executed, 76 passed, 2 failed. Both
+  re-ran green on the final build after the tab-chrome and gift fixes
+  (`testCharacterDetailBottomClearsTheFloatingTabBar`,
+  `testGiftFinishesDrawingItsGuide`).
+- Android + iOS unit suites green; `make play-audit` target 37 green;
+  `scripts/verify-store-assets.sh` green.
+- App Store gallery replaced with 7 captioned cards per size, all `COMPLETE`
+  (`docs/appstore-connect-assets.md`).
+- Play: 7 captioned phone cards, 5 captioned tablet cards, 3 fold captures,
+  refreshed 1024×500 feature graphic and 512 icon.
+
+### Artifacts
+
+- TestFlight build 1.0 (1): `150b8498-d248-41ab-9f31-742b8f01c5a5`, valid.
+- Build 2: archived from this tree for the quest/design fixes.
+- Play AAB `cab7ab2b…`, versionCode 23, target 37, signed.
+- No App Store review submission and no Play review submission.
