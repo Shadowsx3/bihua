@@ -6,7 +6,7 @@ struct WorksheetPdfResult {
 }
 
 /// Draws the A4/Letter practice worksheet from the shared `WorksheetOptions`
-/// JSON. The sheet layout follows the Android renderer: a quiet cover, generous
+/// JSON. The sheet layout follows the practice-sheet renderer: a quiet cover, generous
 /// writing boxes, one guided model per template, and a page footer.
 enum WorksheetPdfRenderer {
     private static let margin: CGFloat = 40
