@@ -183,3 +183,14 @@ dark, and AX3 (`accessibility-extra-large`).
   Not shown in these captures (the bar was hidden on the iPad root), so the
   ratio still needs a dedicated capture.
 
+
+## Fixed — full-suite batch (28 Nov 2026)
+
+- **VIS-18 P1 — iPad writing stroke popped the practice page.** iPadOS 26's
+  parallax back pan started anywhere over the canvas. The navigation controller
+  now edge-guards every pan on its view. Evidence:
+  `.qa/full-suite/practice-ipad3.log`, `testPracticeCheckShowsMeaningAndARealExample`.
+- **VIS-19 P2 — iPad dark selected tab label was nearly invisible.** The top
+  bar is not a `UITabBar`; the controller view tint now carries the dynamic ink.
+  Evidence: `.qa/full-suite/ipad-settings-dark-tabs.png` (before) and
+  `ipad-settings-dark-tabs2.png` (after).
