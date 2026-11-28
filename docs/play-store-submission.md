@@ -79,12 +79,9 @@ Bihua server.
   connection; it is not relayed through the internet.
 - **Encrypted in transit:** yes for model downloads and local sync (TLS with a
   per-session certificate pin).
-- **Data deletion:** there is no account and no server profile. Settings → Data
-  → Start over clears cards, reviews, XP, word-practice entries, and confusion
-  records but keeps notes, study lists, hooks, reasons, and settings. Clearing
-  app storage or uninstalling removes everything, including downloaded models
-  and local crash files. Exported backups are deleted wherever the learner saved
-  them. There is nothing for the developer to delete on a server.
+- **Data deletion:** there is no account and no server profile. The learner can
+  clear progress in Settings, clear app storage in Android, or delete exported
+  backups. There is nothing for the developer to delete on a server.
 - **Android backup:** disabled in the manifest (`allowBackup="false"` plus
   exclusion rules for every data domain). Progress, notes, profile, models, and
   crash files are not copied into Google backup or OS migration. The app's own
@@ -94,7 +91,7 @@ Bihua server.
   reviews it, and taps Send or Copy. That opens Android's share sheet; it
   is not a developer crash service and is not automatic. Local crash files are
   excluded from backups and settings sync.
-- **Handwriting recognition is on-device:** it is used for grading
+- **Data collection is optional:** handwriting recognition is used for grading
   hints, never to press the grade button. The learner can grade without it.
 - The reading model is a one-time download from Google Play services. It may
   use mobile data on a new install; after that it runs offline. No learner text
@@ -102,7 +99,7 @@ Bihua server.
 
 ## Content rating and audience
 
-- Target audience: **13+**. The app is not designed for children under 13 and
+- Target audience: **16+**. The app is not designed for children under 16 and
   has no child-directed ads, purchases, or social features.
 - Content rating questionnaire: learning tool; no graphic violence or
   depictions, no user-generated public content, no gambling. Fantasy vocabulary
@@ -112,7 +109,7 @@ Bihua server.
   appropriate language category in the IARC questionnaire; do not select
   "Everyone" just because the toggle is off. The default experience is
   non-mature, and the opt-in is behind a confirmation dialog.
-- The app is **13+**. Do not opt into the Families program.
+- The app is **16+**. Do not opt into the Families program.
 - No ads, no in-app purchases, no subscriptions, no loot boxes.
 - No user-to-user chat, public profiles, or content sharing. Study lists and
   backups stay local or go to the learner's own file provider.
@@ -147,19 +144,17 @@ Bihua server.
   the grimoire use their wide spreads.”
 - Title, short description, full description, and screenshots match the
   current build. Do not claim features that are not in 1.1.2.
-- Canonical copy is `store/listing.md`; paste `store/short-description.txt`
-  (71 characters) and `store/full-description.txt` (2,877 characters). The
-  tracked record and five tags are in `docs/play-listing.md`.
-- The screenshot set is in `store/play-assets/final-1.1.2/` (local, gitignored):
-  seven captioned phone cards, five captioned 10-inch tablet cards, three fold
-  cards (1:1, 4:3, folded 10:16), the feature graphic, and the icon.
+- The screenshot set is in `store/play-assets/ready-1.1.2/` (local, gitignored):
+  eight phone cards, six captioned 7-inch and six captioned 10-inch tablet
+  cards, seven fold cards, the feature graphic, and the icon. Progress and the
+  report composer appear on phone, tablet, and fold.
 - The signed test APK on the landing page is for testers, not the Play build.
 - Upload the AAB to an internal testing track first, install from Play, and run
   the release smoke. Promote only after that smoke passes.
 
 ## Policy checks before upload
 
-- [ ] Target SDK 37 and versionCode 23.
+- [x] Target SDK 37 and versionCode 23.
 - [ ] `make check`, `make lint`, and the release journeys are green, including `offline-first-run`.
 - [ ] AAB is signed and the Play upload certificate matches the upload key.
 - [ ] No debug build, `android:debuggable`, test-only flag, or debug signing in
@@ -174,7 +169,7 @@ Bihua server.
 - [ ] Ads declaration says "No ads".
 - [ ] In-app purchases declaration says "No".
 - [ ] News, health, finance, government, and gambling declarations are "No".
-- [ ] Families policy is not selected (13+ audience).
+- [ ] Families policy is not selected (16+ audience).
 - [ ] The store description does not promise clinical or literacy outcomes.
 - [ ] Store screenshots and feature graphic are current and do not show a
       different build.
