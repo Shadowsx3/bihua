@@ -350,9 +350,9 @@ Fixed:
 
 Still intentionally absent or outstanding:
 - [~] richer progress PDF/worksheet parity (agent running)
-- [ ] iPad Characters two-pane grid+detail (next UI batch)
-- [ ] onboarding pace/brush/recall/share-progress pages (next UI batch)
-- [ ] quest ambient soundscape (audio batch)
-- [ ] visible Settings/Home model status with progress/retry (audio/settings batch)
+- [~] iPad Characters two-pane grid+detail (agent running)
+- [~] onboarding pace/brush/recall/share-progress pages (agent running)
+- [~] quest ambient soundscape (agent running)
+- [~] visible Settings/Home model status with progress/retry (agent running)
 - Apple Pencil pressure
 - Rate row (blocked by the App Store record)
