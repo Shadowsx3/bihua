@@ -67,6 +67,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +77,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
@@ -165,6 +167,8 @@ fun HomeScreen(
     onSpeak: (String) -> Unit = {},
     showTourInvite: Boolean = false,
     tourInvite: (@Composable (compact: Boolean) -> Unit)? = null,
+    /** Space the native shell reserves below the last row for the tab bar. */
+    bottomClearance: Dp = 0.dp,
 ) {
     val vacation = com.bassmd.bihua.settings.Vacation.isActive(vacationStartedAtMs)
     val easeBack = com.bassmd.bihua.settings.EaseBack.isActive(
@@ -239,7 +243,7 @@ fun HomeScreen(
                 start = if (wide) 32.dp else 20.dp,
                 end = if (wide) 32.dp else 20.dp,
                 top = 20.dp,
-                bottom = 16.dp,
+                bottom = 16.dp + bottomClearance,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -255,74 +259,13 @@ fun HomeScreen(
             }
             if (resumeSession != null && !vacation) {
                 item {
-                    SoftCard(
-                        Modifier
-                            .fillMaxWidth()
-                            .tourAnchor("home.today"),
-                        color = Sky.copy(alpha = 0.18f),
-                    ) {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        "Continue your lesson",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = InkDark,
-                                        modifier = Modifier.tourAnchor("home.reviews"),
-                                    )
-                                    Text(
-                                        "${resumeSession.mode.label} · " +
-                                            "${resumeSession.remaining} of ${resumeSession.total} left",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = InkSoft,
-                                    )
-                                }
-                                TextButton(onClick = { requestDiscard() }) { Text("Discard") }
-                            }
-                            val done = if (resumeSession.total <= 0) {
-                                0f
-                            } else {
-                                ((resumeSession.total - resumeSession.remaining).toFloat() / resumeSession.total)
-                                    .coerceIn(0f, 1f)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .background(Sky.copy(alpha = 0.22f), CircleShape),
-                            ) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth(done)
-                                        .height(6.dp)
-                                        .background(Sky, CircleShape),
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            PrimaryAction(
-                                text = "Resume",
-                                onClick = onResumeSession,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .tourAnchor("home.start"),
-                            )
-                            if (showSpellQuest) {
-                                TextButton(
-                                    onClick = onOpenQuest,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .tourAnchor("home.spell"),
-                                ) {
-                                    Text(
-                                        "Extra practice · Spell quest",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = InkDark,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    ResumeLessonCard(
+                        session = resumeSession,
+                        showSpellQuest = showSpellQuest,
+                        onResumeSession = onResumeSession,
+                        onRequestDiscard = { requestDiscard() },
+                        onOpenQuest = onOpenQuest,
+                    )
                 }
             }
             item {
@@ -490,7 +433,7 @@ fun HomeScreen(
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp + bottomClearance),
                 ) {
                     item {
                         Header(
@@ -504,74 +447,13 @@ fun HomeScreen(
                     }
                     if (resumeSession != null && !vacation) {
                         item {
-                            SoftCard(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .tourAnchor("home.today"),
-                                color = Sky.copy(alpha = 0.18f),
-                            ) {
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(
-                                                "Continue your lesson",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = InkDark,
-                                                modifier = Modifier.tourAnchor("home.reviews"),
-                                            )
-                                            Text(
-                                                "${resumeSession.mode.label} · " +
-                                                    "${resumeSession.remaining} of ${resumeSession.total} left",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = InkSoft,
-                                            )
-                                        }
-                                        TextButton(onClick = { requestDiscard() }) { Text("Discard") }
-                                    }
-                                    val done = if (resumeSession.total <= 0) {
-                                        0f
-                                    } else {
-                                        ((resumeSession.total - resumeSession.remaining).toFloat() / resumeSession.total)
-                                            .coerceIn(0f, 1f)
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    Box(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .background(Sky.copy(alpha = 0.22f), CircleShape),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth(done)
-                                                .height(6.dp)
-                                                .background(Sky, CircleShape),
-                                        )
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    PrimaryAction(
-                                        text = "Resume",
-                                        onClick = onResumeSession,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .tourAnchor("home.start"),
-                                    )
-                                    if (showSpellQuest) {
-                                        TextButton(
-                                            onClick = onOpenQuest,
-                                            modifier = Modifier
-                                                .align(Alignment.CenterHorizontally)
-                                                .tourAnchor("home.spell"),
-                                        ) {
-                                            Text(
-                                                "Extra practice · Spell quest",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = InkDark,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            ResumeLessonCard(
+                                session = resumeSession,
+                                showSpellQuest = showSpellQuest,
+                                onResumeSession = onResumeSession,
+                                onRequestDiscard = { requestDiscard() },
+                                onOpenQuest = onOpenQuest,
+                            )
                         }
                     }
                     item {
@@ -645,7 +527,7 @@ fun HomeScreen(
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 16.dp + bottomClearance),
                 ) {
                     item {
                         StatRow(
@@ -802,7 +684,10 @@ private fun Header(
         Column(Modifier.weight(1f)) {
             Text(
                 greeting,
-                style = MaterialTheme.typography.headlineLarge,
+                style = cappedTextStyle(
+                    MaterialTheme.typography.headlineLarge,
+                    DISPLAY_TEXT_MAX_SCALE,
+                ).wordBoundaryWrap(),
                 color = InkDark,
             )
             val course = mode.label
@@ -813,7 +698,142 @@ private fun Header(
                 modifier = Modifier.padding(top = 2.dp),
             )
         }
+        Spacer(Modifier.width(12.dp))
         ProfileAvatar(profile = profile, size = 64.dp)
+    }
+}
+
+/**
+ * The saved-lesson card. At AX sizes the Discard button used to take most of
+ * the width and squeeze "Continue your lesson" into four-character lines.
+ * Reflow the action below the title there so the copy keeps a full-width,
+ * word-boundary column and Resume stays above the fold.
+ */
+@Composable
+private fun ResumeLessonCard(
+    session: LearnSessionState,
+    showSpellQuest: Boolean,
+    onResumeSession: () -> Unit,
+    onRequestDiscard: () -> Unit,
+    onOpenQuest: () -> Unit,
+) {
+    val largeText = LocalDensity.current.fontScale > 1.5f
+    val done = if (session.total <= 0) {
+        0f
+    } else {
+        ((session.total - session.remaining).toFloat() / session.total).coerceIn(0f, 1f)
+    }
+    val progress: @Composable () -> Unit = {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .background(Sky.copy(alpha = 0.22f), CircleShape),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(done)
+                    .height(6.dp)
+                    .background(Sky, CircleShape),
+            )
+        }
+    }
+    SoftCard(
+        Modifier
+            .fillMaxWidth()
+            .tourAnchor("home.today"),
+        color = Sky.copy(alpha = 0.18f),
+    ) {
+        Column {
+            if (largeText) {
+                Text(
+                    "Continue your lesson",
+                    style = MaterialTheme.typography.titleMedium.wordBoundaryWrap(),
+                    color = InkDark,
+                    modifier = Modifier.tourAnchor("home.reviews"),
+                )
+                Text(
+                    "${session.mode.label} · ${session.remaining} of ${session.total} left",
+                    style = MaterialTheme.typography.bodySmall.wordBoundaryWrap(),
+                    color = InkSoft,
+                )
+                Spacer(Modifier.height(8.dp))
+                progress()
+                Spacer(Modifier.height(8.dp))
+                PrimaryAction(
+                    text = "Resume",
+                    onClick = onResumeSession,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tourAnchor("home.start"),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onRequestDiscard) { Text("Discard") }
+                }
+                if (showSpellQuest) {
+                    TextButton(
+                        onClick = onOpenQuest,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .tourAnchor("home.spell"),
+                    ) {
+                        Text(
+                            "Extra practice · Spell quest",
+                            style = cappedTextStyle(
+                                MaterialTheme.typography.labelLarge,
+                                HEADING_TEXT_MAX_SCALE,
+                            ).wordBoundaryWrap(),
+                            color = InkDark,
+                        )
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Continue your lesson",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkDark,
+                            modifier = Modifier.tourAnchor("home.reviews"),
+                        )
+                        Text(
+                            "${session.mode.label} · " +
+                                "${session.remaining} of ${session.total} left",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSoft,
+                        )
+                    }
+                    TextButton(onClick = onRequestDiscard) { Text("Discard") }
+                }
+                Spacer(Modifier.height(8.dp))
+                progress()
+                Spacer(Modifier.height(8.dp))
+                PrimaryAction(
+                    text = "Resume",
+                    onClick = onResumeSession,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .tourAnchor("home.start"),
+                )
+                if (showSpellQuest) {
+                    TextButton(
+                        onClick = onOpenQuest,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .tourAnchor("home.spell"),
+                    ) {
+                        Text(
+                            "Extra practice · Spell quest",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = InkDark,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

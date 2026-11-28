@@ -246,41 +246,45 @@ fun DictionaryScreen(
         }
 
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = {
-                query = it
-                selected = null
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(18.dp),
-            placeholder = {
-                Text(
-                    when (mode) {
-                        StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL ->
-                            "学习, xuexi, or study"
-                        StudyMode.JAPANESE -> "勉強, benkyou, or study"
-                        StudyMode.KOREAN -> "공부, gongbu, or study"
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            leadingIcon = {
-                Icon(Icons.Rounded.Search, contentDescription = null)
-            },
-            trailingIcon = {
-                Row {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+        CappedFontScale(FIELD_TEXT_MAX_SCALE) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = {
+                    query = it
+                    selected = null
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fieldName("Search dictionary"),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                placeholder = {
+                    Text(
+                        when (mode) {
+                            StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL ->
+                                "学习, xuexi, or study"
+                            StudyMode.JAPANESE -> "勉強, benkyou, or study"
+                            StudyMode.KOREAN -> "공부, gongbu, or study"
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    Row {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            }
                         }
                     }
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        )
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            )
+        }
 
         Spacer(Modifier.height(10.dp))
         when {

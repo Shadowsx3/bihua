@@ -14,6 +14,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import com.bassmd.bihua.ui.DISPLAY_TEXT_MAX_SCALE
+import com.bassmd.bihua.ui.HEADING_TEXT_MAX_SCALE
+import com.bassmd.bihua.ui.cappedTextStyle
+import com.bassmd.bihua.ui.wordBoundaryWrap
 import com.bassmd.bihua.ui.theme.ButterInk
 import com.bassmd.bihua.ui.theme.ButterDeep
 import androidx.compose.foundation.background
@@ -1470,7 +1474,10 @@ private fun SessionTopBar(
                         isLesson -> "Lesson ${current + 1} of $total"
                         else -> "Review ${current + 1} of $total"
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = cappedTextStyle(
+                        MaterialTheme.typography.titleMedium,
+                        HEADING_TEXT_MAX_SCALE,
+                    ).wordBoundaryWrap(),
                     color = InkDark,
                 )
                 Text(
@@ -1992,7 +1999,10 @@ private fun PromptPanel(
                                 Step.TRACE -> "Trace it slowly"
                                 Step.RECALL -> if (revealWriting) "Do you remember it?" else "Write from memory"
                             },
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = cappedTextStyle(
+                                MaterialTheme.typography.headlineSmall,
+                                DISPLAY_TEXT_MAX_SCALE,
+                            ).wordBoundaryWrap(),
                             color = InkDark,
                             modifier = Modifier.weight(1f),
                         )
