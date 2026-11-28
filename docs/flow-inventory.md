@@ -115,10 +115,10 @@ labelled inside the app. Shared rows apply to both clients once the phase in
 
 | Flow | Steps | Expected | A |
 |---|---|---|---|
-| Report a problem or idea | Settings → About → Report | Kind chips, words, crash attachment, preview, Send/Copy; the landscape keyboard leaves the field and actions visible | A |
-| Report with a crash | A crash is saved → About → Report | Row names the date; checkbox checked; include/exclude; preview names the crash | A |
-| Send a report | Composer → Send | Mail/messenger chooser; crash file removed after send | A |
-| Copy a report | Composer → Copy | Clipboard body, confirmation, crash file removed | A |
+| Report a problem or idea | Settings → About or Help & tour → Report | Shared composer: kind chips, words, content script/character/correction, exact preview, Copy, Send; the landscape keyboard leaves the field and actions visible | A |
+| Report with a crash | A crash is saved → About → Report | Row names the date; saved crash included by default; include/exclude; preview names the crash trace | A |
+| Send a report | Composer → Send | Mail/messenger chooser; says the sheet is open, never that it was sent; crash file removed when the handoff opens | A |
+| Copy a report | Composer → Copy report | Clipboard body, confirmation in the composer, crash file removed | A |
 | Rate Bihua | About → Rate | The https Play listing opens | A |
 
 ## Settings

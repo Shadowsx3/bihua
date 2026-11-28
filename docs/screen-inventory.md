@@ -58,7 +58,7 @@ labelled inside the app. Shared rows apply to both clients once the phase in
 | Tour accessibility | Overlay | 1.5x, dark, tablet, reduce motion, TalkBack full-line | P |
 | Grade legend | Session grade prompt | “?” opens the four plain-word grades | A |
 | Widget outfit | Settings → Display | Auto or a pinned study/monocle/witch/vampire/nightcap/party costume | P |
-| Help & tour section | Settings | grading legend, sheets/lists, guided tour, show-answer help | A |
+| Help & tour section | Settings | grading legend, sheets/lists, guided tour, report composer, feedback, show-answer help | A |
 
 ## Characters
 
@@ -141,8 +141,8 @@ labelled inside the app. Shared rows apply to both clients once the phase in
 | Data | Settings | backup/import scope, CSV, reset | P |
 | Sync | Settings | host, join, error, success | M |
 | About | Settings | version, report a problem or idea, rate, licences, privacy, source | A |
-| Report | About | kind chips, words, saved crash, privacy note, Send/Copy/Cancel, compact landscape with keyboard | A |
-| What will be sent | Report → See what will be sent | app and device header, words, optional crash trace, Close | A |
+| Report | About or Help | shared composer: kind chips, words, content script/character/correction, saved crash, privacy note, preview, Copy report/Send/Cancel | A |
+| Preview | Report → Show preview | exact app and device header, words, content details, optional crash trace; Hide preview | A |
 | Licences | About | list, full notices, links | P |
 
 ## Study lists

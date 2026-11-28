@@ -71,6 +71,11 @@ class ReportDraftTest {
                 ReportDraft(kind = ReportKind.CONTENT, correction = "to love"),
             ),
         )
+        assertTrue(
+            ReportWriter.isSendable(
+                ReportDraft(crashText = "java.lang.RuntimeException: boom"),
+            ),
+        )
     }
 
     @Test

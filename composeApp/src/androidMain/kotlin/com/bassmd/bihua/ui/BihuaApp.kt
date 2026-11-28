@@ -163,7 +163,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.coroutines.withContext
 
-private enum class Tab(
+internal enum class Tab(
     val label: String,
     val shortLabel: String,
     val icon: ImageVector,
@@ -180,6 +180,40 @@ private data class LoadedCourse(
     val mode: StudyMode,
     val characters: List<CharacterEntry>,
 )
+
+/**
+ * A reselect of the active tab returns that tab to its root. The tab content
+ * is keyed by [key], so only the tapped tab remounts; the other tabs keep
+ * their saved scroll and inner state.
+ */
+internal class TabResetState(initial: Map<Tab, Int> = emptyMap()) {
+    private val counts = androidx.compose.runtime.mutableStateMapOf<Tab, Int>().apply {
+        putAll(initial)
+    }
+
+    fun key(tab: Tab): String = "${tab.name}#${counts[tab] ?: 0}"
+
+    /** True when the tap should reset [tab] instead of switching away. */
+    fun onSelect(current: Tab, tapped: Tab, blocked: Boolean): Boolean {
+        if (tapped != current) return false
+        if (blocked) return false
+        counts[tapped] = (counts[tapped] ?: 0) + 1
+        return true
+    }
+
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.Saver<TabResetState, Map<String, Int>>(
+            save = { state -> state.counts.mapKeys { it.key.name } },
+            restore = { saved ->
+                TabResetState(
+                    saved.mapNotNull { (name, count) ->
+                        Tab.entries.firstOrNull { it.name == name }?.let { it to count }
+                    }.toMap(),
+                )
+            },
+        )
+    }
+}
 
 /**
  * The app shell. A wide window gets a rail; a compact window gets a floating
@@ -578,9 +612,8 @@ fun BihuaApp(
     }
     val saveableStateHolder = rememberSaveableStateHolder()
     val settingsSectionState = rememberSaveable { mutableStateOf<String?>(null) }
+    val tabReset = rememberSaveable(saver = TabResetState.Saver) { TabResetState() }
     val showReportState = rememberSaveable { mutableStateOf(false) }
-    val reportWordsState = rememberSaveable { mutableStateOf("") }
-    val reportKindState = rememberSaveable { mutableStateOf("PROBLEM") }
     var showTour by rememberSaveable { mutableStateOf(false) }
     var tourStep by rememberSaveable { mutableIntStateOf(0) }
     var showLeaveApp by remember { mutableStateOf(false) }
@@ -633,9 +666,6 @@ fun BihuaApp(
             }
         }
     }
-    val changeTab: (Tab) -> Unit = { next ->
-        tab = next
-    }
     // A compact brush menu is shared by the word screens and writes back to the
     // same per-tool presets as Settings.
     val changeWordBrush: (com.bassmd.bihua.settings.DrawingTool) -> Unit = { tool ->
@@ -687,35 +717,35 @@ fun BihuaApp(
             }
         }
     }
-    var contentRetry by remember { mutableIntStateOf(0) }
-    var contentError by remember { mutableStateOf<String?>(null) }
-    val loadedCourse by produceState<LoadedCourse?>(
-        initialValue = null,
+    // Keep the last good course when a reload fails. A missing or corrupt
+    // course then shows a retry banner over the characters the learner already
+    // had, instead of an empty grid that reads as "0 of 0".
+    val contentState = remember { com.bassmd.bihua.content.ContentLoadState<LoadedCourse>() }
+    LaunchedEffect(
         mode,
         settings.includeHiragana,
         settings.includeKatakana,
         settings.includeHangul,
-        contentRetry,
+        contentState.attempt,
     ) {
-        contentError = null
         if (com.bassmd.bihua.BuildConfig.DEBUG && com.bassmd.bihua.ai.QaFlags.contentDelayMs > 0L) {
             kotlinx.coroutines.delay(com.bassmd.bihua.ai.QaFlags.contentDelayMs)
         }
-        val loaded = try {
-            withContext(Dispatchers.IO) {
+        contentState.reload {
+            val loaded = withContext(Dispatchers.IO) {
                 repository.characters(mode).filter { settings.includesInStudy(it.character) }
             }
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            contentError = error.message
-            null
+            LoadedCourse(mode, loaded)
         }
-        value = loaded?.let { LoadedCourse(mode, it) }
     }
+    val contentError = contentState.error?.let { contentState.explanation(mode.label) }
+    val retryContent: () -> Unit = { contentState.retry() }
     // While a new script loads, do not let the previous course's characters
-    // appear in Home, Characters, or due counts.
-    val characters = loadedCourse?.takeIf { it.mode == mode }?.characters
+    // appear in Home, Characters, or due counts. Once the reload has failed,
+    // the previous course stays visible with the banner above it.
+    val characters = contentState.value
+        ?.takeIf { it.mode == mode || contentError != null }
+        ?.characters
     var resumableSession by remember(mode, sessionStore, progressVersion, inSession) {
         mutableStateOf(
             if (inSession) null else sessionStore.load(mode, settings.dayStartHour),
@@ -1363,6 +1393,23 @@ fun BihuaApp(
     var showMnemonicStudio by remember { mutableStateOf(false) }
     var showStudyLists by remember { mutableStateOf(false) }
     var showQuest by remember { mutableStateOf(false) }
+    // A reselect of the active tab returns that tab to its root without
+    // touching the other tabs. Never do it under a lesson or the quest.
+    val changeTab: (Tab) -> Unit = { next ->
+        if (tabReset.onSelect(tab, next, blocked = inSession || showQuest)) {
+            when (tab) {
+                Tab.CHARACTERS -> {
+                    characterId = null
+                    characterMnemonicOpen = false
+                }
+                Tab.PRACTICE -> practiceCharacterId = null
+                Tab.SETTINGS -> settingsSectionState.value = null
+                else -> Unit
+            }
+        } else {
+            tab = next
+        }
+    }
     // The quest always draws a dark storybook surface, even in the light theme.
     // Match its system-bar icons to that surface, then restore the app theme's
     // icons when the learner leaves.
@@ -2057,7 +2104,7 @@ fun BihuaApp(
             // same breakpoint. A tablet must not get a phone bottom bar under a
             // two-column desktop layout.
             val wide = maxWidth >= 820.dp && !book
-            saveableStateHolder.SaveableStateProvider(tab.name) {
+            saveableStateHolder.SaveableStateProvider(tabReset.key(tab)) {
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     // The quest is a full-screen storybook. Do not leave the
@@ -2074,6 +2121,9 @@ fun BihuaApp(
                             onModeChange = changeMode,
                             profile = profile,
                         )
+                        if (contentError != null && tab != Tab.SETTINGS) {
+                            com.bassmd.bihua.ContentFailureBanner(contentError, retryContent)
+                        }
                         Box(
                             Modifier
                                 .weight(1f)
@@ -2193,7 +2243,7 @@ fun BihuaApp(
                                     }
                                 },
                                 contentError = contentError,
-                                onRetryContent = { contentRetry++ },
+                                onRetryContent = retryContent,
                                 onAddMeaningSynonym = addMeaningSynonym,
                                 onRemoveMeaningSynonym = removeMeaningSynonym,
                                 onStartTour = openTour,
@@ -2202,8 +2252,6 @@ fun BihuaApp(
                                 onSectionOpened = { requestedSettingsSection = null },
                                 sectionState = settingsSectionState,
                                 showReportState = showReportState,
-                                reportWordsState = reportWordsState,
-                                reportKindState = reportKindState,
                             )
                         }
                     }
@@ -2222,6 +2270,9 @@ fun BihuaApp(
                             onModeChange = changeMode,
                             profile = profile,
                         )
+                        if (contentError != null && tab != Tab.SETTINGS) {
+                            com.bassmd.bihua.ContentFailureBanner(contentError, retryContent)
+                        }
                         Box(
                             Modifier
                                 .weight(1f)
@@ -2342,7 +2393,7 @@ fun BihuaApp(
                                     }
                                 },
                                 contentError = contentError,
-                                onRetryContent = { contentRetry++ },
+                                onRetryContent = retryContent,
                                 onAddMeaningSynonym = addMeaningSynonym,
                                 onRemoveMeaningSynonym = removeMeaningSynonym,
                                 onStartTour = openTour,
@@ -2351,8 +2402,6 @@ fun BihuaApp(
                                 onSectionOpened = { requestedSettingsSection = null },
                                 sectionState = settingsSectionState,
                                 showReportState = showReportState,
-                                reportWordsState = reportWordsState,
-                                reportKindState = reportKindState,
                             )
                         }
                     }
@@ -2794,17 +2843,12 @@ private fun AppContent(
     onSectionOpened: () -> Unit = {},
     sectionState: androidx.compose.runtime.MutableState<String?>? = null,
     showReportState: androidx.compose.runtime.MutableState<Boolean>? = null,
-    reportWordsState: androidx.compose.runtime.MutableState<String>? = null,
-    reportKindState: androidx.compose.runtime.MutableState<String>? = null,
 ) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (characters == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 28.dp),
-            ) {
-                if (contentError == null) {
+        if (contentError == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(12.dp))
                     Text(
@@ -2812,23 +2856,10 @@ private fun AppContent(
                         style = MaterialTheme.typography.bodyMedium,
                         color = InkSoft,
                     )
-                } else {
-                    Text(
-                        "The characters did not load.",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = InkDark,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        contentError.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSoft,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    TextButton(onClick = onRetryContent) { Text("Try again") }
                 }
             }
+        } else {
+            com.bassmd.bihua.ContentFailureState(contentError, onRetryContent)
         }
         return
     }
@@ -2980,8 +3011,6 @@ private fun AppContent(
             onSectionOpened = onSectionOpened,
             sectionState = sectionState,
             showReportState = showReportState,
-            reportWordsState = reportWordsState,
-            reportKindState = reportKindState,
         )
     }
 }

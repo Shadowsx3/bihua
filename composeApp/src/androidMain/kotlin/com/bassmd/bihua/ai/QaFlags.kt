@@ -20,6 +20,10 @@ internal object QaFlags {
     @Volatile
     var contentDelayMs: Long = 0L
 
+    /** Debug-only: fail the next load of this script once, then recover on retry. */
+    @Volatile
+    var failContentOnceMode: com.bassmd.bihua.content.StudyMode? = null
+
     /** Debug-only: pretend this script has no downloaded model. */
     @Volatile
     var missingMode: com.bassmd.bihua.content.StudyMode? = null

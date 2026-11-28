@@ -67,6 +67,10 @@ class SqliteContentRepository(
     }
 
     override suspend fun characters(mode: StudyMode): List<CharacterEntry> = withContext(Dispatchers.IO) {
+        if (com.bassmd.bihua.ai.QaFlags.failContentOnceMode == mode) {
+            com.bassmd.bihua.ai.QaFlags.failContentOnceMode = null
+            error("QA: the bundled content for ${mode.label} could not be read.")
+        }
         queryCharacters("SELECT * FROM character WHERE mode=? ORDER BY list_index", arrayOf(mode.name))
     }
 

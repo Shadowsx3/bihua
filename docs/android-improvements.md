@@ -13,18 +13,22 @@ without changing Android’s established behaviour.
   quest, docked phone card, shared lesson planner.
 - Shared character/compare/family, study lists, backup import, and report
   draft/formatting already live in `commonMain`.
+- **Shared report composer**: Android now opens the shared
+  `ReportComposerScreen`, so it has the script / character / word /
+  expected-correction fields, exact preview, Copy, and the honest Send path.
+  The Android host keeps the real crash-file attachment, clipboard, and share
+  intent; About and Help & tour both open it.
+- **Content-load keep-previous banner**: a failed reload keeps the last good
+  course on Android and shows the cause with Retry. A first-load failure shows
+  the full failure state instead of an empty "0 of 0" grid. The loader and both
+  surfaces are shared with iOS.
+- **Tab reselect**: tapping the selected bottom-bar tab returns that tab to its
+  root and scroll top. Only the tapped tab is keyed for reset, so other tabs
+  keep their saved section and scroll, and a lesson or quest is never
+  interrupted.
 
 ## Next
 
-- **Shared report composer**: replace the older Android `ReportDialog` with the
-  shared `ReportComposerScreen` so Android also gets the script / character /
-  word / expected-correction fields, exact preview, Copy, and the same honest
-  Send path. Keep Android’s real crash-file attachment.
-- **Content-load keep-previous banner**: iOS now keeps the last good course on a
-  failed reload and offers Retry. Match that on Android instead of dropping to
-  an empty grid.
-- **Tab reselect**: tapping the selected bottom-bar tab should return that tab to
-  its root/scroll top, without losing the tab’s state.
 - **Model-status UI**: expose the existing Android downloader state in the same
   compact Settings/Home treatment chosen for iOS (Android is the source of the
   download logic, not the UI).

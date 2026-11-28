@@ -191,7 +191,9 @@ Guide strokes are drawn with one batched ADB motion-event command per stroke. Th
 | `progress-ranges` | 7D/30D/90D/1Y/All labels, Momentum, and the actual streak surviving each window |
 | `progress-screen` | the whole report: stats, every range, calendar, charts, and the lower cards |
 | `progress-all-time` | All time outgrows the one-year window and keeps the honest all-time copy |
-| `report-flow` | About rows, the composer with and without a saved crash, preview, Copy, Send handoff, and the rate link; also dark, 1.5x, and landscape |
+| `report-flow` | About rows, the shared composer with and without a saved crash, content fields, preview, Copy report, Send handoff, and the rate link; also dark, 1.5x, and landscape |
+| `content-retry` | a debug-forced failed course switch keeps the previous characters, shows the retry banner, and Retry loads the new course; real Japanese switching remains `script-switch-loading` |
+| `tab-reselect` | tapping the active Home or Settings tab returns it to the root while another tab keeps its section |
 | `progress-empty` | untouched course shows New window, no grades, and calm empty cards |
 | `settings-outfit` | pins a widget outfit from Display and checks the dialog labels |
 
