@@ -391,7 +391,10 @@ class Journey:
 
     def scroll_down(self) -> None:
         width, height = self.d.window_size()
-        self.d.swipe(width // 2, int(height * 0.76), width // 2, int(height * 0.32), 0.2)
+        # Stay above a sticky grade/action bar. On a phone in a review, 76% of
+        # the screen starts inside the fixed grade bar, so the swipe never
+        # reaches the scrollable answer content.
+        self.d.swipe(width // 2, int(height * 0.68), width // 2, int(height * 0.30), 0.2)
         time.sleep(0.2)
 
     def scroll_up(self) -> None:
@@ -425,6 +428,17 @@ class Journey:
 
     def ensure_visible(self, label: str, max_scrolls: int = 5):
         selector = self.find(label, timeout=0.5)
+        if selector is None:
+            # Compose review pages put the answer card inside a ScrollView that
+            # ends above the sticky grade bar, so the Android scroll container
+            # knows how to reveal it even when a full-screen swipe starts below.
+            try:
+                scroller = self.d(scrollable=True)
+                if scroller.exists:
+                    scroller.scroll.to(text=label)
+                    selector = self.find(label, timeout=0.5)
+            except Exception:
+                pass
         for _ in range(max_scrolls):
             if selector is not None:
                 return selector
@@ -494,7 +508,9 @@ class Journey:
                 )
             if label == "Practice instead":
                 raise JourneyFailure("Home offered Practice instead, no study queue")
-            if self._session_started(timeout=12):
+            # A fold can take a little longer to prepare the first lesson while
+            # the reader model and content settle; the BusyDialog is visible.
+            if self._session_started(timeout=20):
                 return
             if attempt < 2:
                 time.sleep(1.0)

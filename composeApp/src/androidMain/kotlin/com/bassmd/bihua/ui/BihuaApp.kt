@@ -235,7 +235,11 @@ fun BihuaApp(
     }
     val profile by store.profile.collectAsStateWithLifecycle(initialValue = UserProfile())
     LaunchedEffect(Unit) {
-        store.updateSettings { current -> StudyLists.ensureMigrated(current) }
+        withContext(Dispatchers.IO) {
+            val current = store.currentSettings()
+            val migrated = StudyLists.ensureMigrated(current)
+            if (migrated != current) store.updateSettings { migrated }
+        }
     }
     val context = LocalContext.current
     val activity = context as? Activity
@@ -618,6 +622,9 @@ fun BihuaApp(
     val settingsSectionState = rememberSaveable { mutableStateOf<String?>(null) }
     val tabReset = rememberSaveable(saver = TabResetState.Saver) { TabResetState() }
     val showReportState = rememberSaveable { mutableStateOf(false) }
+    // Hoisted above the phone/wide shell split so a rotation that crosses the
+    // breakpoint does not throw away the learner's report words or kind.
+    val reportDraftState = rememberReportDraftState()
     var showTour by rememberSaveable { mutableStateOf(false) }
     var tourStep by rememberSaveable { mutableIntStateOf(0) }
     var showLeaveApp by remember { mutableStateOf(false) }
@@ -1319,9 +1326,12 @@ fun BihuaApp(
         wordPracticeFromHome = false
     }
 
-    LaunchedEffect(com.bassmd.bihua.ai.QaFlags.wordProbe, characters) {
+    LaunchedEffect(com.bassmd.bihua.ai.QaFlags.wordProbe, visibleCharacters) {
         val probe = com.bassmd.bihua.ai.QaFlags.wordProbe ?: return@LaunchedEffect
-        val all = characters ?: return@LaunchedEffect
+        // The visible pool settles after cards load. Resolving against the raw
+        // character list can fire before the word-practice route has a pool and
+        // leave the debug probe on Home with a toast.
+        val all = visibleCharacters ?: return@LaunchedEffect
         val resolved = probe.mapNotNull { char ->
             all.firstOrNull { it.character == char.toString() }
         }
@@ -2259,6 +2269,7 @@ fun BihuaApp(
                                 onSectionOpened = { requestedSettingsSection = null },
                                 sectionState = settingsSectionState,
                                 showReportState = showReportState,
+                                reportDraftState = reportDraftState,
                             )
                         }
                     }
@@ -2412,6 +2423,7 @@ fun BihuaApp(
                                 onSectionOpened = { requestedSettingsSection = null },
                                 sectionState = settingsSectionState,
                                 showReportState = showReportState,
+                                reportDraftState = reportDraftState,
                             )
                         }
                     }
@@ -2702,24 +2714,30 @@ fun BihuaApp(
                 },
             )
         }
-        CompositionLocalProvider(LocalBihuaPalette provides LightPalette) {
-            com.bassmd.bihua.practice.SpellQuestScreen(
-                mode = mode,
-                characters = questCharacters,
-                data = questData,
-                reduceMotion = reduceMotion,
-                onSpeak = { text -> speak(text) },
-                onClose = { showQuest = false },
-                // A starting tool; the quest keeps its own copy and never writes back.
-                brush = settings.brush,
-                // Quest pages and the chapter are part of the progress database.
-                progress = progressStore,
-                dark = false,
-                reader = handwriting,
-                onSound = ::playCue,
-                onAmbientStart = { Ambient.start() },
-                onAmbientStop = { Ambient.stop() },
-            )
+        // The quest is a full-screen route outside the main shell, so it must
+        // bring the content/guide locals with it. Without LocalGuideSource the
+        // grimoire gift waits forever on "Mò is drawing the character…".
+        BihuaLocals(repository, progressStore, settings) {
+            CompositionLocalProvider(LocalBihuaPalette provides LightPalette) {
+                com.bassmd.bihua.practice.SpellQuestScreen(
+                    mode = mode,
+                    characters = questCharacters,
+                    data = questData,
+                    reduceMotion = reduceMotion,
+                    onSpeak = { text -> speak(text) },
+                    onClose = { showQuest = false },
+                    // A starting tool; the quest keeps its own copy and never writes back.
+                    brush = settings.brush,
+                    // Quest pages and the chapter are part of the progress database.
+                    progress = progressStore,
+                    dark = false,
+                    reader = handwriting,
+                    onSound = ::playCue,
+                    onAmbientStart = { Ambient.start() },
+                    onAmbientStop = { Ambient.stop() },
+                    longProblem = com.bassmd.bihua.ai.QaFlags.longProblem,
+                )
+            }
         }
     }
     if (startingSession) BusyDialog("Preparing your session…")
@@ -2855,6 +2873,7 @@ private fun AppContent(
     onSectionOpened: () -> Unit = {},
     sectionState: androidx.compose.runtime.MutableState<String?>? = null,
     showReportState: androidx.compose.runtime.MutableState<Boolean>? = null,
+    reportDraftState: ReportDraftState? = null,
 ) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (characters == null) {
@@ -3024,6 +3043,7 @@ private fun AppContent(
             onSectionOpened = onSectionOpened,
             sectionState = sectionState,
             showReportState = showReportState,
+            reportDraftState = reportDraftState,
         )
     }
 }

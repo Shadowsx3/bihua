@@ -210,6 +210,8 @@ fun SpellQuestScreen(
     onSound: (QuestSound) -> Unit = {},
     onAmbientStart: () -> Unit = {},
     onAmbientStop: () -> Unit = {},
+    /** Debug QA hook: replace the scene problem with a 12-line body. */
+    longProblem: Boolean = false,
 ) {
     androidx.compose.runtime.CompositionLocalProvider(LocalQuestSound provides onSound) {
         SpellQuestContent(
@@ -223,6 +225,7 @@ fun SpellQuestScreen(
             progress = progress,
             dark = dark,
             sharedReader = reader,
+            longProblem = longProblem,
             onAmbientStart = onAmbientStart,
             onAmbientStop = onAmbientStop,
         )
@@ -243,6 +246,7 @@ private fun SpellQuestContent(
     sharedReader: InkReader?,
     onAmbientStart: () -> Unit,
     onAmbientStop: () -> Unit,
+    longProblem: Boolean = false,
 ) {
     val sound = LocalQuestSound.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -432,6 +436,7 @@ private fun SpellQuestContent(
         return
     }
     val scene = scenes.getOrNull(index) ?: return
+    val problemLines = if (longProblem) longProblemLines() else scene.lines
     val ink = remember(index) { InkState() }
     val family = scene.spell.family
     val style = SpellFamilies.style(family)
@@ -583,11 +588,10 @@ private fun SpellQuestContent(
         val guide = bookGuide
         if (guide == null) {
             // Still loading, or the page has no stroke source. The next key
-            // change (guide arrives) starts the real animation.
-            if (bookId == null) {
-                kotlinx.coroutines.delay(1_500L)
-                giftTraced = true
-            }
+            // change (guide arrives) starts the real animation, but a page with
+            // no guide must never trap the learner on "Mò is drawing".
+            kotlinx.coroutines.delay(if (bookId == null) 1_500L else 2_500L)
+            giftTraced = true
             return@LaunchedEffect
         }
         val strokes = guide.strokes.size
@@ -1060,9 +1064,9 @@ private fun SpellQuestContent(
                         else if (bookPick != null) "Watch the circle."
                         else "Watch the circle."
                     } else {
-                        scene.lines.joinToString("\n")
+                        problemLines.joinToString("\n")
                     }
-                    QuestPhase.CAST -> scene.lines.take(1).joinToString("\n")
+                    QuestPhase.CAST -> problemLines.take(1).joinToString("\n")
                     QuestPhase.HINT -> if (answerShown) {
                         "Here is one shape that fits. Take it with you, or walk on."
                     } else {
@@ -1397,6 +1401,7 @@ private fun SpellQuestContent(
             CastOverlay(
                 // The scene card is hidden during a cast, so nothing shows through.
                 scene = scene,
+                problemLines = problemLines,
                 reduceMotion = reduceMotion,
                 ink = ink,
                 forgotten = forgotten,
@@ -2192,6 +2197,7 @@ private fun rememberBookPhase(reduceMotion: Boolean): androidx.compose.runtime.S
 @Composable
 private fun CastOverlay(
     scene: QuestScene,
+    problemLines: List<String>,
     reduceMotion: Boolean,
     ink: InkState,
     forgotten: Boolean,
@@ -2405,7 +2411,7 @@ private fun CastOverlay(
                             color = QuestInk,
                         )
                         Spacer(Modifier.height(6.dp))
-                        scene.lines.forEach { line ->
+                        problemLines.forEach { line ->
                             Text(
                                 line,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -2541,7 +2547,7 @@ private fun CastOverlay(
                         style = MaterialTheme.typography.headlineSmall,
                         color = QuestInk,
                     )
-                    scene.lines.forEach { line ->
+                    problemLines.forEach { line ->
                         Text(
                             line,
                             style = MaterialTheme.typography.bodyLarge,
@@ -2769,6 +2775,10 @@ internal fun writingPlaybackMs(strokes: Int): Long {
 }
 
 internal fun giftPlaybackMs(strokes: Int): Long = strokes * guideStrokeMs(strokes) + 150L
+
+/** The debug-only long body used by the spell-long layout journey. */
+internal fun longProblemLines(): List<String> =
+    (1..12).map { "A long problem line $it of 12." }
 
 internal fun castPlaybackMs(strokes: Int): Long = writingPlaybackMs(strokes) + 350L
 

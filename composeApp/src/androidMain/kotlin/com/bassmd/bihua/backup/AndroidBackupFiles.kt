@@ -65,7 +65,10 @@ internal object AndroidBackupFiles {
             progressDb = archive.progressDb,
             iosPlan = null,
             exportedAtEpochMs = decoded?.bundle?.exportedAtEpochMs ?: 0L,
-            unsupported = decoded?.unsupported.orEmpty() + snapshot?.unsupported.orEmpty(),
+            // An Android archive replaces the whole database, including the
+            // Android-only XP tables. Do not tell the learner those tables were
+            // "not imported". Only extra settings fields are really dropped.
+            unsupported = decoded?.unsupported.orEmpty(),
             cardCount = snapshot?.cards?.size ?: 0,
             reviewCount = snapshot?.reviews?.count { !it.reverted } ?: 0,
             listCount = decoded?.bundle?.settings?.studyLists?.size ?: 0,

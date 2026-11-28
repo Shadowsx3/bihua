@@ -64,7 +64,8 @@ class ReviewWidgetPreviewTest {
     }
 
     private fun draw(name: String, weekly: Boolean, widthDp: Int, hour: Int) {
-        val views = RemoteViews(context.packageName, R.layout.widget_today)
+        val layout = if (weekly) R.layout.widget_week else R.layout.widget_today
+        val views = RemoteViews(context.packageName, layout)
         ReviewWidgetBinder.bind(context, views, snapshot, hour = hour, weekly = weekly)
         val root = views.apply(context, FrameLayout(context))
         val density = context.resources.displayMetrics.density

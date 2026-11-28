@@ -3,6 +3,7 @@ package com.bassmd.bihua.practice
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpellQuestLogicTest {
@@ -52,6 +53,14 @@ class SpellQuestLogicTest {
         assertEquals(1_750L, castPlaybackMs(2))
         assertEquals(900L, resultDelayMs(reduceMotion = true))
         assertEquals(1_800L, resultDelayMs(reduceMotion = false))
+    }
+
+    @Test
+    fun theLongProblemHookProducesAScrollableBody() {
+        val lines = longProblemLines()
+        assertEquals(12, lines.size)
+        assertTrue(lines.first().startsWith("A long problem line 1"))
+        assertTrue(lines.last().startsWith("A long problem line 12"))
     }
 
     @Test

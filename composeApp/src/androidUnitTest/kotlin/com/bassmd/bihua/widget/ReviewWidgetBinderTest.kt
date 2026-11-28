@@ -12,6 +12,7 @@ import com.bassmd.bihua.progress.DayLoad
 import com.bassmd.bihua.progress.HourLoad
 import java.time.DayOfWeek
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,9 +64,27 @@ class ReviewWidgetBinderTest {
     )
 
     private fun render(snapshot: WidgetSnapshot, weekly: Boolean = false): View {
-        val views = android.widget.RemoteViews(context.packageName, R.layout.widget_today)
+        val layout = if (weekly) R.layout.widget_week else R.layout.widget_today
+        val views = android.widget.RemoteViews(context.packageName, layout)
         ReviewWidgetBinder.bind(context, views, snapshot, hour = 10, weekly = weekly)
         return views.apply(context, FrameLayout(context))
+    }
+
+    @Test
+    fun everyWidgetLayoutInflatesWithItsBinderTargets() {
+        for (layout in listOf(R.layout.widget_today, R.layout.widget_week)) {
+            val root = android.widget.RemoteViews(context.packageName, layout)
+                .apply(context, FrameLayout(context))
+            assertNotNull(root.findViewById<View>(R.id.widget_root))
+            assertNotNull(root.findViewById<View>(R.id.widget_reviews_count))
+            assertNotNull(root.findViewById<View>(R.id.widget_action))
+        }
+        val word = android.widget.RemoteViews(context.packageName, R.layout.widget_word)
+            .apply(context, FrameLayout(context))
+        assertNotNull(word.findViewById<View>(R.id.widget_root))
+        assertNotNull(word.findViewById<View>(R.id.widget_word))
+        assertNotNull(word.findViewById<View>(R.id.widget_meaning))
+        assertNotNull(word.findViewById<View>(R.id.widget_reviews_chip))
     }
 
     @Test

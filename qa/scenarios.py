@@ -896,6 +896,8 @@ def word_guide(journey: Journey, state: ScenarioState) -> None:
         journey.wait("Practise writing", timeout=8)
         journey.tap("Practise writing")
         journey.wait("Write the word", timeout=8)
+        journey.tap("One by one mode")
+        journey.wait("Write character 1", timeout=6, exact=False)
     with journey.step("reveal one character"):
         journey.tap("Show answer")
         journey.wait("Next character", timeout=4)
@@ -917,7 +919,7 @@ def word_guide(journey: Journey, state: ScenarioState) -> None:
         time.sleep(0.3)
         journey.screenshot("word-guide-faint")
     with journey.step("close"):
-        journey.tap("Close word practice")
+        journey.tap("Back")
         time.sleep(0.3)
     journey.assert_no_crash()
 
@@ -1140,11 +1142,11 @@ def screen_pass(journey: Journey, state: ScenarioState) -> None:
         journey.tap_visible("Licences and sources", max_scrolls=10)
         journey.wait("Licences and sources", timeout=6)
         journey.screenshot("screen-licences")
-        journey.tap("Full texts")
+        journey.tap_visible("Full texts", max_scrolls=40)
         journey.wait("Full licence texts", timeout=6)
         journey.screenshot("screen-full-notices")
-        journey.tap("Close")
-        journey.tap("Close")
+        journey.d.press("back")
+        journey.d.press("back")
         # Close any remaining licence layer, then leave About explicitly. The
         # About page is a subpage, not a dialog; a single back is not enough.
         for _ in range(3):
@@ -1559,12 +1561,13 @@ def rotation_onboarding(journey: Journey, state: ScenarioState) -> None:
             _set_rotation(journey, landscape=False)
             journey.wait("What are you learning?", timeout=8)
         with journey.step("finish setup"):
-            # The welcome already advanced to the script page. Three more
-            # Continues reach the recall page, where the action changes.
-            for _ in range(3):
+            # The welcome already advanced to the script page. Four more
+            # Continues reach the final "Keep it safe" page.
+            for _ in range(4):
                 journey.tap_visible("Continue", max_scrolls=4)
                 time.sleep(0.5)
-            journey.tap_visible("Start writing", max_scrolls=4)
+            journey.wait("Keep it safe", timeout=8)
+            journey.tap_visible("Later", max_scrolls=4)
             journey.assert_home()
     finally:
         _set_rotation(journey, landscape=False)
@@ -1824,9 +1827,9 @@ def brush_presets(journey: Journey, state: ScenarioState) -> None:
     with journey.step("each tool restores its preset"):
         journey.tap("Pen")
         journey.wait("1.8dp", timeout=5, exact=False)
-        journey.tap("Ink brush")
+        journey.tap("Ink")
         journey.wait("2.4dp", timeout=5, exact=False)
-        journey.tap("Pencil brush")
+        journey.tap("Pencil")
         journey.wait("1.4dp", timeout=5, exact=False)
         journey.tap("Marker")
         journey.wait("5.0dp", timeout=5, exact=False)
@@ -1974,6 +1977,14 @@ def pronounce_kana(journey: Journey, state: ScenarioState) -> None:
 
 def _settings_section(journey: Journey, label: str) -> None:
     journey.open_tab("Settings")
+    if not journey.exists("Make Bihua yours", timeout=1.5, exact=False):
+        # Settings deliberately keeps the last section when another tab is
+        # opened. Callers here want the home list, so close the subpage (and
+        # any dialog still on top of it) before searching the rows.
+        for _ in range(2):
+            if journey.exists("Make Bihua yours", timeout=0.5, exact=False):
+                break
+            journey.d.press("back")
     journey.wait("Make Bihua yours", timeout=8, exact=False)
     # A previous section may have left the list scrolled. Start every section
     # from the same place so screenshots and dialogs are deterministic.
@@ -2191,7 +2202,7 @@ SETTINGS_MARKERS = [
     ("Writing", "Brush"),
     ("Display", "Orientation"),
     ("Data", "Backups stay with you"),
-    ("Sync", "Move settings and progress"),
+    ("Sync", "Start sharing"),
     ("Help & tour", "Grading"),
     ("About", "Made by Shadowsx3"),
 ]
@@ -2285,6 +2296,11 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
         journey.tap("Show preview")
         journey.wait("Preview", timeout=6)
         journey.screenshot("report-preview")
+        # The preview auto-scrolls into view; the toggle is above it at 1.5x.
+        for _ in range(8):
+            if journey.exists("Hide preview", timeout=0.5):
+                break
+            journey.scroll_up()
         journey.tap("Hide preview")
         time.sleep(0.4)
         journey.tap("Send")
@@ -2302,8 +2318,10 @@ def report_flow(journey: Journey, state: ScenarioState) -> None:
         # visible and the About title above the viewport.
         if not journey.exists("Rate Bihua", timeout=1.5):
             journey.tap_visible("About", max_scrolls=14)
-        journey.wait("Rate Bihua", timeout=8)
-        journey.tap_visible("Rate Bihua", max_scrolls=10)
+        row = journey.ensure_visible("Rate Bihua", max_scrolls=10)
+        if row is None:
+            raise JourneyFailure("Rate Bihua row is missing")
+        row.click()
         time.sleep(1.2)
         if journey.d.app_current().get("package") == "com.bassmd.bihua":
             raise JourneyFailure("Rate did not leave the app")
@@ -2318,17 +2336,15 @@ def content_retry(journey: Journey, state: ScenarioState) -> None:
     ``script-switch-loading``; nothing here makes the bundled course unreadable.
     """
     with journey.step("failed reload keeps the previous course"):
-        journey.device.shell("am force-stop com.bassmd.bihua")
-        journey.device.shell(
-            "am start -W -n com.bassmd.bihua/.MainActivity "
-            "--es qa_fail_content_mode JAPANESE"
-        )
+        # A direct am start can win the race against the old process and skip
+        # onCreate, which is where the debug failure flag is read.
+        journey.launch(["--es", "qa_fail_content_mode", "JAPANESE"])
         journey.wait_home_greeting(timeout=15)
         journey.assert_home()
         for _ in range(3):
             journey.tap("Japanese")
             time.sleep(0.8)
-            if journey.exists("Showing the previous course", timeout=2):
+            if journey.exists("Showing the previous course", timeout=6):
                 break
         else:
             raise JourneyFailure("the failed Japanese switch never showed the retry banner")
@@ -2417,9 +2433,9 @@ def navigation_deep(journey: Journey, state: ScenarioState) -> None:
         journey.wait("Character, meaning, or reading", timeout=8, exact=False)
         # Search is covered by paper-compare and dictionary. Here open the
         # first visible tile so the test stays about back-stack behaviour.
-        tile = journey.d(descriptionContains="爱, ai4")
+        tile = journey.d(descriptionContains="爱, ")
         if not tile.exists:
-            tile = journey.d(descriptionContains=", HSK 1")
+            tile = journey.d(descriptionContains="吧, ")
         if not tile.exists:
             raise JourneyFailure("no character tile to open")
         time.sleep(0.8)
@@ -3600,7 +3616,10 @@ def onboarding_pages(journey: Journey, state: ScenarioState) -> None:
         if not journey.exists_text("Extra practice"):
             raise JourneyFailure(f"onboarding never mentions extra practice. texts={journey.texts()}")
         journey.screenshot("onboarding-recall-scrolled")
-        journey.tap_visible("Start writing", max_scrolls=4)
+        journey.tap_visible("Continue", max_scrolls=4)
+        journey.wait("Keep it safe", timeout=8)
+        journey.screenshot("onboarding-backup")
+        journey.tap_visible("Later", max_scrolls=4)
         journey.assert_home()
     journey.assert_no_crash()
 
@@ -3625,7 +3644,9 @@ def spell_onboarding(journey: Journey, state: ScenarioState) -> None:
             raise JourneyFailure(f"onboarding never mentions extra practice. texts={journey.texts()}")
         journey.assert_text("spell quest")
         journey.screenshot("spell-onboarding")
-        journey.tap_visible("Start writing")
+        journey.tap_visible("Continue", max_scrolls=4)
+        journey.wait("Keep it safe", timeout=8)
+        journey.tap_visible("Later", max_scrolls=4)
         journey.assert_home()
     with journey.step("open from the top Home link"):
         time.sleep(0.8)
@@ -4105,7 +4126,11 @@ def word_whole_canvas(journey: Journey, state: ScenarioState) -> None:
         if not journey.exists("matches", timeout=75.0):
             raise JourneyFailure("the whole-word check did not match 白天")
     with journey.step("back returns home"):
+        # The first Back closes the check sheet; the second leaves practice.
         journey.d.press("back")
+        time.sleep(0.4)
+        if journey.exists("Write the word", timeout=1.5):
+            journey.d.press("back")
         journey.assert_home()
     journey.assert_no_crash()
 

@@ -1,11 +1,18 @@
 package com.bassmd.bihua.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.support.ReportDraft
 import com.bassmd.bihua.support.ReportFacts
@@ -105,5 +112,70 @@ class ReportComposerTest {
         compose.onNodeWithText("Crash log:", substring = true).assertExists()
         compose.onNodeWithText("java.lang.RuntimeException: boom", substring = true)
             .assertExists()
+    }
+
+    @Test
+    fun copyConfirmationStaysVisibleInAShortSheet() {
+        compose.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                Box(Modifier.fillMaxWidth().height(420.dp)) {
+                    ReportComposerScreen(
+                        facts = facts,
+                        course = "Simplified",
+                        onSend = { _, _ -> true },
+                        onCopy = { true },
+                        onClose = {},
+                    )
+                }
+            }
+        }
+
+        val field = compose.onAllNodes(hasSetTextAction())[0]
+        field.performTextInput("A week view for the widget.")
+        compose.onNodeWithText("Copy report").performClick()
+        compose.onNodeWithText("Copied. Paste it wherever you like.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun expandingThePreviewScrollsItIntoViewInAShortSheet() {
+        compose.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                Box(Modifier.fillMaxWidth().height(460.dp)) {
+                    ReportComposerScreen(
+                        facts = facts,
+                        course = "Simplified",
+                        onSend = { _, _ -> true },
+                        onCopy = { true },
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        compose.onAllNodes(hasSetTextAction())[0]
+            .performTextInput("A week view for the widget.")
+        compose.onNodeWithText("Show preview").performClick()
+        compose.onNodeWithText("Preview").assertIsDisplayed()
+    }
+
+    @Test
+    fun draftWordsAndKindSurviveStateRestoration() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            BihuaTheme(ThemeMode.LIGHT) {
+                ReportComposerScreen(
+                    facts = facts,
+                    course = "Simplified",
+                    onSend = { _, _ -> true },
+                    onCopy = { true },
+                    onClose = {},
+                )
+            }
+        }
+        compose.onNodeWithText("An idea").performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("rotation draft")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("rotation draft").assertIsDisplayed()
+        compose.onNodeWithText("An idea").assertIsDisplayed()
     }
 }
