@@ -267,6 +267,7 @@ struct RootTabsView: UIViewControllerRepresentable {
             let style: UIUserInterfaceStyle = isDark ? .dark : .light
             let title = isDark ? BihuaChrome.darkInk : BihuaChrome.ink
             controller?.overrideUserInterfaceStyle = style
+            controller?.view.tintColor = BihuaChrome.tint
             controller?.tabBar.tintColor = BihuaChrome.tint
             controller?.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
             controller?.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
@@ -373,6 +374,11 @@ struct RootTabsView: UIViewControllerRepresentable {
         controller.tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
         controller.tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
         controller.tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
+        // The iPadOS 26 top tab bar is not a UITabBar, so it ignores both the
+        // item appearance and the tabBar tint. It reads the controller view's
+        // tint; give it the same dynamic ink so the selected label stays
+        // readable on the tinted pill in dark mode.
+        controller.view.tintColor = BihuaChrome.tint
         controller.view.backgroundColor = BihuaChrome.paper
         controller.applyTabTint(force: true)
         #if DEBUG
@@ -764,6 +770,16 @@ final class RootNavigationController: UINavigationController,
     var onTopControllerChanged: ((UIViewController?) -> Void)?
     private var routeByController: [ObjectIdentifier: String] = [:]
 
+    /// The iPadOS 26 navigation transition also installs a parallax pan on the
+    /// controller's view. Route it through the same edge guard so a horizontal
+    /// writing stroke cannot start a back transition.
+    private func installPopGuards() {
+        for gesture in view.gestureRecognizers ?? [] where gesture is UIPanGestureRecognizer {
+            if gesture === interactivePopGestureRecognizer { continue }
+            gesture.delegate = self
+        }
+    }
+
     func register(_ controller: UIViewController, route: String) {
         routeByController[ObjectIdentifier(controller)] = route
     }
@@ -789,6 +805,12 @@ final class RootNavigationController: UINavigationController,
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        // A navigation transition can replace the gesture delegate with the
+        // system one. Re-assert ours so the edge guard below always runs.
+        if interactivePopGestureRecognizer?.delegate !== self {
+            interactivePopGestureRecognizer?.delegate = self
+        }
+        installPopGuards()
         // Interactive pops do not always deliver a final didShow before the
         // tab bar is recomputed. Reconcile the chrome here as well.
         if let immersiveController, !viewControllers.contains(immersiveController) {
@@ -815,6 +837,7 @@ final class RootNavigationController: UINavigationController,
         // Never let the root be popped by the edge gesture, even after a
         // cancelled transition.
         interactivePopGestureRecognizer?.isEnabled = viewControllers.count > 1
+        interactivePopGestureRecognizer?.delegate = self
         viewControllers.forEach { $0.view.isHidden = false }
         onTopControllerChanged?(topViewController)
         (navigationController.tabBarController as? BihuaTabBarController)?.applyOrientation()
@@ -827,6 +850,27 @@ final class RootNavigationController: UINavigationController,
         // navigation gesture and the learner is thrown back a screen.
         let location = gestureRecognizer.location(in: view)
         return location.x <= 24
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldReceive touch: UITouch
+    ) -> Bool {
+        // Reject a mid-screen touch before a back recognizer can start. On
+        // iPadOS 26 the parallax transition pan otherwise begins anywhere over
+        // the Compose writing canvas, so a rightward stroke pops the page.
+        guard gestureRecognizer is UIPanGestureRecognizer else { return true }
+        if gestureRecognizer.view === view {
+            return touch.location(in: view).x <= 24
+        }
+        return true
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool {
+        true
     }
 }
 

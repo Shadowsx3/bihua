@@ -686,7 +686,9 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "This file marks ${known.count} characters as known.",
+                        "This file marks ${known.count} " +
+                            (if (known.count == 1) "character" else "characters") +
+                            " as known.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = InkDark,
                     )
@@ -699,7 +701,9 @@ fun SettingsScreen(
                     }
                     if (known.skippedLines > 0) {
                         Text(
-                            "Skipped ${known.skippedLines} line(s) that looked like prose, not a list.",
+                            "Skipped ${known.skippedLines} " +
+                                (if (known.skippedLines == 1) "line" else "lines") +
+                                " that looked like prose, not a list.",
                             style = MaterialTheme.typography.bodySmall,
                             color = InkSoft,
                         )

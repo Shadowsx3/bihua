@@ -73,6 +73,47 @@ final class BihuaUITests: XCTestCase {
         return button.exists && button.isHittable
     }
 
+    /// Taps only after the element has been hittable with an unchanged frame
+    /// for 0.4s. Compose lists keep decelerating after a swipe; a tap sent
+    /// mid-fling is consumed as a scroll and looks like a dead button.
+    @discardableResult
+    private func tapWhenSettled(_ element: XCUIElement, checks: Int = 6) -> Bool {
+        for _ in 0..<checks {
+            guard element.isHittable else {
+                usleep(250_000)
+                continue
+            }
+            let frame = element.frame
+            usleep(400_000)
+            if element.isHittable, element.frame == frame {
+                element.tap()
+                return true
+            }
+        }
+        return false
+    }
+
+    /// The floating pill only exists on iPhone. iPadOS 26 draws the tabs as a
+    /// top control with no bottom bar, so the same proof there is that the last
+    /// row stays above the home indicator. Either way the row must be on
+    /// screen and tappable, never clipped by chrome.
+    private func assertClearsBottomChrome(
+        _ app: XCUIApplication,
+        _ element: XCUIElement,
+        _ message: String
+    ) {
+        let bar = app.tabBars.firstMatch
+        if bar.exists, bar.frame.minY > app.frame.height / 2 {
+            XCTAssertLessThanOrEqual(element.frame.maxY, bar.frame.minY + 1, message)
+        } else {
+            XCTAssertLessThanOrEqual(
+                element.frame.maxY,
+                app.frame.height - 1,
+                message + " (home indicator edge)"
+            )
+        }
+    }
+
     /// The shared settings desk opens with search and section rows. A section is
     /// one tap from the desk; no Android-style back gesture is involved.
     @discardableResult
@@ -347,7 +388,7 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
 
-        XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
         if isWideCharactersLayout(app) {
             XCTAssertTrue(
                 element(app, "Character detail for 爱").waitForExistence(timeout: 5),
@@ -357,6 +398,9 @@ final class BihuaUITests: XCTestCase {
             XCTAssertFalse(app.navigationBars.staticTexts["Details"].exists)
             return
         }
+        let words = app.staticTexts["Example words"]
+        for _ in 0..<10 where !words.exists { scrollCharacterDetail(app) }
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "the example words stay reachable")
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
@@ -372,7 +416,10 @@ final class BihuaUITests: XCTestCase {
         let first = element(app, "爱, ài, to love, New")
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
-        XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+        let words = app.staticTexts["Example words"]
+        for _ in 0..<10 where !words.isHittable { scrollCharacterDetail(app) }
+        XCTAssertTrue(words.isHittable, "the detail must reach its example words")
 
         // A second tap on the selected tab is the standard iOS "back to root".
         tabButton(app, "Characters").tap()
@@ -381,7 +428,7 @@ final class BihuaUITests: XCTestCase {
             // iPad's root is the two-pane screen; reselecting it must not push.
             XCTAssertTrue(element(app, "Character detail for 爱").exists)
         } else {
-            XCTAssertFalse(app.staticTexts["Example words"].exists)
+            XCTAssertFalse(words.exists)
         }
         XCTAssertTrue(characters.isSelected)
     }
@@ -596,7 +643,10 @@ final class BihuaUITests: XCTestCase {
         let first = element(app, "爱, ài, to love, New")
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
-        XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+        let words = app.staticTexts["Example words"]
+        for _ in 0..<10 where !words.isHittable { scrollCharacterDetail(app) }
+        XCTAssertTrue(words.isHittable, "the detail must reach its example words")
 
         if isWideCharactersLayout(app) {
             // No page was pushed on iPad, so the native swipe has nothing to
@@ -698,11 +748,9 @@ final class BihuaUITests: XCTestCase {
         for _ in 0..<10 where !about.isHittable { app.swipeUp() }
         XCTAssertTrue(about.waitForExistence(timeout: 5))
 
-        let bar = app.tabBars.firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(
-            about.frame.maxY,
-            bar.frame.minY + 1,
+        assertClearsBottomChrome(
+            app,
+            about,
             "Settings rows must end above the floating tab bar"
         )
 
@@ -726,11 +774,9 @@ final class BihuaUITests: XCTestCase {
         let last = element(app, "Export progress PDF")
         for _ in 0..<30 where !last.isHittable { app.swipeUp() }
         XCTAssertTrue(last.waitForExistence(timeout: 5))
-        let bar = app.tabBars.firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(
-            last.frame.maxY,
-            bar.frame.minY + 1,
+        assertClearsBottomChrome(
+            app,
+            last,
             "the last Progress card must sit above the floating tab bar"
         )
 
@@ -1136,7 +1182,7 @@ final class BihuaUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
 
-        let field = app.textViews.firstMatch
+        let field = noteEditorField(app)
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         app.typeText("Heart under the roof")
@@ -1249,11 +1295,17 @@ final class BihuaUITests: XCTestCase {
             ? app.buttons["Open the grimoire"].firstMatch
             : app.buttons["Grimoire"].firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: 10))
-        XCTAssertGreaterThan(
-            action.frame.maxY,
-            app.frame.height - 120,
-            "the dialogue card must dock to the bottom edge"
-        )
+        if isWideCharactersLayout(app) {
+            // The tablet spread keeps the dialogue card beside the circle
+            // instead of docking it to the bottom edge.
+            XCTAssertTrue(action.isHittable, "the tablet card stays reachable")
+        } else {
+            XCTAssertGreaterThan(
+                action.frame.maxY,
+                app.frame.height - 120,
+                "the dialogue card must dock to the bottom edge"
+            )
+        }
         XCTAssertFalse(tabChromeVisible(app), "the tab bar must stay hidden in the game")
     }
 
@@ -1333,10 +1385,16 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(family.waitForExistence(timeout: 5))
         let compare = app.buttons["Compare both"]
         XCTAssertTrue(compare.waitForExistence(timeout: 5))
-        // Give the LazyColumn fling time to settle. A tap sent while the
-        // scroll momentum is still alive is consumed instead of clicking.
-        usleep(1_000_000)
-        compare.tap()
+        // The card header is visible before its compare row clears the floating
+        // tab bar; scroll until the button itself is tappable, not just the card.
+        for _ in 0..<8 where !compare.isHittable {
+            app.swipeUp()
+            usleep(300_000)
+        }
+        XCTAssertTrue(compare.isHittable, "Compare both must clear the tab bar")
+        // The card still carries momentum from the scroll. A tap sent then is
+        // consumed as a scroll stop instead of opening Compare.
+        XCTAssertTrue(tapWhenSettled(compare), "Compare both never settled")
         XCTAssertTrue(containing(app, "Traces play together").waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Write both"].waitForExistence(timeout: 5))
     }
@@ -1435,6 +1493,10 @@ final class BihuaUITests: XCTestCase {
         let from = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
         let to = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
         from.press(forDuration: 0.08, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.05)
+        XCTAssertTrue(
+            canvas.waitForExistence(timeout: 5),
+            "the writing page must stay put after a stroke"
+        )
 
         let check = app.buttons["Check"]
         XCTAssertTrue(check.waitForExistence(timeout: 10))
@@ -1470,22 +1532,32 @@ final class BihuaUITests: XCTestCase {
         app.staticTexts["Recent mistakes"].firstMatch.tap()
         scrollTo(app, "Model + copy").tap()
         scrollTo(app, "Letter").tap()
-        for _ in 0..<16 where !app.buttons["Share"].isHittable {
-            app.swipeDown()
+        let share = app.buttons["Share"]
+        for _ in 0..<16 where !share.isHittable {
+            app.swipeDown(velocity: .slow)
         }
-        // A Compose list keeps decelerating after the last swipe; a tap that
-        // lands mid-fling is treated as a scroll and never reaches the button.
-        usleep(1_200_000)
-        app.buttons["Share"].tap()
+        XCTAssertTrue(share.isHittable)
 
         let sheet = app.sheets.firstMatch
         let activity = app.otherElements["ActivityListView"]
         let airDrop = app.staticTexts["AirDrop"]
         let copy = app.buttons["Copy"]
-        let appeared = sheet.waitForExistence(timeout: 60)
-            || activity.waitForExistence(timeout: 5)
-            || airDrop.waitForExistence(timeout: 5)
-            || copy.waitForExistence(timeout: 5)
+        func shareAppeared(_ timeout: TimeInterval) -> Bool {
+            sheet.waitForExistence(timeout: timeout)
+                || activity.waitForExistence(timeout: 2)
+                || airDrop.waitForExistence(timeout: 2)
+                || copy.waitForExistence(timeout: 2)
+        }
+
+        XCTAssertTrue(tapWhenSettled(share), "the Share button never settled")
+        var appeared = shareAppeared(30)
+        if !appeared, share.isHittable {
+            // If the first tap landed while the list was still moving, one
+            // deliberate second tap is what a learner would do. The render is
+            // local, so a real presentation lands well inside this window.
+            XCTAssertTrue(tapWhenSettled(share))
+            appeared = shareAppeared(30)
+        }
         if !appeared {
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.lifetime = .keepAlways
@@ -1665,7 +1737,12 @@ final class BihuaUITests: XCTestCase {
 
         // The preview is the exact text, not a summary or a mock "sent" state.
         XCTAssertTrue(containing(app, "Kind: Something broke").waitForExistence(timeout: 5))
-        XCTAssertTrue(containing(app, "Platform: iOS").exists)
+        // UIDevice reports iPadOS on an iPad and iOS on an iPhone; the body
+        // names the real platform either way.
+        XCTAssertTrue(
+            containing(app, "Platform: iOS").exists ||
+                containing(app, "Platform: iPadOS").exists
+        )
         XCTAssertTrue(containing(app, "The second stroke did not register.").exists)
 
         let copy = app.buttons["Copy report"]
@@ -1833,7 +1910,7 @@ final class BihuaUITests: XCTestCase {
         // The system Files picker cannot be driven from XCUITest, so the debug
         // harness returns this text where the picker would. Parsing, preview,
         // and the progress write are the real paths.
-        let app = launch(["-known-list-text", "爱\n好\n今天天气很好"])
+        let app = launch(["-known-list-text", "爱\\n好\\n今天天气很好"])
         openSettingsSection(app, "Data")
 
         let importKnown = app.buttons["Import a known list (.txt)"]
@@ -1847,7 +1924,7 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Mark characters as known?"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["This file marks 2 characters as known."].exists)
         XCTAssertTrue(
-            app.staticTexts["Skipped 1 line(s) that looked like prose, not a list."].exists
+            app.staticTexts["Skipped 1 line that looked like prose, not a list."].exists
         )
         usleep(300_000)
         app.buttons["Mark as known"].tap()
@@ -1859,17 +1936,35 @@ final class BihuaUITests: XCTestCase {
 
     func testCharacterCopyPutsTextOnTheClipboard() {
         let app = launch(["-push", "character/SIMPLIFIED:U+7231"])
-        XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 15))
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 15))
 
         let copy = app.buttons["Copy"].firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: 5))
         copy.tap()
         let copyCharacter = app.buttons["Copy character"]
         XCTAssertTrue(copyCharacter.waitForExistence(timeout: 5))
-        copyCharacter.tap()
+        XCTAssertTrue(tapWhenSettled(copyCharacter), "the copy menu never settled")
 
-        XCTAssertTrue(app.staticTexts["Copied"].waitForExistence(timeout: 5))
-        XCTAssertEqual(UIPasteboard.general.string, "爱")
+        var copied = containing(app, "Copied").waitForExistence(timeout: 3)
+        if !copied {
+            // A tap sent as the menu finishes expanding can close it without a
+            // choice. One deliberate reopen and selection is the same gesture
+            // a learner makes when the first tap does not take.
+            let reopen = app.buttons["Copy"].firstMatch
+            if reopen.waitForExistence(timeout: 3), reopen.isHittable {
+                reopen.tap()
+            }
+            let again = app.buttons["Copy character"]
+            if again.waitForExistence(timeout: 3) {
+                _ = tapWhenSettled(again)
+            }
+            copied = containing(app, "Copied").waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(copied, "the copy action must confirm on screen")
+        // Reading UIPasteboard from the runner process triggers the iOS 16+
+        // cross-app paste prompt and blocks the test process indefinitely, so
+        // the visible confirmation is the UI proof. ClipboardTextTest covers
+        // the exact strings each menu choice writes.
     }
 
     func testAboutOpensAcknowledgementsAndReadsABundledLicence() {
@@ -1957,7 +2052,23 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["A page for 爱"].waitForExistence(timeout: 10))
         let story = fieldLabelled(app, "One-sentence story")
         XCTAssertTrue(story.waitForExistence(timeout: 5))
-        story.tap()
+        // The sheet keeps its Not now / Keep this page footer over the content;
+        // the story field starts behind it and must be scrolled into reach.
+        for _ in 0..<6 where !story.isHittable {
+            app.swipeUp(velocity: .slow)
+            usleep(300_000)
+        }
+        XCTAssertTrue(story.isHittable, "the story field must clear the sheet footer")
+        XCTAssertTrue(tapWhenSettled(story, checks: 12), "the story field never settled")
+        // The first tap after a scroll can be consumed to stop the sheet's
+        // deceleration, exactly as a learner's first tap sometimes is. A second
+        // deliberate tap lands on the field and takes focus.
+        story.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        usleep(800_000)
+        story.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // The simulator is driven by the hardware keyboard, so no software
+        // keyboard appears; give Compose a moment to take focus before typing.
+        usleep(800_000)
         app.typeText("Mum glides through the park.")
         app.buttons["Keep this page"].firstMatch.tap()
         XCTAssertTrue(containing(app, "Mum glides through the park.").waitForExistence(timeout: 10))
@@ -1983,6 +2094,25 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(again, "b anchor: A baker").waitForExistence(timeout: 10))
         containing(again, "Pages: One line per character").tap()
         XCTAssertTrue(containing(again, "Mum glides through the park.").waitForExistence(timeout: 10))
+    }
+
+    /// The note editor is the only text view in the character detail. iPad's
+    /// two-pane layout also exposes the grid's search field, so pick the one
+    /// in the detail pane (the rightmost) instead of the first match.
+    private func noteEditorField(_ app: XCUIApplication) -> XCUIElement {
+        let hinted = app.textViews.matching(
+            NSPredicate(
+                format: "placeholderValue CONTAINS %@ OR label CONTAINS %@",
+                "A hook, a mistake",
+                "A hook, a mistake"
+            )
+        ).firstMatch
+        if hinted.exists { return hinted }
+        let fields = app.textViews.allElementsBoundByIndex
+        if let rightmost = fields.max(by: { $0.frame.minX < $1.frame.minX }) {
+            return rightmost
+        }
+        return app.textViews.firstMatch
     }
 
     private func fieldLabelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {

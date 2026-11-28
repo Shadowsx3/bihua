@@ -1967,7 +1967,11 @@ fun IosRouteScreen(
                             // XCUITest cannot drive the system Files picker, so
                             // the debug harness can hand the same text the
                             // picker would return. Release builds never set it.
+                            // The launch-argument plumbing splits a real
+                            // newline into separate argv entries, so the
+                            // fixture uses a literal \n and is expanded here.
                             val fixture = argumentValue("-known-list-text")
+                                ?.replace("\\n", "\n")
                             if (fixture != null) {
                                 onText(fixture)
                                 return
