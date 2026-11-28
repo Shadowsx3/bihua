@@ -333,3 +333,26 @@ High-load paths that must stay off the main thread and bounded in memory:
   can miss the +20 known bonus because the seed known-state is not stored.
 - Save failures are reported asynchronously; a grade may briefly show “Grade
   saved” before the failure notice.
+
+## No-stub closure (latest)
+
+Fixed:
+- real ML Kit readiness/download, no silent `canReadNow`
+- real variants and XP ledger
+- course-scoped activity/learned/streak and Home new-today
+- confusions from stored review data (pair recording is the remaining depth)
+- due-aware reminders with permission status and test action
+- content load error + Retry, previous content retained
+- in-app report composer with preview/Copy/share, no fake sent state
+- speech stop and unavailable-voice alert
+- worksheet render failure alert
+- dead quest branch removed
+
+Still intentionally absent or outstanding:
+- richer progress PDF/worksheet parity
+- iPad Characters two-pane grid+detail
+- onboarding pace/brush/recall/share-progress pages
+- quest ambient soundscape
+- visible Settings/Home model status with progress/retry
+- Apple Pencil pressure
+- Rate row (blocked by the App Store record)
