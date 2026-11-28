@@ -92,6 +92,7 @@ import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterOrder
 import com.bassmd.bihua.content.KnownList
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.FsrsOptimizer
 import com.bassmd.bihua.fsrs.FsrsTrainingRow
@@ -589,7 +590,23 @@ fun SettingsScreen(
                         message = "Choose a Bihua backup file."
                         onImportBackup { text -> message = text }
                     },
-                    onRequestStartOver = { confirmReset = true },
+                    onRequestStartOver = {
+                        val reset = {
+                            onStartOver()
+                            message = "All progress reset."
+                        }
+                        val native = Services.installedServices?.confirmations
+                        val shown = native?.confirm(
+                            title = "Reset all progress?",
+                            message = "Every card, review, and word practice entry is deleted " +
+                                "for all four scripts. Notes, study lists, and settings are " +
+                                "kept. This cannot be undone.",
+                            confirmLabel = "Reset everything",
+                            cancelLabel = "Keep my progress",
+                            onConfirm = reset,
+                        ) == true
+                        if (!shown) confirmReset = true
+                    },
                     onMatureRequest = { confirmMature = true },
                     onStartTour = actions.onStartTour,
                     onTestSound = actions.onTestSound,

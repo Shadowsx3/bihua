@@ -60,6 +60,52 @@ debug app on iPhone 17 simulator, light and dark.
   header.
 - AX3 portrait scrolls naturally; not clipped.
 
+## HIG fixes — 27 Nov 2026 (`feat/hig-fixes`)
+
+Evidence: `.qa/hig/` (gitignored). iPhone 17 and iPad Pro 11-inch, light,
+dark, AX3 (`accessibility-extra-large`), portrait and landscape.
+
+### Fixed
+
+- **VIS-18 P1 — iPad Characters had no page title.** iPadOS 26 draws the top
+  tab bar in the navigation-bar row; with `.automatic` large-title mode the
+  root title was dropped while the Dictionary bar button stayed, so the screen
+  was unnamed. The Characters root now asks for `.always`. Evidence:
+  `ipad/characters.png` (before), `ipad/characters-title.png` (after).
+- **VIS-19 P1 — landscape quest gate clipped "About reading ink".** On a
+  402pt-tall phone the rules column ran under the Start button and cut the
+  note in half. The short-landscape gate now tightens its vertical padding and
+  card spacing so the three rules, the reading-ink note, and both actions
+  clear the home indicator. Evidence: `landscape/quest.png` (before),
+  `landscape/quest-fixed.png` (after).
+- **VIS-20 P1 — landscape onboarding headline and body were unreachable.** The
+  welcome page was laid out under the dots/Continue with no scroll range, so
+  the headline and body could not be brought on screen (`XCUITest` reported the
+  title fixed at y=276 before and after a swipe). The fixed min-height page box
+  is now a scrollable, centred column; the title and body scroll into view.
+  Evidence: `onboarding-landscape.png` (before),
+  `onboarding-landscape-scrolled4.png` (after).
+
+### New — P2, not fixed in this batch
+
+- **VIS-20b P2 — landscape onboarding still opens below the fold.** The page
+  now scrolls, but the welcome headline is not visible until the learner
+  scrolls; a landscape two-column page would show it immediately. Evidence:
+  `onboarding-landscape-fixed.png`.
+- **VIS-21 P2 — iPad character-detail header has dead space.** The status panel
+  is parked at the far right while the glyph block stays left, leaving a large
+  empty band; the Details rows also hug the left of a full-width card.
+  Evidence: `ipad/detail.png`.
+- **VIS-22 P2 — word practice shows two back affordances in landscape.** The
+  native chevron and the Compose back arrow both remain on screen.
+  Evidence: `landscape/word-practice.png`.
+- **VIS-23 P2 — study-list overflow is a Material dropdown.** Delete/Duplicate
+  now confirm with the system alert, but the menu itself is still Compose.
+  Evidence: `iphone-light/list-menu.png`.
+- **VIS-24 P2 — iPad report composer is wider than a readable form.** The
+  fields span the 900dp cap while the content only needs a column; the same
+  applies to the large empty band above the actions. Evidence: `ipad/report.png`.
+
 ## Notes
 
 - Home, Practice, and the quest gate/card look correct in light and dark.

@@ -624,7 +624,7 @@ fun IosRouteScreen(
                             mode = mode,
                             characters = loaded,
                             data = quest!!,
-                            reduceMotion = settings.reduceMotion,
+                            reduceMotion = effectiveReduceMotion(settings.reduceMotion),
                             onSpeak = speak,
                             onClose = onPop,
                             brush = settings.brush,
@@ -1154,7 +1154,7 @@ fun IosRouteScreen(
                         brush = settings.brush,
                         allowFinger = settings.allowFingerDrawing,
                         showCounters = settings.showCounters,
-                        reduceMotion = settings.reduceMotion,
+                        reduceMotion = effectiveReduceMotion(settings.reduceMotion),
                         pronunciationPractice = settings.pronunciationPractice,
                         meaningPractice = settings.meaningPractice,
                         writingPractice = settings.writingPractice,
@@ -1703,7 +1703,7 @@ fun IosRouteScreen(
                     onPracticeWord = { word -> openWord(word) },
                     featuredWord = featured,
                     speechEnabled = settings.readAloud,
-                    reduceMotion = settings.reduceMotion,
+                    reduceMotion = effectiveReduceMotion(settings.reduceMotion),
                     onSpeak = speak,
                     showStudyTools = true,
                     showSpellQuest = true,
@@ -1715,7 +1715,7 @@ fun IosRouteScreen(
                                 onShowTour()
                             },
                             onDismiss = dismissTourInvite,
-                            reduceMotion = settings.reduceMotion,
+                            reduceMotion = effectiveReduceMotion(settings.reduceMotion),
                             compact = compact,
                         )
                     },
@@ -2495,7 +2495,7 @@ internal fun IosTourOverlay(
     BihuaTheme(themeMode = settings.themeMode) {
         GuidedTourOverlay(
             stepIndex = IosDesk.tourStep,
-            reduceMotion = settings.reduceMotion,
+            reduceMotion = effectiveReduceMotion(settings.reduceMotion),
             steps = IOS_TOUR_STEPS,
             onNext = { IosDesk.moveTour(1, onSelectTab) },
             onBack = { IosDesk.moveTour(-1, onSelectTab) },

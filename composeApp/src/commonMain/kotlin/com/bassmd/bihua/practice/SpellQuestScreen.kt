@@ -1539,6 +1539,10 @@ private fun QuestGate(
         val wideGate = book ||
             (fold == FoldState.NONE && maxWidth > maxHeight && maxWidth >= 700.dp) ||
             (maxWidth >= 700.dp && maxHeight >= 700.dp)
+        // A landscape phone is wide but short. Tighten the gate's vertical
+        // rhythm so the three rules, the reading-ink note, and both actions
+        // clear the bottom edge instead of cutting the note mid-line.
+        val shortGate = maxHeight < 480.dp
 
         @Composable
         fun Intro() {
@@ -1577,7 +1581,7 @@ private fun QuestGate(
         fun Rules() {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (shortGate) 8.dp else 12.dp),
             ) {
                 if (inkReading != true) {
                     GateCard(
@@ -1673,7 +1677,10 @@ private fun QuestGate(
                     .fillMaxSize()
                     .appStatusBarsPadding()
                     .appNavigationBarsPadding()
-                    .padding(28.dp),
+                    .padding(
+                        horizontal = 28.dp,
+                        vertical = if (shortGate) 14.dp else 28.dp,
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
             ) {
                 Column(
@@ -1694,9 +1701,12 @@ private fun QuestGate(
                             .weight(1f)
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                        verticalArrangement = Arrangement.spacedBy(
+                            if (shortGate) 8.dp else 12.dp,
+                            Alignment.CenterVertically,
+                        ),
                     ) { Rules() }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(if (shortGate) 4.dp else 8.dp))
                     Actions()
                 }
             }

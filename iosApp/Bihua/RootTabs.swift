@@ -51,6 +51,35 @@ private enum BihuaChrome {
 /// UINavigationController keeps the push history; each screen inside is the
 /// shared Compose content, never a second Compose tab bar.
 struct RootTabsView: UIViewControllerRepresentable {
+    /// Keeps the Compose layer in step with the system Reduce Motion switch,
+    /// including changes made while the app is in the foreground.
+    final class Coordinator {
+        private var observer: NSObjectProtocol?
+
+        init() {
+            apply()
+            observer = NotificationCenter.default.addObserver(
+                forName: UIAccessibility.reduceMotionStatusDidChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.apply()
+            }
+        }
+
+        deinit {
+            if let observer {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+
+        private func apply() {
+            IosAccessibility.shared.setSystemReduceMotion(enabled: UIAccessibility.isReduceMotionEnabled)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIViewController(context: Context) -> BihuaTabBarController {
         let controller = BihuaTabBarController()
         controller.delegate = controller
@@ -371,6 +400,11 @@ struct RootTabsView: UIViewControllerRepresentable {
         )
         navigation.register(screen, route: route)
         screen.navigationItem.title = title
+        // iPadOS 26 draws the top tab bar in the navigation-bar row. Left to
+        // `.automatic`, the Characters root title is dropped there while the
+        // Dictionary bar button survives, leaving the screen unnamed. Force
+        // the large title for a visible root bar; pushed screens stay inline.
+        screen.navigationItem.largeTitleDisplayMode = hidesBar ? .never : .always
         navigation.setViewControllers([screen], animated: false)
         navigation.navigationBar.prefersLargeTitles = true
         navigation.navigationBar.tintColor = BihuaChrome.tint
@@ -584,6 +618,30 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
             interfaceOrientations: supportedInterfaceOrientations
         )
         scene.requestGeometryUpdate(preferences) { _ in }
+    }
+
+    /// Tapping the already-selected tab returns that tab to its root, the
+    /// standard iOS tab-bar behaviour. A presented sheet, the first-run
+    /// onboarding, or an immersive flow (quest, review) owns the screen, so a
+    /// second tap must not tear down the state behind it.
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        shouldSelect viewController: UIViewController
+    ) -> Bool {
+        guard tabBarController.selectedViewController === viewController else {
+            return true
+        }
+        guard presentedViewController == nil,
+              !onboardingHidden,
+              !immersiveHidden,
+              let navigation = viewController as? UINavigationController,
+              navigation.viewControllers.count > 1,
+              navigation.transitionCoordinator == nil
+        else {
+            return false
+        }
+        navigation.popToRootViewController(animated: true)
+        return false
     }
 
     func tabBarController(

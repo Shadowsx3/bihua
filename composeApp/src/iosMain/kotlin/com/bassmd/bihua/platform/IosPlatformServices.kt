@@ -19,8 +19,17 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataWithBytes
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
+import platform.UIKit.UIAlertAction
+import platform.UIKit.UIAlertActionStyleCancel
+import platform.UIKit.UIAlertActionStyleDestructive
+import platform.UIKit.UIAlertController
+import platform.UIKit.UIAlertControllerStyleAlert
 import platform.UIKit.UIApplication
 import platform.UIKit.UIDevice
+import platform.UIKit.UINavigationController
+import platform.UIKit.UITabBarController
+import platform.UIKit.UIViewController
+import platform.UIKit.UIWindow
 import platform.posix.memcpy
 import kotlin.native.Platform as NativePlatform
 
@@ -72,6 +81,68 @@ class IosPlatformServices : PlatformServices {
     override val clipboard = com.bassmd.bihua.platform.Clipboard { text ->
         platform.UIKit.UIPasteboard.generalPasteboard.string = text
         true
+    }
+
+    override val confirmations: NativeConfirmation = IosNativeConfirmation()
+}
+
+/**
+ * Destructive confirmations use the system alert on iOS. The shared screens
+ * ask this seam first and only draw their Compose dialog when no controller can
+ * present (for example during a transition or with no key window yet).
+ */
+private class IosNativeConfirmation : NativeConfirmation {
+    override fun confirm(
+        title: String,
+        message: String,
+        confirmLabel: String,
+        cancelLabel: String,
+        onConfirm: () -> Unit,
+    ): Boolean {
+        val presenter = topPresentedController() ?: return false
+        if (presenter.presentedViewController != null) return false
+        val alert = UIAlertController.alertControllerWithTitle(
+            title = title,
+            message = message,
+            preferredStyle = UIAlertControllerStyleAlert,
+        )
+        alert.addAction(
+            UIAlertAction.actionWithTitle(
+                title = cancelLabel,
+                style = UIAlertActionStyleCancel,
+                handler = null,
+            ),
+        )
+        alert.addAction(
+            UIAlertAction.actionWithTitle(
+                title = confirmLabel,
+                style = UIAlertActionStyleDestructive,
+                handler = { _ -> onConfirm() },
+            ),
+        )
+        presenter.presentViewController(alert, animated = true, completion = null)
+        return true
+    }
+
+    private fun topPresentedController(): UIViewController? {
+        val window = keyWindow() ?: return null
+        var top = window.rootViewController ?: return null
+        while (true) {
+            top = top.presentedViewController ?: break
+        }
+        return when (top) {
+            is UINavigationController -> top.visibleViewController ?: top
+            is UITabBarController -> top.selectedViewController ?: top
+            else -> top
+        }
+    }
+
+    private fun keyWindow(): UIWindow? {
+        for (candidate in UIApplication.sharedApplication.windows) {
+            val window = candidate as? UIWindow ?: continue
+            if (window.isKeyWindow()) return window
+        }
+        return UIApplication.sharedApplication.keyWindow
     }
 }
 
