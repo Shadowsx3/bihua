@@ -53,13 +53,13 @@ if [ -d "$PLAY" ]; then
     [ -e "$f" ] || continue
     d=$(dims "$f")
     case "$d" in
-      2208x2208|2400x1800|1080x1728|2160x2160|2048x1536) ok "fold $d $(basename "$f")" ;;
+      2208x2208|2400x1800|1080x1728|1200x1920|2160x2160|2048x1536) ok "fold $d $(basename "$f")" ;;
       *) bad "fold dimensions $d $(basename "$f")" ;;
     esac
   done
   one=$(find "$PLAY" -name '*fold*1x1*' | wc -l | tr -d ' ')
   fourthree=$(find "$PLAY" -name '*fold*4x3*' | wc -l | tr -d ' ')
-  outer=$(find "$PLAY" -name '*fold*outer*' | wc -l | tr -d ' ')
+  outer=$(find "$PLAY" \( -name '*fold*outer*' -o -name '*fold*10x16*' \) | wc -l | tr -d ' ')
   [ "$one" -ge 1 ] && ok "fold 1:1 present" || bad "fold 1:1 missing"
   [ "$fourthree" -ge 1 ] && ok "fold 4:3 present" || bad "fold 4:3 missing"
   [ "$outer" -ge 1 ] && ok "fold outer 10:16 present" || bad "fold outer 10:16 missing"
