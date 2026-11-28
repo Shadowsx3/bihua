@@ -21,13 +21,18 @@ image.
 
 ## Set
 
-- iPhone 6.9-inch: 1320×2868, 7 screens × light/dark.
-- iPad 13-inch: 2064×2752, the same 7 screens × light/dark.
+- iPhone 6.9-inch: 1320×2868, 7 screens.
+- iPad 13-inch: 2064×2752, the same 7 screens.
 - Screens: Home, Characters, character detail, Dictionary, Practice, Progress,
   Settings.
+- Each is a captioned card rendered from the real capture with
+  `store/marketing/cards-store.html` into
+  `store/appstore-assets/final-1.0/`. The App Store upload record is
+  `docs/appstore-connect-assets.md`.
 
-1320×2868 is the 6.9-inch slot App Store Connect requires; the 6.5-inch
-“medium” slot is optional and this project does not need a second capture.
+1320×2868 is the large-iPhone slot App Store Connect requires (the API calls
+it `APP_IPHONE_67`); the 6.5-inch “medium” slot is optional and this project
+does not need a second capture.
 
 ## Gate
 
