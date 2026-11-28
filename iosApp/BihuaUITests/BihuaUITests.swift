@@ -1850,6 +1850,26 @@ final class BihuaUITests: XCTestCase {
         ).firstMatch
     }
 
+    /// The Writing desk names the active script's real model state. On a
+    /// simulator build there is no ML Kit, so the row must say so honestly and
+    /// must not offer a dead Prepare/Retry button.
+    func testWritingSettingsShowsTheModelStatusRow() {
+        let app = launch(["-tab", "4", "-settings-section", "writing"])
+        XCTAssertTrue(app.staticTexts["Writing"].waitForExistence(timeout: 15))
+
+        let title = containing(app, "Simplified handwriting")
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Unavailable in this build").exists)
+        XCTAssertFalse(app.buttons["Prepare"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
+        XCTAssertEqual(app.state, .runningForeground)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "settings-writing-model-unavailable"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Runs on a real device only: the ML Kit pod has no arm64 simulator slice.
     func testHandwritingCheckReadsADeviceStroke() throws {
         #if targetEnvironment(simulator)

@@ -121,6 +121,7 @@ import com.bassmd.bihua.ui.AcknowledgementsScreen
 import com.bassmd.bihua.ui.LicenceDocument
 import com.bassmd.bihua.ui.SettingsActions
 import com.bassmd.bihua.ui.SettingsBackupScope
+import com.bassmd.bihua.ui.SettingsInkModelHost
 import com.bassmd.bihua.ui.SettingsKnownListHost
 import com.bassmd.bihua.ui.SettingsScreen
 import com.bassmd.bihua.ui.acknowledgementGroups
@@ -379,6 +380,13 @@ fun IosRouteScreen(
             val message = importBackupFile(path)
             if (message != null) IosDesk.listNotice = message
         }
+        if (Services.current.info.isDebug) {
+            // QA helper: `-settings-section writing` opens that desk section
+            // for a simulator screenshot without a UI-driving dependency.
+            argumentValue("-settings-section")?.let { section ->
+                IosDesk.requestedSettingsSection = section
+            }
+        }
     }
 
     LaunchedEffect(settings.onboarded) {
@@ -387,6 +395,11 @@ fun IosRouteScreen(
 
     LaunchedEffect(settings.soundEffects, settings.muteAppSounds) {
         IosDesk.sfx.enabled = settings.soundEffects && !settings.muteAppSounds
+        if (!IosDesk.sfx.enabled) com.bassmd.bihua.audio.Ambient.stop()
+    }
+    androidx.compose.runtime.SideEffect {
+        com.bassmd.bihua.audio.Ambient.isEnabled = { IosDesk.sfx.enabled }
+        com.bassmd.bihua.audio.Ambient.isDebug = Services.current.info.isDebug
     }
 
     LaunchedEffect(
@@ -634,7 +647,8 @@ fun IosRouteScreen(
                             dark = settings.themeMode == ThemeMode.DARK,
                             reader = reader,
                             onSound = { cue -> IosDesk.play(cue) },
-
+                            onAmbientStart = { com.bassmd.bihua.audio.Ambient.start() },
+                            onAmbientStop = { com.bassmd.bihua.audio.Ambient.stop() },
                         )
                     }
                 }
@@ -1968,6 +1982,15 @@ fun IosRouteScreen(
                             )
                     }
                 }
+                val inkModelHost = androidx.compose.runtime.remember {
+                    object : SettingsInkModelHost {
+                        override fun status(mode: com.bassmd.bihua.content.StudyMode) =
+                            IosInkModels.status(mode)
+
+                        override suspend fun prepare(mode: com.bassmd.bihua.content.StudyMode) =
+                            IosInkModels.prepare(mode)
+                    }
+                }
                 SettingsScreen(
                     settings = settings,
                     profile = profile,
@@ -2066,6 +2089,7 @@ fun IosRouteScreen(
                             }
                         },
                         weights = weightsHost,
+                        inkModel = inkModelHost,
                     ),
                     initialSection = IosDesk.requestedSettingsSection,
                     onInitialSectionOpened = { IosDesk.requestedSettingsSection = null },

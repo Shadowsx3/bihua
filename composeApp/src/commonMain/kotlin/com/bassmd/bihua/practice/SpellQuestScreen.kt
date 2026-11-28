@@ -291,6 +291,8 @@ private fun SpellQuestContent(
     var castCharacter by remember { mutableStateOf("") }
     var modelReady by remember { mutableStateOf<Boolean?>(null) }
     var modelDownloading by remember { mutableStateOf(false) }
+    var modelFailed by remember { mutableStateOf(false) }
+    var modelUnavailable by remember { mutableStateOf(false) }
     var modelCheckToken by remember { mutableIntStateOf(0) }
     var castNote by remember { mutableStateOf("") }
     // The character currently being written into the circle, if any.
@@ -446,11 +448,16 @@ private fun SpellQuestContent(
 
     // Check readiness; do not hold the quest on a download. The app prepares
     // the active model in the background, while the grimoire path stays open.
-    LaunchedEffect(mode, modelCheckToken) {
+    // The shared revision changes when a download starts or ends, so the gate
+    // follows it without polling.
+    val modelRevision = com.bassmd.bihua.ai.InkModelSignals.revision
+    LaunchedEffect(mode, modelCheckToken, modelRevision) {
         val model = if (mode == StudyMode.KOREAN) StudyMode.TRADITIONAL else mode
-        modelReady = runCatching { recognition?.canReadNow(model) ?: false }
-            .getOrDefault(false)
-        modelDownloading = false
+        val status = runCatching { recognition?.modelStatus(model) }.getOrNull()
+        modelReady = status?.isReady ?: false
+        modelDownloading = status?.isPreparing == true
+        modelFailed = status?.phase == com.bassmd.bihua.ai.InkModelPhase.FAILED
+        modelUnavailable = status?.phase == com.bassmd.bihua.ai.InkModelPhase.UNAVAILABLE
     }
 
     /** A page is met when it is cast, or when the learner asks to see the answer. */
@@ -780,10 +787,17 @@ private fun SpellQuestContent(
                     ready = roadReady,
                     inkReading = modelReady,
                     readingPreparing = modelDownloading || readerDownloading,
+                    readingFailed = modelFailed,
+                    readingUnavailable = modelUnavailable,
                     onRetryReading = {
+                        modelDownloading = true
+                        modelFailed = false
                         modelCheckToken++
                         val retryModel = if (mode == StudyMode.KOREAN) StudyMode.TRADITIONAL else mode
-                        scope.launch { recognition?.prepare(retryModel) }
+                        scope.launch {
+                            runCatching { recognition?.prepare(retryModel) }
+                            modelCheckToken++
+                        }
                     },
                     onStart = {
                         sound(QuestSound.TICK)
@@ -1517,6 +1531,8 @@ private fun QuestGate(
     ready: Boolean,
     inkReading: Boolean?,
     readingPreparing: Boolean,
+    readingFailed: Boolean,
+    readingUnavailable: Boolean,
     onRetryReading: () -> Unit,
     onStart: () -> Unit,
     onGrimoire: () -> Unit,
@@ -1586,7 +1602,12 @@ private fun QuestGate(
                 if (inkReading != true) {
                     GateCard(
                         title = "Walk with the book",
-                        body = "Every scene can be answered from the grimoire.",
+                        body = when {
+                            readingUnavailable -> "This build has no on-device ink reader. The grimoire is the full path."
+                            readingPreparing -> "The reader model is downloading. The grimoire is open meanwhile."
+                            readingFailed -> "The reader model did not arrive. Try again, or walk with the book."
+                            else -> "Every scene can be answered from the grimoire."
+                        },
                         tint = Butter,
                     )
                 } else {
@@ -1779,6 +1800,8 @@ private fun QuestGate(
                     Text(
                         if (inkReading == true) {
                             "Mò reads your strokes on this device. A reading can miss, so the book is always a safe path."
+                        } else if (readingUnavailable) {
+                            "This build has no on-device ink reader, so the circle stays quiet. The grimoire is the full path."
                         } else {
                             "The circle is resting until the on-device reading model is ready. The road still works through the grimoire."
                         },
@@ -1802,8 +1825,12 @@ private fun QuestGate(
                         Text(
                             if (inkReading == true) {
                                 "The grimoire is a full path, not a fallback."
+                            } else if (readingUnavailable) {
+                                "Every scene can be answered from the grimoire."
                             } else if (readingPreparing) {
                                 "The model is arriving. It may use mobile data once, then works offline."
+                            } else if (readingFailed) {
+                                "The model did not arrive. Try again when you have a connection, or use the grimoire."
                             } else {
                                 "Start the road, then open the grimoire in any scene."
                             },
@@ -1822,7 +1849,7 @@ private fun QuestGate(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (inkReading != true) {
+                        if (inkReading != true && !readingUnavailable) {
                             TextButton(
                                 onClick = { showReadingInfo = false; onRetryReading() },
                                 modifier = Modifier.weight(1f),

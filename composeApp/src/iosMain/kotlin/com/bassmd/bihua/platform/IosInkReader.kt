@@ -32,6 +32,8 @@ class IosInkReader(
 
     override suspend fun prepare(mode: StudyMode): Boolean = IosInkModels.prepare(mode)
 
+    override suspend fun modelStatus(mode: StudyMode) = IosInkModels.status(mode)
+
     override suspend fun recognize(
         strokes: List<InkStroke>,
         mode: StudyMode,

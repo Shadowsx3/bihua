@@ -84,6 +84,19 @@ class InkRecognitionService : InkReader {
         }.getOrDefault(false)
     }
 
+    override suspend fun modelStatus(mode: StudyMode): InkModelStatus {
+        val download = ModelDownloads.stateFor(mode)
+        val ready = ModelDownloads.lastKnownReady(mode) ?: canReadNow(mode)
+        return inkModelStatus(
+            mode = mode,
+            available = true,
+            ready = ready,
+            downloading = download.preparing,
+            failed = download.failed,
+            offline = download.offline,
+        )
+    }
+
     private suspend fun tagReady(tag: String): Boolean {
         if (closed) return false
         val identifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return false
@@ -394,8 +407,12 @@ object ModelDownloads {
         }
     }
 
+    /** The last recorded answer, however old; used only for status display. */
+    fun lastKnownReady(mode: StudyMode): Boolean? = readyCache[mode]?.ready
+
     internal fun recordReady(mode: StudyMode, ready: Boolean) = synchronized(stateLock) {
         readyCache[mode] = ReadyEntry(ready, System.currentTimeMillis())
+        InkModelSignals.changed()
     }
 
     fun forgetReady(mode: StudyMode? = null) = synchronized(stateLock) {
@@ -438,6 +455,7 @@ object ModelDownloads {
     internal fun downloadState(active: Boolean) = synchronized(stateLock) {
         this.active = active
         if (!active) completed++
+        InkModelSignals.changed()
     }
 
     internal fun starting(mode: StudyMode) = synchronized(stateLock) {
@@ -447,10 +465,12 @@ object ModelDownloads {
             failed = false
             failedMode = null
         }
+        InkModelSignals.changed()
     }
 
     internal fun ending(mode: StudyMode) = synchronized(stateLock) {
         activeModes = activeModes - mode
+        InkModelSignals.changed()
     }
 
     internal fun succeeded(mode: StudyMode) = synchronized(stateLock) {
@@ -459,6 +479,7 @@ object ModelDownloads {
             failedMode = null
         }
         offline = false
+        InkModelSignals.changed()
     }
 
     internal fun failed(mode: StudyMode) = synchronized(stateLock) {
@@ -466,6 +487,7 @@ object ModelDownloads {
         failedMode = mode
         failedRuns++
         offline = false
+        InkModelSignals.changed()
     }
 
     internal fun offlineFailure(mode: StudyMode) = synchronized(stateLock) {
@@ -473,6 +495,7 @@ object ModelDownloads {
         failedMode = mode
         failedRuns++
         offline = true
+        InkModelSignals.changed()
     }
 
     /** One script's download state, so a failure in another script never leaks. */

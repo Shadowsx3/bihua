@@ -92,6 +92,8 @@ import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.CharacterOrder
 import com.bassmd.bihua.content.KnownList
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.ai.InkModelStatus
+import com.bassmd.bihua.ui.components.InkModelStatusCard
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.fsrs.Fsrs7
 import com.bassmd.bihua.fsrs.FsrsOptimizer
@@ -176,7 +178,23 @@ data class SettingsActions(
     val notificationsBlocked: Boolean = false,
     /** Schedules a local test notification and reports the result to the row. */
     val onTestNotification: ((onResult: (String) -> Unit) -> Unit)? = null,
+    /**
+     * The real handwriting model state for the active script. Null hides the
+     * status card entirely; a host whose build cannot download reports
+     * UNAVAILABLE instead of a fake Ready row.
+     */
+    val inkModel: SettingsInkModelHost? = null,
 )
+
+/**
+ * The small seam the shared Settings screen uses for the handwriting model.
+ * The host reads the platform downloader and performs the same prepare call
+ * the quest gate and word practice use.
+ */
+interface SettingsInkModelHost {
+    fun status(mode: StudyMode): InkModelStatus
+    suspend fun prepare(mode: StudyMode): Boolean
+}
 
 /**
  * A known-list import the shared settings row can drive: the platform picks a
@@ -1084,6 +1102,7 @@ private fun SectionContent(
                 onSettingsChange = onSettingsChange,
                 supportsPressure = actions.supportsPressure,
                 supportsApplePencil = actions.supportsApplePencil,
+                inkModel = actions.inkModel,
             )
             SettingsSection.DISPLAY -> DisplaySection(
                 settings = settings,
@@ -2139,7 +2158,47 @@ private fun WritingSection(
     onSettingsChange: (AppSettings) -> Unit,
     supportsPressure: Boolean,
     supportsApplePencil: Boolean,
+    inkModel: SettingsInkModelHost?,
 ) {
+    if (inkModel != null) {
+        val status = inkModel.status(settings.studyMode)
+        var preparing by remember { mutableStateOf(false) }
+        var resultMessage by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
+        Column(Modifier.fillMaxWidth()) {
+            InkModelStatusCard(
+                status = status,
+                onAction = {
+                    if (!preparing) {
+                        preparing = true
+                        resultMessage = null
+                        scope.launch {
+                            val ready = runCatching { inkModel.prepare(settings.studyMode) }
+                                .getOrDefault(false)
+                            preparing = false
+                            resultMessage = when {
+                                ready -> "${settings.studyMode.label} handwriting is ready."
+                                status.offline ->
+                                    "Still offline. Retry when a connection is available."
+                                else ->
+                                    "The model did not arrive. Check your connection and retry."
+                            }
+                        }
+                    }
+                },
+                actionInFlight = preparing,
+            )
+            resultMessage?.let { line ->
+                Text(
+                    line,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
+                    modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
             CardTitle(
