@@ -1550,7 +1550,8 @@ private fun TimelineCard(days: List<DayActivity>, modifier: Modifier = Modifier)
         Column {
             Text("Daily reviews", style = MaterialTheme.typography.titleMedium, color = InkDark)
             Text(
-                "$reviews reviews · $active days with reviews",
+                "${countPhrase(reviews, "review")} · " +
+                    "${countPhrase(active, "day")} with reviews",
                 style = MaterialTheme.typography.bodySmall,
                 color = InkSoft,
             )

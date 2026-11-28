@@ -311,7 +311,7 @@ class IosProgressMetricsTest {
     }
 
     @Test
-    fun xpAndLevelAreCourseScoped() {
+    fun xpIsGlobalLikeAndroid() {
         val settings = AppSettings()
         val now = localNoon()
         val sim = entry(id = "SIMPLIFIED:U+6C34", glyph = "水")
@@ -320,15 +320,10 @@ class IosProgressMetricsTest {
         store.grade(sim, grade = 3, settings = settings, nowMs = now)
         store.grade(jp, grade = 4, settings = settings, nowMs = now)
 
-        val simXp = runBlocking { store.xpTotal(settings.dayStartHour, StudyMode.SIMPLIFIED) }
-        val jpXp = runBlocking { store.xpTotal(settings.dayStartHour, StudyMode.JAPANESE) }
         val allXp = runBlocking { store.xpTotal(settings.dayStartHour) }
 
-        assertEquals(10, simXp) // 6 base + 4 first review
-        assertEquals(12, jpXp) // 8 base + 4 first review
         assertEquals(22, allXp)
-        assertEquals(1, PlayerStats.forXp(simXp).level)
-        assertEquals(1, PlayerStats.forXp(jpXp).level)
+        assertEquals(1, PlayerStats.forXp(allXp).level)
     }
 
     @Test

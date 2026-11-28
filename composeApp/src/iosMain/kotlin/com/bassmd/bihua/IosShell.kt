@@ -1122,7 +1122,7 @@ fun IosRouteScreen(
                     // Capture the run total before the background scan so a
                     // grade that lands mid-scan is not subtracted twice.
                     val runAtCall = runXp
-                    val total = IosDesk.progress.xpTotal(settings.dayStartHour, mode)
+                    val total = IosDesk.progress.xpTotal(settings.dayStartHour)
                     val base = total - runAtCall
                     baseXp = base
                     if (PlayerStats.forXp(base + runXp).level > PlayerStats.forXp(base).level) {
@@ -1612,7 +1612,7 @@ fun IosRouteScreen(
         // visit never walks thousands of history rows during composition.
         val playerStats by produceState(PlayerStats.forXp(0), revision, settings.dayStartHour, mode) {
             value = PlayerStats.forXp(
-                IosDesk.progress.xpTotal(settings.dayStartHour, mode),
+                IosDesk.progress.xpTotal(settings.dayStartHour),
             )
         }
         val resumeSession = IosDesk.progress.session()?.takeIf { it.mode == mode }

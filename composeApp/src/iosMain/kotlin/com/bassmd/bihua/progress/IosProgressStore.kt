@@ -206,12 +206,10 @@ class IosProgressStore(
      */
     suspend fun xpTotal(
         dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
-        mode: StudyMode? = null,
     ): Int {
-        // Only the active course's cards reach the ledger, so Home's level and
-        // the session's XP feedback never mix Simplified, Traditional, Japanese,
-        // or Korean history.
-        val snapshot = file.cards.filter { (id, card) -> matchesMode(id, card, mode) }
+        // Android's player XP is one global ledger across scripts; match it so
+        // the same history gives the same level on both platforms.
+        val snapshot = file.cards
         return withContext(Dispatchers.Default) {
             XpLedger.totalXp(
                 cards = snapshot.map { (id, card) ->
@@ -225,9 +223,7 @@ class IosProgressStore(
                         card.firstAtMs > 0L &&
                         card.firstAtMs < firstEvent.atMs
                     XpCard(
-                        reviews = card.history
-                            .filter { event -> mode == null || eventMode(event, id, card) == mode }
-                            .map { XpReview(it.atMs, it.grade) },
+                        reviews = card.history.map { XpReview(it.atMs, it.grade) },
                         existedBeforeHistory = existedBefore,
                         knownDotsBefore = if (existedBefore) card.knownProgress else 0,
                     )
