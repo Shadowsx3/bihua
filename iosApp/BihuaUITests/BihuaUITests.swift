@@ -44,6 +44,24 @@ final class BihuaUITests: XCTestCase {
         return app.buttons[label].firstMatch
     }
 
+    /// iPad portrait and landscape show the Characters grid and detail side by
+    /// side. iPhone landscape is wide but too short, and keeps the pushed page.
+    private func isWideCharactersLayout(_ app: XCUIApplication) -> Bool {
+        app.frame.width >= 700 && app.frame.height >= 600
+    }
+
+    /// On iPad the character detail is the right-hand pane, so a centre-screen
+    /// swipe would scroll the grid instead. Start the gesture over that pane.
+    private func scrollCharacterDetail(_ app: XCUIApplication) {
+        if isWideCharactersLayout(app) {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.72))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.28))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        } else {
+            app.swipeUp()
+        }
+    }
+
     /// True when the native tab chrome is actually on screen. iPadOS 18+ may
     /// draw the tabs at the top instead of in a bottom tab bar.
     private func tabChromeVisible(_ app: XCUIApplication) -> Bool {
@@ -119,7 +137,7 @@ final class BihuaUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
         XCTAssertFalse(tabChromeVisible(app), "onboarding should hide the native tab chrome")
-        for _ in 0..<4 {
+        for _ in 0..<7 {
             app.buttons["Continue"].tap()
         }
         let later = app.buttons["Later"]
@@ -137,7 +155,7 @@ final class BihuaUITests: XCTestCase {
         app.launchArguments = ["-reset-settings", "-reset-progress"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
-        for _ in 0..<4 {
+        for _ in 0..<7 {
             app.buttons["Continue"].tap()
         }
 
@@ -171,7 +189,7 @@ final class BihuaUITests: XCTestCase {
         app.launchArguments = ["-reset-settings", "-reset-progress"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
-        for _ in 0..<4 {
+        for _ in 0..<7 {
             app.buttons["Continue"].tap()
         }
         let tour = app.buttons["Take the tour"]
@@ -182,6 +200,92 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Next"].waitForExistence(timeout: 5))
         app.buttons["Skip"].tap()
         XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
+    }
+
+    /// Pace, brush, tool input, and recall choices are real settings, not
+    /// silent defaults. Pick non-default values, finish, relaunch without a
+    /// reset, and find the same values in Home and Settings.
+    func testOnboardingPaceBrushAndRecallPersistAcrossRelaunch() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset-settings", "-reset-progress"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
+
+        app.buttons["Continue"].tap() // loop
+        app.buttons["Continue"].tap() // course
+        app.buttons["Continue"].tap() // pace
+        XCTAssertTrue(app.staticTexts["How many new characters a day?"].waitForExistence(timeout: 5))
+        let ten = containing(app, "10 new characters")
+        XCTAssertTrue(ten.waitForExistence(timeout: 5))
+        ten.tap()
+
+        app.buttons["Continue"].tap() // brush
+        XCTAssertTrue(app.staticTexts["Pick a writing feel"].waitForExistence(timeout: 5))
+        let pen = containing(app, "Pen brush")
+        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        pen.tap()
+        if isWideCharactersLayout(app) {
+            let pencilOnly = containing(app, "Apple Pencil only")
+            XCTAssertTrue(pencilOnly.waitForExistence(timeout: 5))
+            pencilOnly.tap()
+        } else {
+            // iPhones have no Apple Pencil. The page explains finger drawing
+            // and must not pretend there is a choice to make.
+            XCTAssertTrue(containing(app, "iPhone does not support Apple Pencil").waitForExistence(timeout: 5))
+            XCTAssertFalse(containing(app, "Apple Pencil only").exists)
+        }
+
+        app.buttons["Continue"].tap() // recall
+        XCTAssertTrue(app.staticTexts["Set up your reviews"].waitForExistence(timeout: 5))
+        let drawAndRead = containing(app, "Draw and read")
+        XCTAssertTrue(drawAndRead.waitForExistence(timeout: 5))
+        drawAndRead.tap()
+        let cue = containing(app, "Cue: Reading")
+        XCTAssertTrue(cue.waitForExistence(timeout: 5))
+        cue.tap()
+
+        app.buttons["Continue"].tap() // pet
+        app.buttons["Continue"].tap() // backup
+        XCTAssertTrue(app.staticTexts["Keep it safe"].waitForExistence(timeout: 5))
+        app.buttons["Later"].tap()
+        XCTAssertTrue(element(app, "Learn 10 new").waitForExistence(timeout: 15))
+
+        app.terminate()
+        let relaunched = XCUIApplication()
+        relaunched.launchArguments = ["-skip-onboarding"]
+        relaunched.launch()
+        XCTAssertTrue(element(relaunched, "Learn 10 new").waitForExistence(timeout: 15))
+
+        openSettingsSection(relaunched, "Writing")
+        XCTAssertTrue(containing(relaunched, "Saved for Pen.").waitForExistence(timeout: 10))
+        if isWideCharactersLayout(relaunched) {
+            XCTAssertTrue(
+                containing(relaunched, "Apple Pencil only. Finger touches do not draw.")
+                    .waitForExistence(timeout: 5),
+                "Apple Pencil only should persist"
+            )
+        } else {
+            XCTAssertTrue(
+                containing(relaunched, "Always on. iPhone does not support Apple Pencil.")
+                    .waitForExistence(timeout: 5),
+                "iPhone keeps finger drawing on"
+            )
+        }
+        backToSettings(relaunched)
+
+        openSettingsSection(relaunched, "Practice")
+        XCTAssertTrue(
+            containing(
+                relaunched,
+                "Reviews mix writing with the checks you enabled"
+            ).waitForExistence(timeout: 10)
+        )
+        backToSettings(relaunched)
+
+        openSettingsSection(relaunched, "Study")
+        XCTAssertTrue(
+            containing(relaunched, "Write the character from its reading.").waitForExistence(timeout: 10)
+        )
     }
 
     func testHomeStartsAReviewAndGradesIt() {
@@ -244,6 +348,15 @@ final class BihuaUITests: XCTestCase {
         first.tap()
 
         XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 10))
+        if isWideCharactersLayout(app) {
+            XCTAssertTrue(
+                element(app, "Character detail for 爱").waitForExistence(timeout: 5),
+                "iPad keeps the grid and opens the detail beside it"
+            )
+            XCTAssertTrue(element(app, "Search characters").exists)
+            XCTAssertFalse(app.navigationBars.staticTexts["Details"].exists)
+            return
+        }
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
@@ -264,7 +377,12 @@ final class BihuaUITests: XCTestCase {
         // A second tap on the selected tab is the standard iOS "back to root".
         tabButton(app, "Characters").tap()
         XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["Example words"].exists)
+        if isWideCharactersLayout(app) {
+            // iPad's root is the two-pane screen; reselecting it must not push.
+            XCTAssertTrue(element(app, "Character detail for 爱").exists)
+        } else {
+            XCTAssertFalse(app.staticTexts["Example words"].exists)
+        }
         XCTAssertTrue(characters.isSelected)
     }
 
@@ -286,10 +404,18 @@ final class BihuaUITests: XCTestCase {
         first.tap()
 
         let mark = element(app, "Mark known")
-        for _ in 0..<4 where !mark.isHittable { app.swipeUp() }
+        for _ in 0..<4 where !mark.isHittable { scrollCharacterDetail(app) }
         XCTAssertTrue(mark.waitForExistence(timeout: 5))
         mark.tap()
 
+        if isWideCharactersLayout(app) {
+            // The grid stays beside the detail on iPad, so the tile can update
+            // in place without a back step.
+            let known = element(app, "爱, ài, to love, Known, completed")
+            XCTAssertTrue(known.waitForExistence(timeout: 10))
+            XCTAssertTrue(containing(app, "Collapse HSK 1").exists)
+            return
+        }
         let back = app.navigationBars.buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5))
         back.tap()
@@ -319,6 +445,99 @@ final class BihuaUITests: XCTestCase {
         let clearAgain = app.buttons["Clear search"]
         if clearAgain.exists { clearAgain.tap() }
         XCTAssertTrue(containing(app, "3180 of 3180 characters").waitForExistence(timeout: 5))
+    }
+
+    /// iPad keeps the grid on the left and the character page on the right.
+    /// A tile tap must swap the detail in place instead of pushing a screen.
+    func testIpadCharactersTwoPaneSelectsInPlace() throws {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
+        try XCTSkipUnless(
+            isWideCharactersLayout(app),
+            "two-pane Characters is an iPad layout"
+        )
+
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(element(app, "Character detail for 爱").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "Search characters").exists, "the grid must stay visible")
+        XCTAssertFalse(app.navigationBars.staticTexts["Details"].exists, "the tile must not push")
+
+        let second = element(app, "吧, ba, particle indicating polite suggestion, New")
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        second.tap()
+        XCTAssertTrue(element(app, "Character detail for 吧").waitForExistence(timeout: 10))
+        XCTAssertFalse(element(app, "Character detail for 爱").exists)
+        XCTAssertTrue(element(app, "Search characters").exists)
+        XCTAssertFalse(app.navigationBars.staticTexts["Details"].exists, "selection stays in place")
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "ipad-characters-two-pane"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Rotating the iPad keeps the two-pane page in place: no push, no lost
+    /// selection, and the grid still clears the top tab bar.
+    func testIpadCharactersTwoPaneRotatesToLandscape() throws {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+        XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 10))
+        try XCTSkipUnless(
+            isWideCharactersLayout(app),
+            "two-pane Characters is an iPad layout"
+        )
+        let first = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        first.tap()
+        XCTAssertTrue(element(app, "Character detail for 爱").waitForExistence(timeout: 10))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        usleep(800_000)
+
+        XCTAssertTrue(element(app, "Character detail for 爱").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "Search characters").exists)
+        XCTAssertFalse(app.navigationBars.staticTexts["Details"].exists)
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "ipad-characters-two-pane-landscape"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Accessibility text sizes must keep the onboarding footer reachable in a
+    /// short landscape window, with the page content still scrolling.
+    func testOnboardingLargeTextStaysScrollableInLandscape() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-reset-settings", "-reset-progress", "-font-scale", "1.94",
+            "-onboarding-page", "5",
+        ]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Set up your reviews"].waitForExistence(timeout: 15))
+        let cont = app.buttons["Continue"]
+        XCTAssertTrue(cont.waitForExistence(timeout: 5))
+        XCTAssertTrue(cont.isHittable)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        usleep(800_000)
+
+        XCTAssertTrue(cont.waitForExistence(timeout: 5))
+        XCTAssertTrue(cont.isHittable, "the footer must stay reachable in landscape")
+        // The page itself scrolls inside the footer, so a lower cue can be
+        // brought on screen even at an accessibility text size.
+        let word = containing(app, "Cue: Word")
+        for _ in 0..<8 where !word.isHittable { app.swipeUp() }
+        XCTAssertTrue(word.exists)
+
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "onboarding-recall-large-landscape"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func testPetChoicePersistsAcrossLaunch() {
@@ -379,6 +598,16 @@ final class BihuaUITests: XCTestCase {
         first.tap()
         XCTAssertTrue(app.staticTexts["Example words"].waitForExistence(timeout: 10))
 
+        if isWideCharactersLayout(app) {
+            // No page was pushed on iPad, so the native swipe has nothing to
+            // pop; the grid and detail must both stay in place.
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+            let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+            edge.press(forDuration: 0.05, thenDragTo: target)
+            XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 5))
+            XCTAssertTrue(element(app, "Character detail for 爱").exists)
+            return
+        }
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
         let target = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
         edge.press(forDuration: 0.05, thenDragTo: target)
@@ -525,15 +754,20 @@ final class BihuaUITests: XCTestCase {
         let bottom = app.staticTexts.containing(
             NSPredicate(format: "label BEGINSWITH %@", "Turn the parts into a small story")
         ).firstMatch
-        for _ in 0..<14 where !bottom.isHittable { app.swipeUp() }
+        for _ in 0..<14 where !bottom.isHittable { scrollCharacterDetail(app) }
         XCTAssertTrue(bottom.waitForExistence(timeout: 5))
         let bar = app.tabBars.firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(
-            bottom.frame.maxY,
-            bar.frame.minY + 1,
-            "the character detail end must sit above the floating tab bar"
-        )
+        if bar.waitForExistence(timeout: 3) {
+            XCTAssertLessThanOrEqual(
+                bottom.frame.maxY,
+                bar.frame.minY + 1,
+                "the character detail end must sit above the floating tab bar"
+            )
+        } else {
+            // iPadOS 26 draws the tabs along the top, so the only bottom
+            // clearance left to prove is the home indicator edge.
+            XCTAssertLessThanOrEqual(bottom.frame.maxY, app.frame.height - 1)
+        }
 
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "character-detail-bottom-dark"
@@ -797,10 +1031,10 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Character drill").exists)
         XCTAssertTrue(containing(app, "Mark known").exists)
         let note = containing(app, "Your note")
-        for _ in 0..<6 where !note.exists { app.swipeUp() }
+        for _ in 0..<6 where !note.exists { scrollCharacterDetail(app) }
         XCTAssertTrue(note.exists)
         let hook = containing(app, "Memory hook")
-        for _ in 0..<6 where !hook.exists { app.swipeUp() }
+        for _ in 0..<6 where !hook.exists { scrollCharacterDetail(app) }
         XCTAssertTrue(hook.exists)
     }
 
@@ -813,7 +1047,7 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
 
         let suspend = app.buttons["Suspend"]
-        for _ in 0..<12 where !suspend.isHittable { app.swipeUp() }
+        for _ in 0..<12 where !suspend.isHittable { scrollCharacterDetail(app) }
         XCTAssertTrue(suspend.waitForExistence(timeout: 5))
         XCTAssertTrue(suspend.isHittable, "Suspend must be reachable above the tab bar")
         XCTAssertLessThan(

@@ -345,6 +345,16 @@ fun IosRouteScreen(
     val settings = IosDesk.store.settings
     val profile = IosDesk.store.profile
     val mode = settings.studyMode
+    // Only an iPad can pair an Apple Pencil. The phone still draws by finger,
+    // and a restored iPad backup must not leave it with drawing disabled.
+    val supportsApplePencil =
+        platform.UIKit.UIDevice.currentDevice.userInterfaceIdiom ==
+            platform.UIKit.UIUserInterfaceIdiomPad
+    LaunchedEffect(supportsApplePencil, settings.allowFingerDrawing) {
+        if (!supportsApplePencil && !settings.allowFingerDrawing) {
+            IosDesk.store.updateSettings { it.copy(allowFingerDrawing = true) }
+        }
+    }
     // Swift owns the ML Kit model download; Kotlin owns the readiness state.
     // Prepare the active script once the shell is alive, exactly like Android.
     androidx.compose.runtime.SideEffect {
@@ -1438,106 +1448,13 @@ fun IosRouteScreen(
             val entry = decorated?.firstOrNull { it.id == id }
             when {
                 decorated == null -> Loading()
-                entry != null -> {
-                    val note = IosDesk.progress.note(entry.id)
-                    val history = IosDesk.progress.history(entry.id).map {
-                        CharacterHistoryEntry(it.atMs, it.grade, it.task)
-                    }
-                    val meta by androidx.compose.runtime.produceState<com.bassmd.bihua.content.CharacterMeta?>(
-                        initialValue = null,
-                        entry.character,
-                    ) {
-                        value = IosDesk.content.meta(mode, entry.character)
-                    }
-                    val mnemonic = IosDesk.progress.mnemonic(mode.name, entry.character)
-                    val characterSet = remember(decorated) {
-                        decorated.orEmpty().map { it.character }.toSet()
-                    }
-                    CharacterDetailOverviewScreen(
-                        entry = entry,
-                        note = note,
-                        history = history,
-                        meta = meta,
-                        mnemonic = mnemonic,
-                        palacePegs = IosDesk.progress.palacePegs(mode.name),
-                        inStudyList = IosDesk.studyLists.contains(entry.id),
-                        pinned = entry.id in settings.priorityIds,
-                        skipped = settings.isSkipped(entry.id),
-                        suspended = entry.id in settings.suspendedIds,
-                        includeMature = settings.includeMatureContent,
-                        onStrokeOrder = { onPush("stroke/${entry.id}") },
-                        onCompare = { onPush("compare/${entry.id}") },
-                        onPractice = { onPush("practice/${entry.id}") },
-                        onPaper = { onPush("paper/${entry.id}") },
-                        onDrill = { onPush("drill/${entry.id}") },
-                        onReview = {
-                            IosDesk.pendingReviewIds = listOf(entry.id)
-                            onPush("review")
-                        },
-                        onSaveNote = { text ->
-                            IosDesk.progress.saveNote(entry.id, text)
-                            IosDesk.sfx.play(IosSfx.Effect.POP)
-                        },
-                        onToggleStudyList = {
-                            val added = IosDesk.studyLists.toggle(entry.id)
-                            IosDesk.sfx.play(if (added) IosSfx.Effect.ADD else IosSfx.Effect.TICK)
-                        },
-                        onSetStatus = { status ->
-                            IosDesk.progress.setStatus(entry.id, status)
-                            IosDesk.sfx.play(IosSfx.Effect.TICK)
-                        },
-                        onTogglePin = {
-                            IosDesk.store.updateSettings {
-                                it.copy(priorityIds = StudyTools.setPriority(
-                                    it.priorityIds,
-                                    entry.id,
-                                    entry.id !in it.priorityIds,
-                                ))
-                            }
-                            IosDesk.sfx.play(IosSfx.Effect.TICK)
-                        },
-                        onSkip = {
-                            IosDesk.store.updateSettings {
-                                if (it.isSkipped(entry.id)) {
-                                    it.copy(skippedUntil = StudyTools.resume(it.skippedUntil, entry.id))
-                                } else {
-                                    it.copy(skippedUntil = StudyTools.skipToday(it.skippedUntil, entry.id, it.today()))
-                                }
-                            }
-                            IosDesk.sfx.play(IosSfx.Effect.TICK)
-                        },
-                        onSuspend = {
-                            IosDesk.store.updateSettings {
-                                it.withSuspended(entry.id, entry.id !in it.suspendedIds)
-                            }
-                            IosDesk.sfx.play(IosSfx.Effect.TICK)
-                        },
-                        onMatureChange = { include ->
-                            IosDesk.store.updateSettings { it.copy(includeMatureContent = include) }
-                        },
-                        onOpenWord = { word -> openWord(word) },
-                        onCopyText = { text -> Services.current.clipboard.copy(text) },
-                        onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
-                        onLoadFamily = { character ->
-                            IosDesk.content.family(mode, character)
-                        },
-                        onSaveMnemonic = { saved -> IosDesk.progress.saveMnemonic(saved) },
-                        onOpenPalace = { onPush("mnemonic") },
-                        availableComponents = characterSet,
-                        onOpenComponent = { component ->
-                            decorated.orEmpty()
-                                .firstOrNull { it.character == component && it.mode == mode }
-                                ?.let { onPush("character/${it.id}") }
-                        },
-                        onCompareFamily = { familyEntries ->
-                            val shown = familyEntries.take(4)
-                            if (shown.isNotEmpty()) {
-                                IosDesk.pendingCompareEntries = shown
-                                onPush("compare/${shown.first().id}")
-                            }
-                        },
-                    )
-                }
+                entry != null -> IosCharacterDetailPage(
+                    entry = entry,
+                    mode = mode,
+                    all = decorated.orEmpty(),
+                    onOpenEntry = { next -> onPush("character/${next.id}") },
+                    onPush = onPush,
+                )
                 else -> Text("That character is not in this course.")
             }
         }
@@ -1549,6 +1466,8 @@ fun IosRouteScreen(
             IosOnboardingScreen(
                 settings = settings,
                 profile = profile,
+                initialPage = debugOnboardingPage(),
+                supportsApplePencil = supportsApplePencil,
                 onDone = { nextSettings, nextProfile, startTour ->
                     IosDesk.store.updateSettings { nextSettings }
                     IosDesk.store.updateProfile { nextProfile }
@@ -1839,6 +1758,15 @@ fun IosRouteScreen(
                     recognitionService = reader,
                     brush = settings.brush,
                     allowFinger = settings.allowFingerDrawing,
+                    detailPane = { entry, onSelectEntry ->
+                        IosCharacterDetailPage(
+                            entry = entry,
+                            mode = mode,
+                            all = loaded.orEmpty(),
+                            onOpenEntry = onSelectEntry,
+                            onPush = onPush,
+                        )
+                    },
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
@@ -2110,6 +2038,7 @@ fun IosRouteScreen(
                         onOpenReport = { onPush("report") },
                         knownList = knownHost,
                         supportsPressure = false,
+                        supportsApplePencil = supportsApplePencil,
                         supportsSharedGlyphs = false,
                         notificationsBlocked =
                             IosReminders.permission == IosReminderPermission.DENIED,
@@ -2420,6 +2349,17 @@ private fun argumentValue(flag: String): String? {
     return if (index >= 0 && index + 1 < args.size) args[index + 1] as? String else null
 }
 
+/**
+ * Screenshot helper only. `-onboarding-page 4` opens the app on the brush page
+ * so the visual QA sweep can capture each real page without tapping through a
+ * simulator by hand. Release builds ignore the flag.
+ */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+private fun debugOnboardingPage(): Int {
+    if (!kotlin.native.Platform.isDebugBinary) return 0
+    return argumentValue("-onboarding-page")?.toIntOrNull() ?: 0
+}
+
 @Composable
 internal fun IosTourOverlay(
     onSelectTab: (String) -> Unit,
@@ -2439,6 +2379,113 @@ internal fun IosTourOverlay(
             },
         )
     }
+}
+
+@Composable
+private fun IosCharacterDetailPage(
+    entry: CharacterEntry,
+    mode: StudyMode,
+    all: List<CharacterEntry>,
+    onOpenEntry: (CharacterEntry) -> Unit,
+    onPush: (String) -> Unit,
+) {
+    val settings = IosDesk.store.settings
+    val note = IosDesk.progress.note(entry.id)
+    val history = IosDesk.progress.history(entry.id).map {
+        CharacterHistoryEntry(it.atMs, it.grade, it.task)
+    }
+    val meta by produceState<com.bassmd.bihua.content.CharacterMeta?>(
+        initialValue = null,
+        entry.character,
+    ) {
+        value = IosDesk.content.meta(mode, entry.character)
+    }
+    val mnemonic = IosDesk.progress.mnemonic(mode.name, entry.character)
+    val characterSet = remember(all) { all.map { it.character }.toSet() }
+    CharacterDetailOverviewScreen(
+        entry = entry,
+        note = note,
+        history = history,
+        meta = meta,
+        mnemonic = mnemonic,
+        palacePegs = IosDesk.progress.palacePegs(mode.name),
+        inStudyList = IosDesk.studyLists.contains(entry.id),
+        pinned = entry.id in settings.priorityIds,
+        skipped = settings.isSkipped(entry.id),
+        suspended = entry.id in settings.suspendedIds,
+        includeMature = settings.includeMatureContent,
+        onStrokeOrder = { onPush("stroke/${entry.id}") },
+        onCompare = { onPush("compare/${entry.id}") },
+        onPractice = { onPush("practice/${entry.id}") },
+        onPaper = { onPush("paper/${entry.id}") },
+        onDrill = { onPush("drill/${entry.id}") },
+        onReview = {
+            IosDesk.pendingReviewIds = listOf(entry.id)
+            onPush("review")
+        },
+        onSaveNote = { text ->
+            IosDesk.progress.saveNote(entry.id, text)
+            IosDesk.sfx.play(IosSfx.Effect.POP)
+        },
+        onToggleStudyList = {
+            val added = IosDesk.studyLists.toggle(entry.id)
+            IosDesk.sfx.play(if (added) IosSfx.Effect.ADD else IosSfx.Effect.TICK)
+        },
+        onSetStatus = { status ->
+            IosDesk.progress.setStatus(entry.id, status)
+            IosDesk.sfx.play(IosSfx.Effect.TICK)
+        },
+        onTogglePin = {
+            IosDesk.store.updateSettings {
+                it.copy(priorityIds = StudyTools.setPriority(
+                    it.priorityIds,
+                    entry.id,
+                    entry.id !in it.priorityIds,
+                ))
+            }
+            IosDesk.sfx.play(IosSfx.Effect.TICK)
+        },
+        onSkip = {
+            IosDesk.store.updateSettings {
+                if (it.isSkipped(entry.id)) {
+                    it.copy(skippedUntil = StudyTools.resume(it.skippedUntil, entry.id))
+                } else {
+                    it.copy(skippedUntil = StudyTools.skipToday(it.skippedUntil, entry.id, it.today()))
+                }
+            }
+            IosDesk.sfx.play(IosSfx.Effect.TICK)
+        },
+        onSuspend = {
+            IosDesk.store.updateSettings {
+                it.withSuspended(entry.id, entry.id !in it.suspendedIds)
+            }
+            IosDesk.sfx.play(IosSfx.Effect.TICK)
+        },
+        onMatureChange = { include ->
+            IosDesk.store.updateSettings { it.copy(includeMatureContent = include) }
+        },
+        onOpenWord = { word ->
+            IosDesk.pendingWords = null
+            IosDesk.pendingWord = word
+            onPush("word-practice")
+        },
+        onCopyText = { text -> Services.current.clipboard.copy(text) },
+        onLoadMeta = { character -> IosDesk.content.meta(mode, character) },
+        onLoadFamily = { character -> IosDesk.content.family(mode, character) },
+        onSaveMnemonic = { saved -> IosDesk.progress.saveMnemonic(saved) },
+        onOpenPalace = { onPush("mnemonic") },
+        availableComponents = characterSet,
+        onOpenComponent = { component ->
+            all.firstOrNull { it.character == component && it.mode == mode }?.let(onOpenEntry)
+        },
+        onCompareFamily = { familyEntries ->
+            val shown = familyEntries.take(4)
+            if (shown.isNotEmpty()) {
+                IosDesk.pendingCompareEntries = shown
+                onPush("compare/${shown.first().id}")
+            }
+        },
+    )
 }
 
 @Composable

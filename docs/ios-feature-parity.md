@@ -10,12 +10,12 @@ design).
 
 | Area | Android | iOS | Phase | Notes |
 |---|---|---|---|---|
-| Onboarding pages | Yes | shared | done | Welcome, loop, course, pet; Skip and Start persist the choice |
+| Onboarding pages | Yes | shared | done | Welcome, loop, course with share-progress, daily pace with projections, brush/tool and input, recall cue and practice, pet, backup; Skip and finish persist every choice before Home |
 | Guided tour | Yes | **not in 1.0** | — | Deferred; the Home invitation is hidden, so no dead control |
 | Home | Yes | shared | done | Today, resume of the saved session, vacation and ease-back, word of the day, stats, calendar, pet; XP and level come from the shared Android ledger rules |
 | Review session | Yes | shared | done | The same Android lesson screen: Meet, Trace, Write, FSRS grade bar, reasons, mnemonics, pronunciation/meaning tasks, study words, grade undo, the leave sheet, persisted variants and synonyms, and the same XP/level feedback as Android |
 | Pronunciation / meaning tasks | Yes | shared | P3 | Optional modes, no canvas |
-| Characters grid and detail | Yes | shared | in progress | Real catalog, search, status filters, detail, example words, structure meta, and a sequential stroke-order guide; notes, synonyms, and review history UI follow |
+| Characters grid and detail | Yes | shared | done | Real catalog, search, status filters, detail, example words, structure meta, notes, mnemonics, history, and a sequential stroke-order guide; iPad shows the grid and the selected character side by side |
 | Stroke-order guide | Yes | shared + content export | done | Sequential playback from the Android glyph data; points animate, KanjiVG/Make Me a Hanzi outlines reveal in order; entry from Characters and Practice |
 | Review loop | Yes | shared | done | Repeat-until-pass lesson queue, two ink steps, check and grade, session progress, reason capture, and a flowing session header |
 | Dictionary | Yes | shared | done | The same Android dictionary: offline word search in the active course, word detail with linked characters and example words, mature examples opt-in, speech, recent practice, and Write/Open character actions |
