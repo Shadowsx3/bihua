@@ -25,44 +25,31 @@ private. Keep answers consistent with `docs/ios-app-store-checklist.md`,
 - Marketing URL: https://shadowsx3.github.io/bihua/
 - Version 1.0, build 1. iPhone and iPad, iOS 18.0+.
 
-## Promotional text (170 characters)
+## Promotional text (135 characters)
 
-Write Chinese, Japanese, and Korean characters by hand. A calm, offline
-notebook with a real dictionary and a schedule that remembers for you.
+Write characters from memory. Four courses, a guide that fades, and a schedule that waits for you. No account, no ads, no subscription.
 
-## Description
+## Description (as submitted)
 
-Write Chinese, Japanese, and Korean characters by hand. Bihua shows a cue, you
-write on paper-like ink, then reveal the reference and grade the attempt
-honestly. A spaced schedule brings the character back just before you forget it.
+Bihua is a writing app for Chinese, Japanese, and Korean characters. You get a cue, a blank canvas, and a guide that fades as the character becomes familiar. Then you write it from memory and choose the grade.
 
-Four courses: Simplified Chinese, Traditional Chinese, Japanese kanji with kana,
-and Korean Hangul with Hanja. Switch any time, and each course keeps its own
-schedule.
+Writing is the default task, because producing a character from memory is what makes it stick. Pronunciation and meaning checks are optional, and you can turn either one on without turning writing off.
 
-No account. No ads. No subscription. Everything is included.
+Four courses: Simplified Chinese, Traditional Chinese, Japanese, and Korean, including Hangul and Hanja. Characters are the study items. Words, readings, and meanings are context.
 
-Writing first. The review asks for the shape from memory, not for a multiple
-choice. Reveal the reference when you are ready and choose Again, Hard, Good, or
-Easy. The schedule adapts to that answer. A stroke-order view plays the
-reference one stroke at a time when you want to check the order.
+A schedule that explains itself: FSRS-7 or SBD, with a target recall you choose. A hard review comes back sooner. An easy one moves out. You can fit the model to your own history.
 
-A real offline dictionary. Search meanings, readings, and words for the active
-course. Characters can be browsed, filtered by status, and read in detail.
+Practice that is not a second queue: word practice, paper check, drawing drills, and a spell quest that turns a clean cast into light. None of it creates cards or review debt.
 
-Practice without pressure. A separate ink pad with an optional reference never
-changes your schedule.
+A dictionary that teaches: readings, meanings, stroke order, components, example words, and a direct path into writing practice.
 
-Progress that tells the truth. Study days, known characters, reviews, and a
-practice calendar stay on the device. Export a clean progress PDF when you want
-a record you can keep or share.
+Print real practice: A4 or Letter worksheets with numbered models, tracing cells, and grids, ready for a printer.
 
-Your data stays yours. Progress, notes, and settings live in the app's local
-storage, and Settings → Data can export a JSON backup for another device. There
-is no account to create, no developer analytics, and no advertising. A local
-reminder is optional and requested only when you turn it on.
+Private by default. Progress, notes, and history stay on the device. The handwriting hint downloads its reader once, about 20 MB, and then works without a connection. Without it, Check still gives local stroke and shape feedback.
 
-Bihua is made by one person in Uruguay, with care.
+Everything is included. Works with a stylus or your finger, on iPhone and iPad.
+
+No account, no ads, no subscription, and no developer analytics.
 
 ## Keywords (100 characters)
 
@@ -91,32 +78,19 @@ reminders.
 - Required-reason APIs: user defaults (CA92.1), file timestamps, disk space,
   system boot time.
 
-## Review notes
+## Review notes (as submitted)
 
-Bihua has no account, purchase, or ads. Open it and start. The first run works
-fully offline: reach Home, tap Learn 5 new, write on the ink pad, reveal the
-reference, and grade the attempt. The build includes the ML Kit Digital Ink
-reader: the optional recognition model downloads about 20 MB per script, and
-the app still works without it. It also includes the PDF progress report, the
-worksheet PDF, spell quest and grimoire, and compare. Local sync, foldable
-layouts, home-screen widgets, and crash attachment are absent from this build
-and are not labelled inside the app. Mature dictionary glosses are off by
-default and gated. Please test on both iPhone and iPad, portrait and landscape.
+No account and no purchase: open the app and start studying. Setup can be skipped.
 
-## Screenshots
+The app works offline by default. Home, reviews, dictionary, practice, and worksheets need no connection. The handwriting hint downloads its reader once (about 20 MB) and then recognizes offline. If the download is skipped or the device is offline, Check falls back to local stroke and shape feedback and the app stays fully usable.
 
-- iPhone 6.9-inch: 7 captioned cards (1320×2868) — Home, Characters, detail,
-  Dictionary, Practice, Progress, Settings.
-- iPad 13-inch: the same 7 captioned cards with the iPad sidebar (2064×2752).
-- Real captures with a warm caption band, from the same source revision as the
-  TestFlight build. No splash, no widget imagery, no Mnemonic palace, no error
-  or empty states. Sources: `store/appstore-assets/final-1.0/`.
-- The Dictionary image shows real results for a search, not the suggestion
-  state.
-- Every file is flat RGB with no alpha channel; `scripts/verify-store-assets.sh`
-  fails on alpha, wrong dimensions, or a missing screen.
-- The icon is 1024 x 1024 with no alpha; re-render from the vector source before
-  submission.
+Handwriting recognition uses Google ML Kit and runs on the device. ML Kit may send limited diagnostics and usage data to Google. That is disclosed in App Privacy as Diagnostics and Usage Data, not linked to the user's identity and not used for tracking. No character, word, note, review, or ink stroke is transmitted, and the developer receives no analytics.
+
+Mature dictionary words are off by default and require a confirmation dialog. The default experience shows none of them.
+
+This build has no local sync, no home-screen widgets, and no crash attachment. Those are separate features and are not advertised anywhere in this version.
+
+The report composer lets the learner send feedback through their own mail or messenger; nothing is sent automatically. See the privacy policy at https://shadowsx3.github.io/bihua/privacy.html
 
 ## Open before submission
 
