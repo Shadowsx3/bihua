@@ -152,4 +152,5 @@ version in the “Ready to Submit” state until the developer approves submissi
   controller's own view while an immersive screen is open, and restores them on
   return.
 - Installed on the real iPhone and confirmed fixed by the owner.
-- Build 4 carries the fix for TestFlight and App Review.
+- Build 4 carries the fix for TestFlight and App Review: delivery
+  `bf9395bf-eb0d-455c-a658-d461d2d75495`, VALID, attached to version 1.0.
