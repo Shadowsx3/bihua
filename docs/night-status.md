@@ -117,9 +117,11 @@ version in the “Ready to Submit” state until the developer approves submissi
 ### Artifacts
 
 - TestFlight build 1.0 (1): `150b8498-d248-41ab-9f31-742b8f01c5a5`, valid.
-- Build 2 (1.0 (2)): archived from this tree and uploaded to TestFlight,
-  delivery `549b85f8-ca56-4046-af36-c27ffe0f0a25`. Includes the iPad sidebar,
-  Characters header, gift-draw fix, quest night strip, and window paper fix.
+- Build 2 (1.0 (2)): TestFlight, delivery
+  `549b85f8-ca56-4046-af36-c27ffe0f0a25`.
+- Build 3 (1.0 (3)): TestFlight, delivery
+  `5c982ae0-2d46-4290-83c3-d57cb9460a19`; attached to version 1.0. Adds the
+  one-back-per-page navigation, full-width iPad lesson, and stable quest gate.
 - Play AAB `5d44979b…`, versionCode 23, target 37, signed; re-cut after the
   status-bar, quest-strip, and gift fixes. Landing APK `02853317…`.
 - No App Store review submission and no Play review submission.
