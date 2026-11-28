@@ -20,14 +20,18 @@ No uploads or submissions. This is the working log for the morning hand-off.
 - Google Play findings batch (`790764d`): word-practice selector, search
   rotation, Pinyin, touch target, reminders, sync error, lesson check,
   onboarding footer, Play screenshots.
+- Bidirectional backup: Android imports a real iOS backup (settings, profile,
+  lists, cards, history, notes, quest, mnemonics, palace, word practice,
+  confusions, XP) and iOS imports the Android round-trip (`ec31386`).
 - Play screenshot set copied to `store/play-assets/upload-1.1.2/`.
 - App Store/Play screenshot capture scripts added.
 - Play upload hold and first-submission gate documented.
 
 ## Running
 
-- Android imports iOS backups.
 - iOS character-detail redesign.
+- Full Android release QA: smoke, full phone/tablet/fold journeys, widgets,
+  sync, offline, notifications, model, compliance.
 
 ## Still queued
 
