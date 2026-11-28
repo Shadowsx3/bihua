@@ -54,10 +54,14 @@ fi
 
 shoot() { # $1 name, $2 tab, $3 route
   local name="$1" tab="${2:-}" route="${3:-}"
+  local MODE="${name%%-*}"
   xcrun simctl terminate "$UDID" com.bassmd.bihua 2>/dev/null || true
-  local args=(-skip-onboarding -dismiss-tour)
+  local args=(-skip-onboarding -dismiss-tour -theme-"$MODE")
   [ -n "$tab" ] && args+=(-tab "$tab")
   [ -n "$route" ] && args+=(-push "$route")
+  case "$name" in
+    *-dictionary) args+=(-dictionary-query "${DICTIONARY_QUERY:-love}") ;;
+  esac
   xcrun simctl launch "$UDID" com.bassmd.bihua "${args[@]}" >/dev/null
   sleep 8
   xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null 2>&1
