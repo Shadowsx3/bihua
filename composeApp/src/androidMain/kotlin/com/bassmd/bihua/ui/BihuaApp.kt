@@ -243,6 +243,8 @@ fun BihuaApp(
         }
     }
     val mode = selectedMode
+    val systemReduceMotion = rememberSystemReduceMotion()
+    val reduceMotion = settings.reduceMotion || systemReduceMotion
     var showOnboarding by remember { mutableStateOf(false) }
     // The final onboarding page can hand off straight to the real tour or the
     // Data settings section. Both live below the onboarding branch, so carry
@@ -1896,7 +1898,7 @@ fun BihuaApp(
                     brush = settings.brush,
                     allowFinger = allowFinger,
                     showCounters = settings.showCounters,
-                    reduceMotion = settings.reduceMotion,
+                    reduceMotion = reduceMotion,
                     pronunciationPractice = settings.pronunciationPractice,
                     meaningPractice = settings.meaningPractice,
                     writingPractice = settings.writingPractice,
@@ -2645,7 +2647,7 @@ fun BihuaApp(
                 mode = mode,
                 characters = questCharacters,
                 data = questData,
-                reduceMotion = settings.reduceMotion,
+                reduceMotion = reduceMotion,
                 onSpeak = { text -> speak(text) },
                 onClose = { showQuest = false },
                 // A starting tool; the quest keeps its own copy and never writes back.
@@ -2669,7 +2671,7 @@ fun BihuaApp(
         ) {
             GuidedTourOverlay(
                 stepIndex = tourStep,
-                reduceMotion = settings.reduceMotion,
+                reduceMotion = reduceMotion,
                 touchExploration = touchExploration,
                 steps = TOUR_STEPS,
                 onNext = {
