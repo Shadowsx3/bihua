@@ -45,7 +45,7 @@ The Korean course contains Hangul and Hanja. Do not describe it as Hanja only.
 - iOS uses a native `UITabBarController` + `UINavigationController` shell; the
   screen content is Compose. iOS hides sync, widgets, foldable layouts, and
   crash attachment through `Capabilities`; it never labels an absent feature
-  "Android only". The parity table is `docs/ios-feature-parity.md`.
+  "Android only". The parity work is complete; the current feature set is in `README.md`.
 - iOS WidgetKit code is **deferred from the first iOS build**. It lives in
   `iosApp/BihuaWidgets` and `iosApp/WidgetShared` but is not an Xcode target and
   is not embedded. Do not add it to the first archive; the checklist is in

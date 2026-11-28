@@ -6,7 +6,7 @@ Legend: **A** covered by a journey/unit test, **P** partly covered, **G** gap to
 **M** manual-only for now.
 
 Platform note: Android is the shipped client. The iOS port runs on `ios/kmp`
-and is tracked in `docs/ios-feature-parity.md`. Sync, widgets, foldable book
+and is summarized in `README.md`. Sync, widgets, foldable book
 layouts, and crash attachment are Android-only and absent from the iOS UI, not
 labelled inside the app. Shared rows apply to both clients once the phase in
 `docs/ios-kmp-plan.md` lands.

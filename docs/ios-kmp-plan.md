@@ -14,12 +14,11 @@ real iPhone and iPad are connected for device evidence.
 > scope small. The app has no App Group and no `.appex`. iOS still has no local
 > sync, foldable target, or crash attachment. Anything later in this historical
 > plan that says widgets are in scope is superseded by
-> `docs/ios-architecture.md` and `docs/ios-feature-parity.md`.
+> `docs/ios-architecture.md`.
 
 Working documents:
 
 - `docs/ios-architecture.md` - source sets, seams, data, UI, build, tests.
-- `docs/ios-feature-parity.md` - the parity table and hiding rules.
 - `docs/ios-app-store-checklist.md` - what App Store Connect asks and where
   the answer lives.
 - `docs/ios-design-guidelines.md` - the 100% iOS guideline review list for the

@@ -147,7 +147,7 @@ imports a picture.
 
 ## Capabilities and parity
 
-The table of what exists on each client is `docs/ios-feature-parity.md`. It is
+The feature set is described in `README.md`. It is
 the checklist the port closes, and the source for Settings hiding rules. The
 native shell and screen review list is `docs/ios-design-guidelines.md`.
 

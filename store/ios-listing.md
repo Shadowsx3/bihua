@@ -69,7 +69,7 @@ reminders.
   developer does not collect study data, and there is no developer server.
 - App Privacy: **Yes → Diagnostics, Identifiers, Usage Data**, not linked and
   not tracking, for App Functionality and Analytics (Google ML Kit SDK:
-  on-device recognition, optional model download, limited diagnostics).
+  on-device recognition, automatic model download, limited diagnostics).
 - Android separately declares the same ML Kit SDK data in Play Data safety.
 - Tracking: no. No advertising identifier, no ATT prompt.
 - Data linked to the user: none (no account).
@@ -80,17 +80,24 @@ reminders.
 
 ## Review notes (as submitted)
 
-No account and no purchase: open the app and start studying. Setup can be skipped.
+Bihua is a local, offline study app for Chinese, Japanese, and Korean characters. There is no account, subscription, purchase, or advertising, so no sign-in is required; every feature is available immediately.
 
-The app works offline by default. Home, reviews, dictionary, practice, and worksheets need no connection. The handwriting hint downloads its reader once (about 20 MB) and then recognizes offline. If the download is skipped or the device is offline, Check falls back to local stroke and shape feedback and the app stays fully usable.
+HOW TO REVIEW THE CORE FLOW
+1. On first launch, tap "Skip setup" (or complete the short onboarding).
+2. On Home, tap "Learn 5 new" (or "Start studying").
+3. The lesson asks you to write the character from memory. Write any stroke on the canvas with a finger or Apple Pencil, then tap "Show answer" and choose a grade. Grading is self-assessed; the app never grades for you.
+4. The Characters tab contains the course grid, dictionary, stroke order, compare, and study tools. Settings → Writing shows the handwriting model state.
 
-Handwriting recognition uses Google ML Kit and runs on the device. ML Kit may send limited diagnostics and usage data to Google. That is disclosed in App Privacy as Diagnostics and Usage Data, not linked to the user's identity and not used for tracking. No character, word, note, review, or ink stroke is transmitted, and the developer receives no analytics.
+HANDWRITING MODEL
+Bihua uses Google ML Kit Digital Ink entirely on the device. The recognition model, about 20 MB per script, downloads automatically for the active script over HTTPS and then works offline. If the download is unavailable, the app remains fully usable: "Check" falls back to a local stroke and shape comparison. Ink, notes, review history, and study lists never leave the device, and the developer receives no analytics.
 
-Mature dictionary words are off by default and require a confirmation dialog. The default experience shows none of them.
+OTHER FLOWS
+Progress exports a PDF report. Settings → Data exports and imports a JSON backup, including backups created by the Android version. Practice sheets produce an A4 or Letter PDF. The optional Spell quest is extra practice and is never graded.
 
-This build has no local sync, no home-screen widgets, and no crash attachment. Those are separate features and are not advertised anywhere in this version.
+CONTENT
+The four courses include a dictionary with a small number of mature glosses. Mature content is off by default and requires confirmation in Settings before it can be shown.
 
-The report composer lets the learner send feedback through their own mail or messenger; nothing is sent automatically. See the privacy policy at https://shadowsx3.github.io/bihua/privacy.html
+Tested on iPhone and iPad, iOS 18 and later, portrait and landscape. On iPad the five main sections appear in a sidebar.
 
 ## Open before submission
 

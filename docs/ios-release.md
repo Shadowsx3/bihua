@@ -78,4 +78,4 @@ The first iOS build has no widgets, local sync, foldables, or crash attachment.
 It includes the full Android lesson and practice screens, word practice, spell
 quest and grimoire, compare, PDF reports, the worksheet PDF, sounds, and the ML
 Kit reader with its optional model download. Remaining deferred work is tracked
-in `docs/ios-feature-parity.md`.
+in 

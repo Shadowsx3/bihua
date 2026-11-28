@@ -49,8 +49,7 @@ Digital Ink reader with an optional model download, and JSON backup
 export/import behind a native UIKit tab bar. Character detail, review,
 dictionary, and word practice use native pushes. Widgets, local sync, foldables,
 and crash attachment are absent by design. Minimum iOS is 18.0. Android remains
-the shipped client. The plan and parity table live in `docs/ios-kmp-plan.md` and
-`docs/ios-feature-parity.md`. Build and run with `make ios` or `make ios-ipad`.
+the shipped client. The plan and parity table live in `docs/ios-kmp-plan.md` and Build and run with `make ios` or `make ios-ipad`.
 iPhone and iPad are the supported devices; there is no iOS foldable target.
 The Apple guideline and App Store submission checklist is
 [`docs/apple-guidelines.md`](docs/apple-guidelines.md).

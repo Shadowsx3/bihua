@@ -31,7 +31,7 @@ WRITE FIRST
 A review starts with a reading, meaning, or word and an empty square. The guide can be full, a light outline, or hidden. Write with a finger, mouse, or stylus. After the attempt, reveal the reference and choose Again, Hard, Good, or Easy. The grade is yours; the ink reader never presses the button.
 
 STROKE FEEDBACK ON THE DEVICE
-The guide comparison checks stroke count, shape, order, reversals, and missing or extra strokes. ML Kit Digital Ink runs on the device and suggests what the ink may be. The recognition model is an optional download of about 20 MB per script; without it, the local stroke and shape check still works. The ink and its candidates stay on the device.
+The guide comparison checks stroke count, shape, order, reversals, and missing or extra strokes. ML Kit Digital Ink runs on the device and suggests what the ink may be. The recognition model downloads automatically (about 20 MB per script); without it, the local stroke and shape check still works. The ink and its candidates stay on the device.
 
 A SCHEDULE THAT FOLLOWS MEMORY
 FSRS-7 tracks stability and difficulty for each card. SBD is a seven-parameter model you can choose instead, fitted from your own reviews. Both target your chosen recall, 90% by default. Nothing resets because you missed a day. Choose a study-day boundary from midnight to 6 AM.
