@@ -166,3 +166,6 @@ version in the “Ready to Submit” state until the developer approves submissi
   tap, and retries once.
 - Both tests re-ran green on iPhone 17 Pro and iPad Pro 13. TestFlight build 5
   carries the fix.
+
+- Build 5 (`f7e0b627-d36e-4066-b497-7f06983072be`) is VALID and attached to
+  version 1.0; it includes the Paper check back-arrow fix.
