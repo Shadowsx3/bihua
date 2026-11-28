@@ -270,7 +270,7 @@ data internationally on its own.
 
 Bihua does not sell personal information and does not share it for cross-context
 behavioural advertising. It does not knowingly collect personal information from
-consumers under 16. The app has no account; local data can be deleted in
+consumers under 13. The app has no account; local data can be deleted in
 Settings or by uninstalling. For a request about a report sent to the developer,
 use the contact details below.
 
