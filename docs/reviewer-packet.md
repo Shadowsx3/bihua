@@ -5,9 +5,12 @@ the shared context so they review the product, not intentional scope decisions.
 
 ## Build
 
-- iOS: current `ios/kmp` device build with ML Kit (`BIHUA_MLKIT=1`).
-- Android: current `ios/kmp` debug build, target API 37.
-- Refresh the commit/build hash here after the HIG branch merges.
+- Code: `9f5b2ae` plus this packet update.
+- iOS: current `ios/kmp` device build with ML Kit (`BIHUA_MLKIT=1`) for model
+  download/recognition; simulator for the rest.
+- Android: current `ios/kmp` debug APK, target API 37, installed on phone,
+  tablet, and fold AVDs.
+- Unit suites: Android + iOS green at this commit.
 
 ## Devices
 
