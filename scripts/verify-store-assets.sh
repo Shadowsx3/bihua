@@ -71,4 +71,25 @@ else
   bad "missing $PLAY"
 fi
 
+
+# Ready-to-upload Play folders: numbered filenames define the gallery order,
+# and every asset must be flat RGB (Play rejects alpha like the App Store).
+READY="store/play-assets/ready-1.1.2"
+if [ -d "$READY" ]; then
+  expect() { # $1 folder, $2 count
+    n=$(find "$READY/$1" -maxdepth 1 -name '*.png' | wc -l | tr -d ' ')
+    [ "$n" -eq "$2" ] && ok "ready $1: $n images" || bad "ready $1: $n images, expected $2"
+  }
+  expect 1-phone 7
+  expect 2-tablet-10-inch 5
+  expect 3-tablet-7-inch 5
+  expect 4-foldable 3
+  expect 5-graphics 2
+  for f in "$READY"/*/*.png; do
+    [ -e "$f" ] || continue
+    alpha=$(sips -g hasAlpha "$f" 2>/dev/null | awk '/hasAlpha/{print $2}')
+    [ "$alpha" = "no" ] || bad "ready asset has alpha: ${f#$READY/}"
+  done
+fi
+
 [ "$fail" -eq 0 ] && echo "store assets ok" || { echo "$fail problem(s)"; exit 1; }
