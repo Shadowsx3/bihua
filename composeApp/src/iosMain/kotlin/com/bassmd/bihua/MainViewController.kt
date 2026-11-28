@@ -22,6 +22,7 @@ fun MainViewController(
     onThemeChange: (Boolean) -> Unit,
     onPop: () -> Unit,
     onShareFile: (String) -> Unit,
+    onShareText: (String, String) -> Unit,
     onRequestFilePicker: () -> Unit,
     onOnboardingChanged: (Boolean) -> Unit,
     onRenderProgressPdf: (String) -> Unit,
@@ -30,6 +31,7 @@ fun MainViewController(
     onRequestInkModel: (String) -> Unit,
     onShowTour: () -> Unit,
     onOrientationSetting: (String) -> Unit,
+    onSpeechUnavailable: (String) -> Unit,
 ): UIViewController {
     Services.install(IosPlatformServices())
     return ComposeUIViewController {
@@ -46,6 +48,7 @@ fun MainViewController(
                     onThemeChange = onThemeChange,
                     onPop = onPop,
                     onShareFile = onShareFile,
+                    onShareText = onShareText,
                     onRequestFilePicker = onRequestFilePicker,
                     onOnboardingChanged = onOnboardingChanged,
                     onRenderProgressPdf = onRenderProgressPdf,
@@ -54,6 +57,7 @@ fun MainViewController(
                     onRequestInkModel = onRequestInkModel,
                     onShowTour = onShowTour,
                     onOrientationSetting = onOrientationSetting,
+                    onSpeechUnavailable = onSpeechUnavailable,
                 )
             }
         }

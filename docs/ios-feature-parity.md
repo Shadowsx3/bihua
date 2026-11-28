@@ -29,9 +29,9 @@ design).
 | Study lists | Yes | shared | in progress | Create, rename, add/remove, persist; Android-format import/export follows |
 | Known-list import | Yes | **not in 1.0** | — | Deferred |
 | Backup export/import | Yes | shared JSON + picker | done | iOS JSON backup of settings, pet, and progress; system share sheet and Files picker. The Android database format is not read yet. |
-| Settings and search | Yes | shared | done | The Android information architecture in common code: profile and pet, course, practice modes and reveal, daily goal, day boundary, vacation, queue and cue order, script filters, counters, motion, mature words, reminders with time/days, FSRS/SBD and local fits, brush and guides, theme/readings/voice/sound, backup scopes, CSV export, worksheet PDF, reset, About/privacy/support, and search. Sync, widgets, orientation lock, shared-glyph cards, known-list import, and handwriting-model management stay Android-only and are absent rather than dead rows. |
+| Settings and search | Yes | shared | done | The Android information architecture in common code: profile and pet, course, practice modes and reveal, daily goal, day boundary, vacation, queue and cue order, script filters, counters, motion, mature words, reminders with time/days, FSRS/SBD and local fits, brush and guides, theme/readings/voice/sound, backup scopes, CSV export, worksheet PDF, reset, About/privacy/support, the in-app report composer, and search. Sync, widgets, orientation lock, shared-glyph cards, known-list import, and handwriting-model management stay Android-only and are absent rather than dead rows. |
 | Reminders | Yes | seam | done | Optional local weekday notifications at the saved time; the shared Settings time/day picker reschedules them. No server. |
-| Speech | Yes | seam | done | `AVSpeechSynthesizer` with a course-matched voice |
+| Speech | Yes | seam | done | `AVSpeechSynthesizer` with a course-matched voice. Stopping read-aloud or changing course stops the current utterance; a missing course voice reports itself instead of speaking in another language. |
 | Sounds | Yes | seam | done | Shared synthesis recipe ported to AVAudioPlayer; quiet ticks, add, grade, reveal, session; toggle in Settings |
 | Reader / handwriting model | ML Kit Android | seam | done | The ML Kit pod is linked for device builds and the shared screens call it through `InkReader`; model download and recognition verified on an iPad. Simulator builds stay reader-free |
 | Ink pressure | Android stylus + finger | **not in 1.0** | — | Uniform width; Pencil pressure deferred |
@@ -43,7 +43,7 @@ design).
 | Local sync | Yes | **Android** | — | `capabilities.localSync = false`; absent from Settings and search |
 | Widgets and outfits | Yes | **Android** | — | Deferred from the first iOS build. The SwiftUI WidgetKit code stays in `iosApp/BihuaWidgets` but is not an Xcode target and is not embedded; `capabilities.widgets = false`. |
 | Foldable book layouts | Yes | **Android** | — | iOS is iPhone/iPad only, no foldable target; `capabilities.foldables = false` |
-| Crash attachment in report | Yes | **Android** | — | `capabilities.crashAttach = false`; the composer says traces are Android only on the store page, not in the app |
+| Crash attachment in report | Yes | **Android** | — | `capabilities.crashAttach = false`; the iOS composer hides the crash row instead of showing a dead control |
 | Privacy policy | Yes | shared link | P7 | About to the iOS-aware page |
 | Privacy manifest | n/a | Yes | P0 | `iosApp/Bihua/PrivacyInfo.xcprivacy` |
 

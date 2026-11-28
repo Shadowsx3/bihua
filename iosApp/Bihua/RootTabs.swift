@@ -104,8 +104,41 @@ struct RootTabsView: UIViewControllerRepresentable {
             }
             navigation.present(activity, animated: true)
         }
-        let renderProgressPdf: (String) -> Void = { [weak controller] path in
+        let shareText: (String, String) -> Void = { [weak controller] subject, body in
+            guard
+                let controller,
+                let navigation = controller.selectedViewController as? UINavigationController
+            else { return }
+            let activity = UIActivityViewController(
+                activityItems: [body],
+                applicationActivities: nil
+            )
+            // Mail reads the subject from this key; other apps ignore it and
+            // send the visible body, which already starts with "Bihua report".
+            activity.setValue(subject, forKey: "subject")
+            if let popover = activity.popoverPresentationController {
+                popover.sourceView = navigation.view
+                popover.sourceRect = CGRect(
+                    x: navigation.view.bounds.midX,
+                    y: navigation.view.bounds.midY,
+                    width: 1,
+                    height: 1
+                )
+                popover.permittedArrowDirections = []
+            }
+            navigation.present(activity, animated: true)
+        }
+        let speechUnavailable: (String) -> Void = { [weak controller] message in
             guard let controller else { return }
+            let alert = UIAlertController(
+                title: "Voice unavailable",
+                message: message,
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "OK", style: .default))
+            controller.present(alert, animated: true)
+        }
+        let renderProgressPdf: (String) -> Void = { [weak controller] path in            guard let controller else { return }
             if let pdf = ProgressPdfRenderer.make(from: path) {
                 shareFile(pdf)
             } else {
@@ -211,6 +244,7 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onThemeChange: applyTheme,
                 onPop: pop,
                 onShareFile: shareFile,
+                onShareText: shareText,
                 onRequestFilePicker: requestFilePicker,
                 onOnboardingChanged: onboardingChanged,
                 onRenderProgressPdf: renderProgressPdf,
@@ -218,7 +252,8 @@ struct RootTabsView: UIViewControllerRepresentable {
                 onRequestInkCheck: inkCheck,
                 onRequestInkModel: inkModel,
                 onShowTour: presentTour,
-                onOrientationSetting: orientationSetting
+                onOrientationSetting: orientationSetting,
+                onSpeechUnavailable: speechUnavailable
             )
             screen.navigationItem.title = Self.title(for: route)
             screen.navigationItem.largeTitleDisplayMode = .never
@@ -247,11 +282,11 @@ struct RootTabsView: UIViewControllerRepresentable {
             controller.applyOrientation()
         }
         controller.viewControllers = [
-            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
-            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting),
+            tab(title: "Home", icon: "house.fill", route: "home", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: "Characters", icon: "square.grid.2x2.fill", route: "characters", hidesBar: false, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: "Practice", icon: "paintbrush.pointed.fill", route: "practice", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: "Progress", icon: "chart.bar.xaxis", route: "progress", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
+            tab(title: "Settings", icon: "gearshape.fill", route: "settings", hidesBar: true, onSelect: select, onPush: push, onThemeChange: applyTheme, onShareFile: shareFile, onShareText: shareText, onRequestFilePicker: requestFilePicker, onOnboardingChanged: onboardingChanged, onRenderProgressPdf: renderProgressPdf, onRenderWorksheetPdf: renderWorksheetPdf, onRequestInkCheck: inkCheck, onRequestInkModel: inkModel, onShowTour: presentTour, onOrientationSetting: orientationSetting, onSpeechUnavailable: speechUnavailable),
 
         ]
 
@@ -300,6 +335,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         onPush: @escaping (String) -> Void,
         onThemeChange: @escaping (KotlinBoolean) -> Void,
         onShareFile: @escaping (String) -> Void,
+        onShareText: @escaping (String, String) -> Void,
         onRequestFilePicker: @escaping () -> Void,
         onOnboardingChanged: @escaping (KotlinBoolean) -> Void,
         onRenderProgressPdf: @escaping (String) -> Void,
@@ -307,7 +343,8 @@ struct RootTabsView: UIViewControllerRepresentable {
         onRequestInkCheck: @escaping (String) -> Void,
         onRequestInkModel: @escaping (String) -> Void,
         onShowTour: @escaping () -> Void,
-        onOrientationSetting: @escaping (String) -> Void
+        onOrientationSetting: @escaping (String) -> Void,
+        onSpeechUnavailable: @escaping (String) -> Void
     ) -> UINavigationController {
         var screen: UIViewController!
         let navigation = RootNavigationController()
@@ -321,6 +358,7 @@ struct RootTabsView: UIViewControllerRepresentable {
                 navigation?.popViewController(animated: true)
             },
             onShareFile: onShareFile,
+            onShareText: onShareText,
             onRequestFilePicker: onRequestFilePicker,
             onOnboardingChanged: onOnboardingChanged,
             onRenderProgressPdf: onRenderProgressPdf,
@@ -328,7 +366,8 @@ struct RootTabsView: UIViewControllerRepresentable {
             onRequestInkCheck: onRequestInkCheck,
             onRequestInkModel: onRequestInkModel,
             onShowTour: onShowTour,
-            onOrientationSetting: onOrientationSetting
+            onOrientationSetting: onOrientationSetting,
+            onSpeechUnavailable: onSpeechUnavailable
         )
         navigation.register(screen, route: route)
         screen.navigationItem.title = title
@@ -357,6 +396,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         if route == "review" { return "Review" }
         if route == "quest" { return "Spell quest" }
         if route == "dictionary" { return "Dictionary" }
+        if route == "report" { return "Send a report" }
         if route == "word-practice" { return "Word practice" }
         if route == "lists" { return "Study lists" }
         if route == "mnemonic" { return "Mnemonic palace" }

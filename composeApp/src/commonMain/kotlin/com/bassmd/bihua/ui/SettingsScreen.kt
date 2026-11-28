@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.HelpOutline
@@ -159,6 +160,8 @@ data class SettingsActions(
     val onOpenMnemonicPalace: (() -> Unit)? = null,
     val onVacationEnded: ((elapsedMs: Long) -> Unit)? = null,
     val onExportReviewCsv: ((report: (String) -> Unit) -> Unit)? = null,
+    /** Opens the platform report composer; null keeps the support link only. */
+    val onOpenReport: (() -> Unit)? = null,
     /** The real known-list import for a platform that can pick and write a file. */
     val knownList: SettingsKnownListHost? = null,
     /** False on iOS: a Pencil reports touch, but the shared brush keeps one width. */
@@ -282,14 +285,14 @@ private enum class SettingsSection(
         "Help and tour",
         "Grading, guided tour, character sheets",
         SettingsGroup.HELP,
-        "help tour guide grading again hard good easy reveal review show answer character sheets print worksheet",
+        "help tour guide grading again hard good easy reveal review show answer character sheets print worksheet report bug problem feedback content correction translation idea",
     ),
     ABOUT(
         "about",
         "About",
         "Version, privacy, support",
         SettingsGroup.ABOUT,
-        "version privacy terms conditions support feedback acknowledgements about",
+        "version privacy terms conditions support feedback acknowledgements about report bug problem content correction",
     ),
 }
 
@@ -548,6 +551,7 @@ fun SettingsScreen(
                         query = ""
                         message = null
                     },
+                    onOpenReport = actions.onOpenReport,
                 )
             }
         } else {
@@ -818,10 +822,61 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SendReportRow(onClick: () -> Unit) {
+    SoftCard(
+        Modifier.fillMaxWidth(),
+        color = Sky.copy(alpha = 0.12f),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .semantics { contentDescription = "Open report composer" }
+                .clickable(onClick = onClick)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Sky.copy(alpha = 0.9f),
+            ) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Rounded.EditNote,
+                        contentDescription = null,
+                        tint = AccentInk,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Send a report",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = InkDark,
+                )
+                Text(
+                    "A bug, a content correction, or an idea. Preview it before you send.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
+                )
+            }
+            Icon(
+                Icons.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = InkSoft,
+            )
+        }
+    }
+}
+
+@Composable
 private fun SettingsHome(
     query: String,
     onQueryChange: (String) -> Unit,
     onOpen: (String) -> Unit,
+    onOpenReport: (() -> Unit)? = null,
 ) {
     val needle = query.trim()
     val matches = SettingsSection.entries.filter { entry ->
@@ -842,6 +897,9 @@ private fun SettingsHome(
             },
             shape = RoundedCornerShape(18.dp),
         )
+        if (onOpenReport != null && needle.isEmpty()) {
+            SendReportRow(onClick = onOpenReport)
+        }
         if (matches.isEmpty()) {
             Text(
                 "No settings match.",
@@ -1028,6 +1086,7 @@ private fun SectionContent(
                 onStartTour = onStartTour,
                 onOpenStudyLists = onOpenStudyLists,
                 onOpenSupport = onOpenSupport,
+                onOpenReport = actions.onOpenReport,
             )
             SettingsSection.ABOUT -> AboutSection(
                 versionLabel = versionLabel,
@@ -2496,6 +2555,7 @@ private fun HelpSection(
     onStartTour: (() -> Unit)?,
     onOpenStudyLists: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenReport: (() -> Unit)? = null,
 ) {
     SoftCard(
         Modifier
@@ -2541,6 +2601,20 @@ private fun HelpSection(
                     subtitle = "One minute with Mò: the desk, reviews, and grades.",
                 )
                 TextButton(onClick = onStartTour) { Text("Start tour") }
+            }
+        }
+    }
+    if (onOpenReport != null) {
+        SoftCard(Modifier.fillMaxWidth(), color = Sky.copy(alpha = 0.12f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Send a report", style = MaterialTheme.typography.titleMedium, color = InkDark)
+                Text(
+                    "A bug, a content correction, or an idea? Write it here, preview the exact " +
+                        "text, then copy it or share it with your mail or messenger app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
+                )
+                TextButton(onClick = onOpenReport) { Text("Open report composer") }
             }
         }
     }
