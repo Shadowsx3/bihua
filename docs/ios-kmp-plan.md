@@ -1,13 +1,11 @@
 # Bihua iOS plan — Compose Multiplatform, native shell, deferred widgets
 
-Status: **P3 in progress on `main`**. The port no longer lives on a branch:
-`composeApp/` and `iosApp/` sit side by side in this repository. Home,
-Characters, Progress, and Settings render on iPhone and iPad behind a native
-UIKit tab bar; review and character detail use native pushes. The first iOS
-build has no widgets. The shared stores, practice, dictionary, and the remaining
-seams are next. Android 1.1.2 is built but held until iOS reaches parity. The
-Apple Developer Program is renewed through November 2027 (team `DUST62RX27`); a
-real iPhone and iPad are connected for device evidence.
+Status: **complete and in TestFlight** (1.0 build 3), awaiting App Store
+review. `composeApp/` and `iosApp/` sit side by side in this repository. Home,
+Characters, Practice, Progress, and Settings render on iPhone and iPad behind a
+native tab bar or iPad sidebar; review, dictionary, and the rest use native
+pushes. Android 1.1.2 is shipped. The Apple Developer Program is renewed through
+November 2027 (team `DUST62RX27`).
 
 > **Superseded decisions (26 November 2026).** WidgetKit work is kept in
 > `iosApp/BihuaWidgets` but deferred from the first build to keep the review

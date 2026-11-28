@@ -3,12 +3,13 @@
 [![CI](https://github.com/Shadowsx3/bihua/actions/workflows/ci.yml/badge.svg)](https://github.com/Shadowsx3/bihua/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/code%20license-MIT-2f7d55.svg)](LICENSE)
 [![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84.svg)](#requirements)
-[![iOS 16+ in progress](https://img.shields.io/badge/iOS-16%2B%20in%20progress-999999.svg)](docs/ios-kmp-plan.md)
+[![iOS 18+](https://img.shields.io/badge/iOS-18%2B-000000.svg)](docs/ios-kmp-plan.md)
 [![Version](https://img.shields.io/badge/version-1.1.2-e89a6b.svg)](CHANGELOG.md)
 
 **An offline, handwriting-first app for learning to write and read Simplified
 Chinese, Traditional Chinese, Japanese, and Korean (Hangul and Hanja). Android
-is shipped; the iPhone and iPad build is in progress on the same shared code.**
+is shipped; the iPhone and iPad app is complete and in TestFlight, awaiting
+App Store review.**
 
 The hand is the interface. Bihua asks the learner to produce a character from a
 cue, fades the reference guide over time, and schedules the next review with
@@ -37,18 +38,25 @@ no developer-run analytics.
   <a href="https://shadowsx3.github.io/bihua/#download"><strong>Download</strong></a>
 </p>
 
-## iOS port (in progress)
+## iOS
 
-The same Compose Multiplatform client now lives on `main` in `composeApp/` with
-the Xcode host in `iosApp/`. The iOS 1.0 build has onboarding, a real offline
-catalog and dictionary, persisted FSRS progress, review, Characters, Practice,
-Word practice, Progress, Settings, study lists, speech, reminders, and JSON
-backup export/import behind a native UIKit tab bar. Character detail, review,
-dictionary, and word practice use native pushes. Widgets and local sync are
-deferred; PDF, spell quest, compare, and the ML Kit reader are post-1.0 work. Android remains the
-shipped client. The plan and parity table live in `docs/ios-kmp-plan.md` and
-`docs/ios-feature-parity.md`. Build and run with `make ios` or `make ios-ipad`.
-iPhone and iPad are the supported devices; there is no iOS foldable target.
+The iPhone and iPad app is a complete client on the same Compose Multiplatform
+code, hosted by a native UIKit shell in `iosApp/`. It includes onboarding, the
+guided tour, all four courses, the writing-first review loop with FSRS-7/SBD,
+Characters with a real two-pane iPad layout, the offline dictionary, Practice,
+word practice, stroke order, Compare, study lists, spell quest and grimoire,
+Progress with the PDF report and worksheet PDF, Settings, sounds and speech,
+optional reminders, the ML Kit Digital Ink reader with its automatic model
+download, and JSON backup export/import that also reads Android backups.
+
+On iPad the five sections live in a native sidebar; iPhone keeps the system tab
+bar. iOS has no widgets, local sync, foldable target, or crash attachment by
+design, and the app says nothing about them.
+
+Requires iOS 18 or later. TestFlight build 1.0 (3) is the current candidate; the
+App Store submission is waiting for final approval. Build with `make ios` or
+`make ios-ipad`. Architecture and the parity record live in
+`docs/ios-architecture.md` and `docs/ios-feature-parity.md`.
 
 ## New in 1.1.2
 
@@ -125,9 +133,9 @@ Read the full rationale in [The Bihua method](docs/method.html).
 
 ## Requirements
 
-- Android 10+ (`minSdk 29`)
-- ARM64 device
-- JDK 17 and Android SDK 36 to build
+- Android 10+ (`minSdk 29`), ARM64 device
+- iOS 18+ on iPhone or iPad
+- JDK 17 and Android SDK 37 to build; Xcode 26+ for iOS
 
 ## Install
 
