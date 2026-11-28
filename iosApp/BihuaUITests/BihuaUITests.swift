@@ -879,7 +879,11 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 10))
         first.tap()
         XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5))
+        if !isWideCharactersLayout(app) {
+            // The phone pushes a detail, so it owns a native back bar. The iPad
+            // two-pane selects in place and has nothing to go back to.
+            XCTAssertTrue(app.navigationBars.buttons.firstMatch.waitForExistence(timeout: 5))
+        }
 
         let bottom = app.staticTexts.containing(
             NSPredicate(format: "label BEGINSWITH %@", "Turn the parts into a small story")
