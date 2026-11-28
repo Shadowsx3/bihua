@@ -11,7 +11,11 @@ struct RootView: View {
     }
 
     private var shell: some View {
-        RootTabsView()
-            .ignoresSafeArea()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-pdf-smoke") {
+            return AnyView(PdfSmokeView().ignoresSafeArea())
+        }
+        #endif
+        return AnyView(RootTabsView().ignoresSafeArea())
     }
 }

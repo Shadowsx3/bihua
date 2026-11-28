@@ -104,6 +104,17 @@ struct RootTabsView: UIViewControllerRepresentable {
             }
             navigation.present(activity, animated: true)
         }
+        let saveFile: (String) -> Void = { [weak controller] path in
+            guard
+                let controller,
+                let navigation = controller.selectedViewController as? UINavigationController
+            else { return }
+            let picker = UIDocumentPickerViewController(
+                forExporting: [URL(fileURLWithPath: path)],
+                asCopy: true
+            )
+            navigation.present(picker, animated: true)
+        }
         let shareText: (String, String) -> Void = { [weak controller] subject, body in
             guard
                 let controller,
@@ -153,8 +164,12 @@ struct RootTabsView: UIViewControllerRepresentable {
         }
         let renderWorksheetPdf: (String) -> Void = { [weak controller] path in
             guard let controller else { return }
-            if let pdf = WorksheetPdfRenderer.make(from: path) {
-                shareFile(pdf)
+            if let result = WorksheetPdfRenderer.make(from: path) {
+                if result.action == "save" {
+                    saveFile(result.path)
+                } else {
+                    shareFile(result.path)
+                }
             } else {
                 let alert = UIAlertController(
                     title: "Could not create the worksheet",
@@ -399,6 +414,7 @@ struct RootTabsView: UIViewControllerRepresentable {
         if route == "report" { return "Send a report" }
         if route == "word-practice" { return "Word practice" }
         if route == "lists" { return "Study lists" }
+        if route == "worksheet" { return "" }
         if route == "mnemonic" { return "Mnemonic palace" }
         if route == "drill-list" { return "List drill" }
         if route == "paper-list" { return "List paper" }

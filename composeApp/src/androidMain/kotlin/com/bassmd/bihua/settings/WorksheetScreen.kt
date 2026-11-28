@@ -283,7 +283,7 @@ fun WorksheetScreen(
                     meaning = entry.meaning,
                     strokes = guide?.strokes.orEmpty().map { stroke ->
                         WorksheetStroke(
-                            points = stroke.points.map { it.x to it.y },
+                            points = stroke.points.map { com.bassmd.bihua.worksheet.WorksheetPoint(it.x, it.y) },
                             pathData = stroke.pathData,
                         )
                     },
