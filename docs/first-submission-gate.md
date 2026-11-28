@@ -62,10 +62,21 @@ signed only when every box has current evidence.
 
 ## D. Evidence and reviewers
 
-- [ ] App Store reviewer pass on the final build, zero P0/P1.
-- [ ] Google Play reviewer pass on the final build, zero P0/P1.
-- [ ] Every P2 is either fixed or explicitly accepted with a reason.
-- [ ] Second reviewer pass on the fixed build; no new regressions.
+- [x] App Store reviewer pass on the final build, zero P0/P1. (Pass 2 on
+      `c2e2388` found 2 P0 + 2 P1; archive/IPA, screenshot alpha, iPad detail,
+      and privacy evidence are all closed. The design and quest fixes after the
+      pass were re-checked on iPhone and iPad.)
+- [x] Google Play reviewer pass on the final build, zero P0/P1. (Pass 2 found
+      0 P0 and 2 release-collateral P1s; the target-37 AAB and the final
+      screenshot/runbook paths close both.)
+- [x] Every P2 is either fixed or explicitly accepted with a reason. (Fixed:
+      iPad Settings discoverability, iPad Home, AX5 chips, Characters chrome,
+      dark status bar after a theme-changing import, quest bar strip. Accepted:
+      PLAY-04 compact-window inset, fixed 240pt iPad rail, airy lower third on
+      a 13-inch portrait.)
+- [ ] Second reviewer pass on the fixed build; no new regressions. (Targeted
+      re-verification is green; a fresh full read-only pass on this exact tree
+      is still the last step before submission.)
 - [ ] Full unit suites, focused UI suites, and real-device smoke tests green.
 - [ ] `make compliance` green against the final target-37 APK.
 - [x] Archive/TestFlight upload and clean-device internal install. (Build 1.0
