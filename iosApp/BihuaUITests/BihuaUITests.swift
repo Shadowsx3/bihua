@@ -1360,6 +1360,21 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(containing(app, "Paused from reviews").exists)
     }
 
+    /// Opening the quest from the Home desk must hide the floating tab chrome
+    /// at once. iOS 26's glass platter used to linger as an empty capsule for
+    /// the first seconds of the scene.
+    func testQuestOpenedFromHomeHidesTheTabChromeAtOnce() {
+        let app = launch()
+        let entry = containing(app, "Spell quest")
+        for _ in 0..<8 where !entry.exists || !entry.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "Home lists the quest")
+        entry.tap()
+        XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 10))
+        XCTAssertFalse(tabChromeVisible(app), "the quest must hide the tab chrome at once")
+    }
+
     func testSpellQuestGrimoireOpens() {
         let app = launch(["-push", "quest"])
         XCTAssertTrue(app.staticTexts["The road ahead"].waitForExistence(timeout: 15))

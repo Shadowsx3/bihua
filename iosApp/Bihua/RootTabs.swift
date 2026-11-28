@@ -637,6 +637,17 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         if tabBar.isUserInteractionEnabled != !hidden {
             tabBar.isUserInteractionEnabled = !hidden
         }
+        // iOS 26 wraps the floating bar in a glass platter view. Hiding the
+        // bar alone can leave that empty capsule fading over the first seconds
+        // of the quest, which reads as a stretched, transparent pill. Hide the
+        // short host view too; never touch the controller's own full-screen
+        // view.
+        if #available(iOS 26.0, *), let host = tabBar.superview, host !== view,
+           host.bounds.height > 0, host.bounds.height < 160 {
+            if host.isHidden != hidden {
+                host.isHidden = hidden
+            }
+        }
         applyContentClearance(hidden: hidden)
     }
 

@@ -497,9 +497,11 @@ private fun SpellQuestContent(
                 markMetPage(castCharacter.ifEmpty { badgeCharacter })
                 solvedText = result.solution.text
                 inkPoints += if (forgotten) 1 else 3
-                // Keep the magic circle on screen while the effect plays over it.
-                channeling = if (reduceMotion) null else family
-                if (!reduceMotion) {
+                // Keep the magic circle on screen while the effect plays over
+                // it. A grimoire gift skips the effect: the page should start
+                // drawing at once, not play a scan over an empty circle.
+                channeling = if (reduceMotion || immediate) null else family
+                if (!reduceMotion && !immediate) {
                     fxFamily = family
                     fxKey++
                     fxMs = 1400L
@@ -601,13 +603,9 @@ private fun SpellQuestContent(
             giftTraced = true
             return@LaunchedEffect
         }
-        if (!reduceMotion) {
-            // The element starts first, inside the circle, and the strokes follow.
-            fxFamily = pick.family
-            fxKey++
-            fxMs = 900L
-            kotlinx.coroutines.delay(950L)
-        }
+        // The gift draws at once. A pre-roll effect here made the circle sit
+        // with a faint hint of the character before any stroke moved, which
+        // read as a stuck scan rather than a gift.
         bookPlayer.play()
         kotlinx.coroutines.withTimeoutOrNull(giftPlaybackMs(strokes) + 3_000L) {
             androidx.compose.runtime.snapshotFlow { bookPlayer.isComplete }.first { it }
@@ -3488,15 +3486,20 @@ private fun GiftCircle(
             .border(CircleLine, glow.copy(alpha = 0.75f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (player != null && player.guide != null) {
+        if (player != null) {
             // The book's gift: the Practice guide, playing stroke by stroke.
-            StrokeGuideLayer(
-                player = player,
-                modifier = Modifier.fillMaxSize(0.74f),
-                showNumbers = false,
-                strokeColor = glow,
-                paperGap = false,
-            )
+            // Until the guide is loaded the circle stays empty on purpose. A
+            // full faint character used to flash here before the first stroke,
+            // which made the gift look broken and then redraw itself.
+            if (player.guide != null) {
+                StrokeGuideLayer(
+                    player = player,
+                    modifier = Modifier.fillMaxSize(0.74f),
+                    showNumbers = false,
+                    strokeColor = glow,
+                    paperGap = false,
+                )
+            }
         } else if (strokes.isNotEmpty()) {
             GuideWriting(
                 strokes = strokes,
