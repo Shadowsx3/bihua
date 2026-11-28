@@ -142,3 +142,14 @@ version in the “Ready to Submit” state until the developer approves submissi
 - App Store Connect: copyright set to “© 2026 Jose Manuel Buslon”, release type
   set to manual, build 1.0 (2) attached, and both creative assets uploaded —
   product page header 3840×1646 and search results 2880×1920, placed `ACTIVE`.
+
+## Quest chrome — device-confirmed
+
+- On the real iPhone (iOS 27) the floating glass tab platter lingered as a
+  blurred bubble for about a second after tapping Spell quest. The simulator's
+  iOS 26.5 shell does not draw the same platter, so it never reproduced there.
+- `applyChrome` now hides every chrome ancestor of the tab bar below the
+  controller's own view while an immersive screen is open, and restores them on
+  return.
+- Installed on the real iPhone and confirmed fixed by the owner.
+- Build 4 carries the fix for TestFlight and App Review.
