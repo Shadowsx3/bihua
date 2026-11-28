@@ -33,7 +33,7 @@ TARGET_SDK="$("$BT/aapt" dump badging "$APK" 2>/dev/null | sed -n "s/.*targetSdk
 MIN_SDK="$("$BT/aapt" dump badging "$APK" 2>/dev/null | sed -n "s/.*sdkVersion:'\([^']*\)'.*/\1/p" | head -1)"
 [ -n "$VERSION_CODE" ] && ok "versionCode $VERSION_CODE" || bad "versionCode missing"
 [ -n "$VERSION_NAME" ] && ok "versionName $VERSION_NAME" || bad "versionName missing"
-[ "$TARGET_SDK" = "36" ] && ok "targetSdk $TARGET_SDK" || bad "targetSdk is ${TARGET_SDK:-missing}, expected 36"
+[ "$TARGET_SDK" = "37" ] && ok "targetSdk $TARGET_SDK" || bad "targetSdk is ${TARGET_SDK:-missing}, expected 37"
 [ "$MIN_SDK" = "29" ] && ok "minSdk $MIN_SDK" || warn "minSdk is ${MIN_SDK:-missing}, expected 29"
 
 ALLOWED_PERMISSIONS="$(cat <<'EOF'
