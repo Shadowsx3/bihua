@@ -767,6 +767,9 @@ fun IosRouteScreen(
                     recognitionService = reader,
                     initialCharacter = entry,
                     includeMatureContent = settings.includeMatureContent,
+                    onConfusion = { seen, wrote ->
+                        IosDesk.progress.recordConfusion(seen, wrote)
+                    },
                 )
             }
         }
@@ -1030,7 +1033,7 @@ fun IosRouteScreen(
                     // Capture the run total before the background scan so a
                     // grade that lands mid-scan is not subtracted twice.
                     val runAtCall = runXp
-                    val total = IosDesk.progress.xpTotal(settings.dayStartHour)
+                    val total = IosDesk.progress.xpTotal(settings.dayStartHour, mode)
                     val base = total - runAtCall
                     baseXp = base
                     if (PlayerStats.forXp(base + runXp).level > PlayerStats.forXp(base).level) {
@@ -1072,6 +1075,10 @@ fun IosRouteScreen(
                         revealPronunciation = settings.revealPronunciation,
                         revealMeaning = settings.revealMeaning,
                         meaningSynonyms = settings.meaningSynonyms,
+                        courseCharacters = loaded,
+                        onConfusion = { seen, wrote ->
+                            IosDesk.progress.recordConfusion(seen, wrote)
+                        },
                         onAddMeaningSynonym = { id, text ->
                             IosDesk.store.updateSettings { current ->
                                 current.copy(
@@ -1508,8 +1515,10 @@ fun IosRouteScreen(
         }
         // XP is replayed from the stored reviews off the main thread. A home
         // visit never walks thousands of history rows during composition.
-        val playerStats by produceState(PlayerStats.forXp(0), revision, settings.dayStartHour) {
-            value = PlayerStats.forXp(IosDesk.progress.xpTotal(settings.dayStartHour))
+        val playerStats by produceState(PlayerStats.forXp(0), revision, settings.dayStartHour, mode) {
+            value = PlayerStats.forXp(
+                IosDesk.progress.xpTotal(settings.dayStartHour, mode),
+            )
         }
         val resumeSession = IosDesk.progress.session()?.takeIf { it.mode == mode }
         val endVacation: () -> Unit = {
@@ -1748,6 +1757,9 @@ fun IosRouteScreen(
                     guideMode = settings.guideMode,
                     recognitionService = reader,
                     includeMatureContent = settings.includeMatureContent,
+                    onConfusion = { seen, wrote ->
+                        IosDesk.progress.recordConfusion(seen, wrote)
+                    },
                     onWorksheetPdf = {
                         val entries = loaded.orEmpty().take(12)
                         val data = WorksheetPdfData(
@@ -1809,40 +1821,40 @@ fun IosRouteScreen(
                 val history = remember(revision, window, hour, mode) {
                     progress.learnedHistory(window.days, window.endDaysAgo, hour, mode)
                 }
-                val gradeMix = remember(revision, window) {
-                    progress.gradeMix(window.startMs, window.endMs)
+                val gradeMix = remember(revision, window, mode) {
+                    progress.gradeMix(window.startMs, window.endMs, mode)
                 }
-                val taskStats = remember(revision, window) {
-                    progress.taskStats(window.startMs, window.endMs)
+                val taskStats = remember(revision, window, mode) {
+                    progress.taskStats(window.startMs, window.endMs, mode)
                 }
-                val practiceTimeMs = remember(revision, window) {
-                    progress.practiceTimeMs(window.startMs, window.endMs)
+                val practiceTimeMs = remember(revision, window, mode) {
+                    progress.practiceTimeMs(window.startMs, window.endMs, mode)
                 }
-                val writingPace = remember(revision, window) {
-                    progress.writingPace(window.startMs, window.endMs)
+                val writingPace = remember(revision, window, mode) {
+                    progress.writingPace(window.startMs, window.endMs, mode)
                 }
-                val previousWritingPace = remember(revision, window) {
+                val previousWritingPace = remember(revision, window, mode) {
                     val startMs = window.startMs
                     if (window.allTime || startMs == null) {
                         null
                     } else {
-                        progress.writingPace(startMs - window.days * 86_400_000L, startMs)
+                        progress.writingPace(startMs - window.days * 86_400_000L, startMs, mode)
                     }
                 }
                 val forecast = remember(revision, chars, settings, progressToday) {
                     progress.dueForecast(chars, settings, 14, progressToday, hour)
                 }
-                val reviewedInRange = remember(revision, chars, window) {
-                    progress.reviewedInRange(chars, window.startMs, window.endMs)
+                val reviewedInRange = remember(revision, chars, window, mode) {
+                    progress.reviewedInRange(chars, window.startMs, window.endMs, mode = mode)
                 }
-                val mistakes = remember(revision, chars, window) {
-                    progress.recentMistakes(chars, window.startMs, window.endMs)
+                val mistakes = remember(revision, chars, window, mode) {
+                    progress.recentMistakes(chars, window.startMs, window.endMs, mode = mode)
                 }
-                val confusions = remember(revision, chars) {
+                val confusions = remember(revision, chars, mode) {
                     progress.topConfusions(chars, 12)
                 }
-                val recentlyLearned = remember(revision, chars, window) {
-                    progress.recentlyLearned(chars, window.startMs, window.endMs)
+                val recentlyLearned = remember(revision, chars, window, mode) {
+                    progress.recentlyLearned(chars, window.startMs, window.endMs, mode = mode)
                 }
                 val memoryBuckets = remember(revision, chars) {
                     progress.memoryBuckets(chars)

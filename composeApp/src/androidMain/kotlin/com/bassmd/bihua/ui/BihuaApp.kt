@@ -1910,6 +1910,12 @@ fun BihuaApp(
                     onRemoveMeaningSynonym = removeMeaningSynonym,
                     onlyAgainAndGood = settings.onlyAgainAndGood,
                     recognitionService = handwriting,
+                    courseCharacters = characters.orEmpty(),
+                    onConfusion = { seen, wrote ->
+                        progressStore?.let { store ->
+                            scope.launch { store.recordConfusion(seen, wrote) }
+                        }
+                    },
                     pinyinNumbers = settings.pinyinNumbers,
                     guideMode = settings.guideMode,
                     guideInRecall = settings.guideInRecall,
@@ -2789,6 +2795,7 @@ private fun AppContent(
     reportWordsState: androidx.compose.runtime.MutableState<String>? = null,
     reportKindState: androidx.compose.runtime.MutableState<String>? = null,
 ) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (characters == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
@@ -2953,6 +2960,11 @@ private fun AppContent(
             recognitionService = recognitionService,
             initialCharacter = characters.firstOrNull { it.id == practiceCharacterId },
             includeMatureContent = settings.includeMatureContent,
+            onConfusion = { seen, wrote ->
+                progressStore?.let { store ->
+                    scope.launch { store.recordConfusion(seen, wrote) }
+                }
+            },
         )
 
         Tab.SETTINGS -> SettingsScreen(
