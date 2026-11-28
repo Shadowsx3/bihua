@@ -494,7 +494,11 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
 
     func popCurrent() {
         guard let navigation = selectedNavigation else { return }
-        navigation.popViewController(animated: true)
+        if let root = navigation as? RootNavigationController {
+            guard root.popOnce() else { return }
+        } else {
+            navigation.popViewController(animated: true)
+        }
         navigation.view.backgroundColor = BihuaChrome.background
         navigation.viewControllers.forEach { $0.view.isHidden = false }
         setImmersiveHidden(false)
@@ -504,11 +508,17 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
 
     func applyTheme(dark: Bool) {
         let style: UIUserInterfaceStyle = dark ? .dark : .light
-        let title = dark ? BihuaChrome.darkInk : BihuaChrome.ink
+        let traits = UITraitCollection(userInterfaceStyle: style)
+        let ink = BihuaChrome.tint.resolvedColor(with: traits)
+        let soft = BihuaChrome.unselectedTint.resolvedColor(with: traits)
+        let paper = BihuaChrome.background.resolvedColor(with: traits)
+        let title = ink
         overrideUserInterfaceStyle = style
-        view.tintColor = BihuaChrome.tint
-        tabBar.tintColor = BihuaChrome.tint
-        tabBar.unselectedItemTintColor = BihuaChrome.unselectedTint
+        view.backgroundColor = paper
+        view.tintColor = ink
+        tabBar.backgroundColor = paper
+        tabBar.tintColor = ink
+        tabBar.unselectedItemTintColor = soft
         tabBar.standardAppearance = BihuaChrome.tabBarAppearance()
         tabBar.scrollEdgeAppearance = BihuaChrome.tabBarAppearance()
         applyTabTint(force: true)
@@ -524,9 +534,11 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         style: UIUserInterfaceStyle,
         title: UIColor
     ) {
+        let traits = UITraitCollection(userInterfaceStyle: style)
+        let tint = BihuaChrome.tint.resolvedColor(with: traits)
         navigation.overrideUserInterfaceStyle = style
         navigation.navigationBar.overrideUserInterfaceStyle = style
-        navigation.navigationBar.tintColor = BihuaChrome.tint
+        navigation.navigationBar.tintColor = tint
         let appearance = UINavigationBarAppearance()
         appearance.configureWithDefaultBackground()
         appearance.largeTitleTextAttributes = [.foregroundColor: title]
@@ -534,9 +546,9 @@ final class BihuaTabBarController: UITabBarController, UITabBarControllerDelegat
         navigation.navigationBar.standardAppearance = appearance
         navigation.navigationBar.scrollEdgeAppearance = appearance
         navigation.viewControllers.forEach { screen in
-            screen.navigationItem.leftBarButtonItem?.tintColor = BihuaChrome.tint
-            screen.navigationItem.rightBarButtonItem?.tintColor = BihuaChrome.tint
-            screen.navigationItem.backBarButtonItem?.tintColor = BihuaChrome.tint
+            screen.navigationItem.leftBarButtonItem?.tintColor = tint
+            screen.navigationItem.rightBarButtonItem?.tintColor = tint
+            screen.navigationItem.backBarButtonItem?.tintColor = tint
         }
     }
 
@@ -926,7 +938,11 @@ final class BihuaPadShellController: UIViewController, BihuaShell {
 
     func popCurrent() {
         guard let navigation = selectedNavigation else { return }
-        navigation.popViewController(animated: true)
+        if let root = navigation as? RootNavigationController {
+            guard root.popOnce() else { return }
+        } else {
+            navigation.popViewController(animated: true)
+        }
         navigation.view.backgroundColor = BihuaChrome.background
         navigation.viewControllers.forEach { $0.view.isHidden = false }
         setImmersiveHidden(false)
@@ -958,12 +974,15 @@ final class BihuaPadShellController: UIViewController, BihuaShell {
 
     func applyTheme(dark: Bool) {
         let style: UIUserInterfaceStyle = dark ? .dark : .light
-        let title = dark ? BihuaChrome.darkInk : BihuaChrome.ink
+        let traits = UITraitCollection(userInterfaceStyle: style)
+        let ink = BihuaChrome.tint.resolvedColor(with: traits)
+        let paper = BihuaChrome.background.resolvedColor(with: traits)
+        let title = ink
         overrideUserInterfaceStyle = style
-        view.tintColor = BihuaChrome.tint
-        view.backgroundColor = BihuaChrome.background
-        sidebar.backgroundColor = BihuaChrome.background
-        content.backgroundColor = BihuaChrome.background
+        view.tintColor = ink
+        view.backgroundColor = paper
+        sidebar.backgroundColor = paper
+        content.backgroundColor = paper
         titleLabel.textColor = title
         applySelection()
         controllers.forEach { navigation in
@@ -1067,14 +1086,15 @@ final class BihuaPadShellController: UIViewController, BihuaShell {
     }
 
     private func applySelection() {
+        let traits = UITraitCollection(userInterfaceStyle: overrideUserInterfaceStyle)
+        let ink = BihuaChrome.tint.resolvedColor(with: traits)
+        let soft = BihuaChrome.unselectedTint.resolvedColor(with: traits)
         for (index, button) in buttons.enumerated() {
             guard var configuration = button.configuration else { continue }
             let selected = index == selectedIndex
-            configuration.baseForegroundColor = selected
-                ? BihuaChrome.tint
-                : BihuaChrome.unselectedTint
+            configuration.baseForegroundColor = selected ? ink : soft
             configuration.background.backgroundColor = selected
-                ? BihuaChrome.tint.withAlphaComponent(0.14)
+                ? ink.withAlphaComponent(0.14)
                 : .clear
             button.configuration = configuration
             button.isSelected = selected
@@ -1149,6 +1169,20 @@ final class RootNavigationController: UINavigationController,
             if gesture === interactivePopGestureRecognizer { continue }
             gesture.delegate = self
         }
+    }
+
+    private var lastPopAt: CFTimeInterval = 0
+
+    /// Pop at most once per gesture burst. A second tap on a closing page used
+    /// to pop the page underneath it as well.
+    @discardableResult
+    func popOnce() -> Bool {
+        guard viewControllers.count > 1 else { return false }
+        let now = CACurrentMediaTime()
+        guard now - lastPopAt > 0.4 else { return false }
+        lastPopAt = now
+        popViewController(animated: true)
+        return true
     }
 
     func register(_ controller: UIViewController, route: String) {

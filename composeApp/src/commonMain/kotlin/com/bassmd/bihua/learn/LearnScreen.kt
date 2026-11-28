@@ -311,6 +311,7 @@ fun LearnScreen(
     }
     var drawingRound by remember { mutableIntStateOf(0) }
     var lastGradeAt by remember { mutableLongStateOf(0L) }
+    var lastIntroAt by remember { mutableLongStateOf(0L) }
     var showOrder by remember { mutableStateOf(showStrokeNumbers) }
     val scope = rememberCoroutineScope()
     val pageScroll = rememberScrollState()
@@ -388,6 +389,10 @@ fun LearnScreen(
     }
 
     fun advanceFromIntro() {
+        // A second tap must not skip the trace step it just opened.
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        if (now - lastIntroAt < 350L) return
+        lastIntroAt = now
         if (!writingEnabled || revealWriting) {
             stepOrdinal = Step.RECALL.ordinal
             showReference = false

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -1408,8 +1409,15 @@ private fun SpellQuestContent(
                 onOpenBook = { openBook() },
                 onCast = {
                     if (reading || channeling != null) return@CastOverlay
-                    if (bookPick != null) continueGift()
-                    else scope.launch { doCast(scene, ink.strokes.toList()) }
+                    if (bookPick != null) {
+                        continueGift()
+                    } else {
+                        // Close the frame before the coroutine starts: the button
+                        // is disabled and says "Reading" on the very next frame,
+                        // so a second tap cannot start a second recognition.
+                        reading = true
+                        scope.launch { doCast(scene, ink.strokes.toList()) }
+                    }
                 },
                 gifting = bookPick != null,
                 busy = reading || channeling != null,
@@ -2289,7 +2297,7 @@ private fun CastOverlay(
                 InkControl(
                     label = "Undo",
                     icon = Icons.Rounded.Undo,
-                    enabled = ink.canUndo,
+                    enabled = ink.canUndo && !busy,
                     onPaper = onPaper,
                     compact = compact,
                     onClick = { ink.undo() },
@@ -2297,7 +2305,7 @@ private fun CastOverlay(
                 InkControl(
                     label = "Clear",
                     icon = Icons.Rounded.DeleteOutline,
-                    enabled = ink.canUndo,
+                    enabled = ink.canUndo && !busy,
                     onPaper = onPaper,
                     compact = compact,
                     onClick = { ink.clear() },
@@ -2337,9 +2345,17 @@ private fun CastOverlay(
                     },
                     modifier = Modifier.weight(1f),
                 ) {
+                    if (reading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = androidx.compose.material3.LocalContentColor.current,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         when {
-                            reading -> "Mò is reading your ink…"
+                            reading -> "Reading your ink…"
                             busy -> "The spell is settling…"
                             gifting -> "Mò is drawing the book's shape…"
                             else -> "Cast"
