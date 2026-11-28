@@ -1570,7 +1570,7 @@ fun IosRouteScreen(
                     characters = loaded,
                     playerStats = playerStats,
                     studyDays = activity.count { it.reviewed + it.learned > 0 },
-                    newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount(mode))
+                    newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount(mode, settings.dayStartHour))
                         .coerceAtLeast(0)
                         .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
                     dueNow = IosDesk.progress.dueCount(raw, settings),

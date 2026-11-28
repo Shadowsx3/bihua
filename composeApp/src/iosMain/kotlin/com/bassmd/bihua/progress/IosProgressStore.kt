@@ -407,8 +407,16 @@ class IosProgressStore(
         }
     }
 
-    fun learnedTodayCount(mode: StudyMode? = null): Int =
-        learnedOn(currentLocalDate().toEpochDays().toInt(), mode)
+    fun learnedTodayCount(
+        mode: StudyMode? = null,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+        nowMs: Long = nowMs(),
+    ): Int {
+        // Use the learner's day boundary, not the wall-clock date: before the
+        // 4am rollover the study day is still yesterday.
+        val day = DayBoundary.date(nowMs, dayStartHour).toEpochDays().toInt()
+        return learnedOn(day, mode, dayStartHour)
+    }
 
     @OptIn(ExperimentalTime::class)
     fun grade(
@@ -1326,12 +1334,15 @@ class IosProgressStore(
     fun knownCount(characters: List<CharacterEntry>): Int =
         characters.count { file.cards[it.id]?.status == StudyStatus.KNOWN }
 
-    private fun learnedOn(epochDay: Int, mode: StudyMode? = null): Int =
-        file.cards.entries.count { (id, card) ->
-            card.firstAtMs > 0 &&
-                matchesMode(id, card, mode) &&
-                dayOf(card.firstAtMs) == epochDay
-        }
+    private fun learnedOn(
+        epochDay: Int,
+        mode: StudyMode? = null,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+    ): Int = file.cards.entries.count { (id, card) ->
+        card.firstAtMs > 0 &&
+            matchesMode(id, card, mode) &&
+            DayBoundary.date(card.firstAtMs, dayStartHour).toEpochDays().toInt() == epochDay
+    }
 
     private fun dayOf(atMs: Long): Int =
         Instant.fromEpochMilliseconds(atMs)
