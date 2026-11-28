@@ -459,7 +459,7 @@ fun WordPracticeScreen(
                 ) {
                     Row(
                         Modifier
-                            .heightIn(min = 48.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(50)),
                     ) {
                         WordModeSegment(
