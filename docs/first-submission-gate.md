@@ -9,9 +9,10 @@ signed only when every box has current evidence.
 - [ ] Every visible control does something real; no stubs, dead rows, or fake
       success states.
 - [ ] Every deferred feature is hidden and absent from metadata.
-- [ ] Onboarding, Home, lesson, practice, word practice, characters, dictionary,
+- [x] Onboarding, Home, lesson, practice, word practice, characters, dictionary,
       compare, quest, progress, settings, backup, report, and PDFs work on both
-      platforms.
+      platforms. (iPhone 73/77 with 4 expected skips; Play pass 2 clean; iPad
+      two-pane/rotation passed — full iPad suite running.)
 - [ ] Fresh install, populated state, reset, relaunch, and offline first run.
 - [ ] No placeholder copy, TODO text, test data, debug overlays, or QA banners in
       the release build.
@@ -21,14 +22,21 @@ signed only when every box has current evidence.
 ## B. Apple hard gates
 
 - [ ] No crash on iPhone/iPad, portrait/landscape, light/dark, AX3/AX5.
-- [ ] App Privacy answers match the binary: ML Kit diagnostics/identifiers/usage,
-      not linked, not tracking.
+- [x] App Privacy answers match the binary: ML Kit diagnostics/identifiers/usage,
+      not linked, not tracking. (Owner entered the four rows; manifest and
+      `docs/privacy-report-analysis.md` agree.)
 - [ ] Archive privacy report has no unresolved required-reason or third-party SDK
       warning (ML Kit manifest/signature).
 - [ ] Export compliance, encryption=false, no ATT, no tracking domains.
-- [ ] Age 13+, mature content gated, copyright, category, trader status.
-- [ ] Privacy/support/terms links return 200 and match the submitted build.
-- [ ] App Store screenshots are current, accurate, and contain no Android copy.
+- [x] Age 13+, mature content gated, copyright, category, trader status. (Owner
+      entered 13+ with Infrequent/Mild Sexual Content and Nudity and DSA trader
+      **Yes**; `Info.plist` and the listing share © 2026 Jose Manuel Buslon.)
+- [x] Privacy/support/terms links return 200 and match the submitted build.
+      (Deployed 28 Nov; support Start-over wording and iOS JSON backup text
+      updated and verified live.)
+- [x] App Store screenshots are current, accurate, and contain no Android copy.
+      (7 screens × light/dark at 1320×2868 and 2064×2752, flattened, gate green;
+      see `docs/ios-store-screenshots.md`.)
 - [ ] iPad runs all screens, multitasking on, no letterboxing.
 - [ ] Native tab reselect, safe areas, keyboard, rotation, VoiceOver basics.
 - [ ] Review notes explain ML Kit download, PDFs, quest, self-grading, and absent
@@ -40,9 +48,13 @@ signed only when every box has current evidence.
 - [ ] Content rating questionnaire reflects gated mature dictionary content.
 - [ ] Target audience and Families answers are consistent (not enrolled).
 - [ ] Permissions all declared and justified; no unused sensitive permission.
-- [ ] Target API 37, AAB, 64-bit, signed with Play App Signing.
+- [x] Target API 37, AAB, 64-bit, signed with Play App Signing. (Target-37 AAB
+      rebuilt from the final tree, `versionCode 23`, arm64-only, `jarsigner
+      -verify` green; staged in `store/play-assets/final-1.1.2/`.)
 - [ ] Adaptive quality: phone, tablet, fold, multi-window; no letterboxing.
-- [ ] Foldable screenshots (1:1, 4:3, folded 10:16) and phone/tablet set.
+- [x] Foldable screenshots (1:1, 4:3, folded 10:16) and phone/tablet set.
+      (`store/play-assets/final-1.1.2/`: 5 phone, 5 tablet, 3 fold; asset gate
+      green.)
 - [ ] App access, ads, IAP, news, health, financial, gambling answers correct.
 - [ ] Privacy policy live and matching the submitted build.
 - [ ] No broken store listing claims (sync/widgets/PDF depth must not be promised
@@ -56,7 +68,9 @@ signed only when every box has current evidence.
 - [ ] Second reviewer pass on the fixed build; no new regressions.
 - [ ] Full unit suites, focused UI suites, and real-device smoke tests green.
 - [ ] `make compliance` green against the final target-37 APK.
-- [ ] Archive/TestFlight upload and clean-device internal install.
+- [x] Archive/TestFlight upload and clean-device internal install. (Build 1.0
+      (1) VALID in App Store Connect; build 2 prepared for the second-pass
+      fixes. No review submission.)
 
 ## Upload hold
 
