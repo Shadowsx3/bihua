@@ -5,7 +5,8 @@ the shared context so they review the product, not intentional scope decisions.
 
 ## Build
 
-- Code: `9f5b2ae` plus this packet update.
+- Code: `2a2b906` (all parity batches merged; unit suites green;
+  `make compliance` green against the fresh target-37 APK).
 - iOS: current `ios/kmp` device build with ML Kit (`BIHUA_MLKIT=1`) for model
   download/recognition; simulator for the rest.
 - Android: current `ios/kmp` debug APK, target API 37, installed on phone,
@@ -17,8 +18,10 @@ the shared context so they review the product, not intentional scope decisions.
 | Reviewer | Devices |
 |---|---|
 | App Store | iPhone 17 Pro `D24CCEA9-1F9A-4CDB-84B6-F2E334D3A436`; iPad Pro 13-inch `145CA6E1-0ED8-4180-9BEA-B2F81177F89C` |
-| Google Play | `voxbloom` phone, `bihua_tablet`, `bihua_fold` |
+| Google Play | `voxbloom` emulator-5554, `bihua_tablet` emulator-5556, `bihua_fold` emulator-5558 |
 
+The fresh APK is installed on all three Android emulators. The signed iOS
+device build is installed on both real devices; unlock the iPad before launch.
 Reviewers must not boot extra devices or run two heavy builds at once.
 
 ## App state
