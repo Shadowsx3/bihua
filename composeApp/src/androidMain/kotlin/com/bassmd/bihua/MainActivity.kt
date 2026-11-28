@@ -1,5 +1,6 @@
 package com.bassmd.bihua
 
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +40,8 @@ import com.bassmd.bihua.ui.components.OpeningInk
 import com.bassmd.bihua.ui.LocalFoldState
 import com.bassmd.bihua.ui.rememberFoldState
 import com.bassmd.bihua.ui.theme.BihuaTheme
+import com.bassmd.bihua.ui.theme.DarkPalette
+import com.bassmd.bihua.ui.theme.LightPalette
 import com.bassmd.bihua.ui.theme.Paper
 import com.bassmd.bihua.widget.WidgetUpdater
 
@@ -86,7 +90,13 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val view = LocalView.current
+            val barPaper = (if (dark) DarkPalette else LightPalette).paper
             SideEffect {
+                // The window itself paints the strip behind the transparent
+                // system bars. An import can change the theme without a fresh
+                // launch, and a stale light window made the white bar icons
+                // unreadable, so keep the window on the current paper too.
+                window.setBackgroundDrawable(ColorDrawable(barPaper.toArgb()))
                 // Before Android 15 the window is inset normally and the theme's
                 // dark bars keep their light icons. From Android 15 the bars are
                 // transparent, so match the icons to the app's paper or night ink.
