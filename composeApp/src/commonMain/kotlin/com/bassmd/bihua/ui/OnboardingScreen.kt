@@ -328,7 +328,7 @@ private fun CoursePage(selected: StudyMode, onSelect: (StudyMode) -> Unit) {
                     Text(
                         when (mode) {
                             StudyMode.SIMPLIFIED -> "Simplified Chinese · HSK"
-                            StudyMode.TRADITIONAL -> "Traditional Chinese · TOCFL"
+                            StudyMode.TRADITIONAL -> "Traditional Chinese · HSK"
                             StudyMode.JAPANESE -> "Japanese kanji · kana"
                             StudyMode.KOREAN -> "Korean Hangul · Hanja"
                         },
