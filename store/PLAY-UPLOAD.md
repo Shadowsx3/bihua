@@ -23,41 +23,39 @@ uploaded: its AAB is target 36 and predates the word-practice fix.
 
 ## Upload order
 
-Upload in this order so the first phone image becomes the listing cover. All
-files live in `store/play-assets/final-1.1.2/`.
+Upload from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
+gallery order**; the first image becomes the cover.
 
-### Phone (7, captioned cards)
+### 1-phone (7, 1080 × 1920)
 
-1. `bihua-1.1.2-phone-01-home.png` — write it from memory; today's plan
-2. `bihua-1.1.2-phone-02-characters.png` — four scripts, one shelf
-3. `bihua-1.1.2-phone-03-practice.png` — every stroke, in order
-4. `bihua-1.1.2-phone-04-dictionary.png` — a dictionary that teaches
-5. `bihua-1.1.2-phone-05-worksheet.png` — one tap, A4 PDF
-6. `bihua-1.1.2-phone-06-progress.png` — the shape of your memory
-7. `bihua-1.1.2-phone-07-spell-quest.png` — cast what you remember
+`01-home.png`, `02-characters.png`, `03-practice.png`, `04-dictionary.png`,
+`05-worksheet.png`, `06-progress.png`, `07-spell-quest.png`
 
-### Feature graphic
+### 2-tablet-10-inch (5, 2560 × 1600)
 
-`bihua-1.1.2-feature-graphic.png` (1024 × 500) replaces the old banner with
-the current Practice screen.
+`01-home.png`, `02-characters.png`, `03-practice.png`, `04-progress.png`,
+`05-settings.png`
 
-### Tablet (5, 10-inch two-column)
+### 3-tablet-7-inch (5, 1920 × 1200)
 
-1. `bihua-1.1.2-tablet-10-home.png`
-2. `bihua-1.1.2-tablet-10-characters.png`
-3. `bihua-1.1.2-tablet-10-practice.png`
-4. `bihua-1.1.2-tablet-10-progress.png`
-5. `bihua-1.1.2-tablet-10-settings.png`
+`01-home.png`, `02-characters.png`, `03-practice.png`, `04-progress.png`,
+`05-settings.png`
 
-### Foldable (3: 1:1, 4:3, folded 10:16)
+### 4-foldable (3)
 
-1. `bihua-1.1.2-fold-1x1-home.png` (2208 × 2208)
-2. `bihua-1.1.2-fold-4x3.png` (2400 × 1800)
-3. `bihua-1.1.2-fold-outer-10x16-home.png` (1080 × 1728)
+`01-1x1-home.png` (2208 × 2208), `02-4x3.png` (2400 × 1800),
+`03-outer-10x16.png` (1080 × 1728)
 
-Run `scripts/verify-store-assets.sh` before opening the Play Console; it fails
-on a missing phone/tablet/fold image, a wrong size, or a reversed navigation
-bar.
+### 5-graphics
+
+`01-icon-512.png` (512 × 512), `02-feature-graphic-1024x500.png`
+(1024 × 500)
+
+If the console shows a single Tablet slot instead of 7-inch and 10-inch
+slots, upload the 10-inch set there.
+
+Run `scripts/verify-store-assets.sh` before uploading; it checks the folder
+counts and rejects any alpha channel.
 
 ## Release notes to paste
 
