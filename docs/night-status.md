@@ -120,5 +120,6 @@ version in the “Ready to Submit” state until the developer approves submissi
 - Build 2 (1.0 (2)): archived from this tree and uploaded to TestFlight,
   delivery `549b85f8-ca56-4046-af36-c27ffe0f0a25`. Includes the iPad sidebar,
   Characters header, gift-draw fix, quest night strip, and window paper fix.
-- Play AAB `cab7ab2b…`, versionCode 23, target 37, signed.
+- Play AAB `5d44979b…`, versionCode 23, target 37, signed; re-cut after the
+  status-bar, quest-strip, and gift fixes. Landing APK `02853317…`.
 - No App Store review submission and no Play review submission.
