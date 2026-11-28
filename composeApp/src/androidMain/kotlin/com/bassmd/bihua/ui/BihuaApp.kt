@@ -121,8 +121,8 @@ import com.bassmd.bihua.audio.Ambient
 import com.bassmd.bihua.audio.QuestSound
 import com.bassmd.bihua.audio.Sfx
 import com.bassmd.bihua.audio.Speech
+import com.bassmd.bihua.backup.AndroidBackupFiles
 import com.bassmd.bihua.backup.BackupArchive
-import com.bassmd.bihua.backup.BackupCodec
 import com.bassmd.bihua.backup.BackupException
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
@@ -520,33 +520,32 @@ fun BihuaApp(
                         val restored = withContext(Dispatchers.IO) {
                             runCatching {
                                 val bytes = context.contentResolver.openInputStream(uri)
-                                    ?.use { com.bassmd.bihua.backup.BackupArchive.readAll(it) }
+                                    ?.use { BackupArchive.readAll(it) }
                                     ?: error("Could not read that file.")
-                                val archive = if (BackupArchive.isZip(bytes)) {
-                                    BackupArchive.decode(bytes)
-                                } else {
-                                    null
-                                }
-                                val bundle = if (archive != null) {
-                                    archive.backupJson?.let { BackupCodec.decode(it) }
-                                } else {
-                                    BackupCodec.decode(bytes.decodeToString())
-                                }
-                                val progressBytes = archive?.progressDb
-                                if (progressBytes != null) {
+                                val incomingBackup = AndroidBackupFiles.decode(
+                                    bytes = bytes,
+                                    dayStartHour = com.bassmd.bihua.settings.DayBoundary.DEFAULT_HOUR,
+                                )
+                                val bundle = incomingBackup.bundle
+                                if (incomingBackup.hasProgress) {
                                     val backup = java.io.File(
                                         context.cacheDir,
                                         "pre-onboarding-import-${System.currentTimeMillis()}.db",
                                     )
                                     fallback = backup
                                     progressStore.exportTo(backup)
-                                    val incoming =
-                                        java.io.File(context.cacheDir, "onboarding-progress.db")
-                                    try {
-                                        incoming.writeBytes(progressBytes)
-                                        progressStore.importFrom(incoming)
-                                    } finally {
-                                        incoming.delete()
+                                    val plan = incomingBackup.iosPlan
+                                    if (plan != null) {
+                                        progressStore.importIos(plan)
+                                    } else {
+                                        val incoming =
+                                            java.io.File(context.cacheDir, "onboarding-progress.db")
+                                        try {
+                                            incoming.writeBytes(incomingBackup.progressDb!!)
+                                            progressStore.importFrom(incoming)
+                                        } finally {
+                                            incoming.delete()
+                                        }
                                     }
                                 }
                                 if (bundle != null) store.restore(bundle)

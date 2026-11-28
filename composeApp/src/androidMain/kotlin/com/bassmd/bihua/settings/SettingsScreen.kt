@@ -156,7 +156,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.bassmd.bihua.BuildConfig
 import com.bassmd.bihua.ai.InkRecognitionService
-import com.bassmd.bihua.backup.BackupBundle
+import com.bassmd.bihua.backup.AndroidBackupFile
+import com.bassmd.bihua.backup.AndroidBackupFiles
 import com.bassmd.bihua.backup.BackupCodec
 import com.bassmd.bihua.backup.BackupException
 import com.bassmd.bihua.backup.TransferScope
@@ -234,12 +235,11 @@ fun SettingsScreen(
 
     var settings by remember { mutableStateOf(AppSettings()) }
     var profile by remember { mutableStateOf(UserProfile()) }
-    var pendingImport by remember { mutableStateOf<BackupBundle?>(null) }
-    var pendingProgress by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingBackup by remember { mutableStateOf<AndroidBackupFile?>(null) }
     var exportScope by remember { mutableStateOf(TransferScope()) }
     var importApplySettings by remember { mutableStateOf(true) }
     var importApplyProgress by remember { mutableStateOf(true) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by rememberSaveable { mutableStateOf<String?>(null) }
     val hasStylus = remember { com.bassmd.bihua.ink.hasStylus(context) }
     // Share the app reader so Settings' downloads and labels match every screen.
     val inkRecognition = recognitionService ?: remember { InkRecognitionService() }
@@ -737,8 +737,7 @@ fun SettingsScreen(
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         busyMessage = "Reading backup…"
-        pendingImport = null
-        pendingProgress = null
+        pendingBackup = null
         scope.launch {
             try {
                 // Read and decode off the main thread; a large backup can take
@@ -746,23 +745,19 @@ fun SettingsScreen(
                 val loaded = withContext(Dispatchers.IO) {
                     runCatching {
                         val bytes = readBytes(context, uri)
-                        // Decode both halves before touching the pending state,
-                        // so a corrupt settings blob cannot leave a
-                        // progress-only import dialog behind after the error.
-                        if (com.bassmd.bihua.backup.BackupArchive.isZip(bytes)) {
-                            val archive = com.bassmd.bihua.backup.BackupArchive.decode(bytes)
-                            archive.progressDb to
-                                archive.backupJson?.let { BackupCodec.decode(it) }
-                        } else {
-                            null to BackupCodec.decode(bytes.decodeToString())
-                        }
+                        // Validate every part before touching the pending state,
+                        // so a corrupt progress blob cannot leave a
+                        // settings-only import dialog behind after the error.
+                        AndroidBackupFiles.decode(
+                            bytes = bytes,
+                            dayStartHour = settings.dayStartHour,
+                        )
                     }
                 }
-                loaded.onSuccess { (progressBytes, backup) ->
-                    pendingProgress = progressBytes
-                    pendingImport = backup
-                    importApplySettings = backup != null
-                    importApplyProgress = progressBytes != null
+                loaded.onSuccess { backup ->
+                    pendingBackup = backup
+                    importApplySettings = backup.hasSettings
+                    importApplyProgress = backup.hasProgress
                 }.onFailure {
                     message = (it as? BackupException)?.message ?: "This file is not a Bihua backup."
                 }
@@ -3905,26 +3900,23 @@ fun SettingsScreen(
         )
     }
 
-    if (pendingImport != null || pendingProgress != null) {
+    if (pendingBackup != null) {
         ImportConfirm(
-            bundle = pendingImport,
-            hasProgress = pendingProgress != null,
+            backup = pendingBackup,
             applySettings = importApplySettings,
             applyProgress = importApplyProgress,
             onApplySettings = { importApplySettings = it },
             onApplyProgress = { importApplyProgress = it },
-            onDismiss = {
-                pendingImport = null
-                pendingProgress = null
-            },
+            onDismiss = { pendingBackup = null },
             onReplace = {
-                val settingsBundle = pendingImport
-                val progressBytes = pendingProgress
-                val applySettings = importApplySettings && settingsBundle != null
-                val applyProgress = importApplyProgress && progressBytes != null
+                val backup = pendingBackup ?: return@ImportConfirm
+                val settingsBundle = backup.bundle
+                val progressBytes = backup.progressDb
+                val iosPlan = backup.iosPlan
+                val applySettings = importApplySettings && backup.hasSettings
+                val applyProgress = importApplyProgress && backup.hasProgress
                 if (!applySettings && !applyProgress) return@ImportConfirm
-                pendingImport = null
-                pendingProgress = null
+                pendingBackup = null
                 busyMessage = "Restoring backup…"
                 scope.launch {
                     var fallback: java.io.File? = null
@@ -3934,18 +3926,22 @@ fun SettingsScreen(
                             if (applyProgress) {
                                 val storeRef = progressStoreRef
                                     ?: error("The progress store is not available.")
-                                val backup = java.io.File(
+                                val backupFile = java.io.File(
                                     context.cacheDir,
                                     "pre-import-${System.currentTimeMillis()}.db",
                                 )
-                                fallback = backup
-                                storeRef.exportTo(backup)
-                                val file = java.io.File(context.cacheDir, "import-progress.db")
-                                try {
-                                    file.writeBytes(progressBytes!!)
-                                    storeRef.importFrom(file)
-                                } finally {
-                                    file.delete()
+                                fallback = backupFile
+                                storeRef.exportTo(backupFile)
+                                if (iosPlan != null) {
+                                    storeRef.importIos(iosPlan)
+                                } else {
+                                    val file = java.io.File(context.cacheDir, "import-progress.db")
+                                    try {
+                                        file.writeBytes(progressBytes!!)
+                                        storeRef.importFrom(file)
+                                    } finally {
+                                        file.delete()
+                                    }
                                 }
                             }
                             if (applySettings) {
@@ -3957,11 +3953,7 @@ fun SettingsScreen(
                         fallback?.delete()
                         com.bassmd.bihua.learn.LearnSessionStore(context).clearAll()
                         onProgressChanged()
-                        message = when {
-                            applySettings && applyProgress -> "Backup restored."
-                            applySettings -> "Settings and profile restored."
-                            else -> "Progress and review history restored."
-                        }
+                        message = importResultMessage(backup, applySettings, applyProgress)
                         if (applySettings || applyProgress) context.findActivity()?.recreate()
                     } else {
                         if (applyProgress) {
@@ -4369,8 +4361,7 @@ private fun SwitchRow(
 
 @Composable
 private fun ImportConfirm(
-    bundle: BackupBundle?,
-    hasProgress: Boolean,
+    backup: AndroidBackupFile?,
     applySettings: Boolean,
     applyProgress: Boolean,
     onApplySettings: (Boolean) -> Unit,
@@ -4378,7 +4369,8 @@ private fun ImportConfirm(
     onDismiss: () -> Unit,
     onReplace: () -> Unit,
 ) {
-    val hasSettings = bundle != null
+    val hasSettings = backup?.hasSettings == true
+    val hasProgress = backup?.hasProgress == true
     val title = when {
         hasSettings && hasProgress -> "What should this backup replace?"
         hasSettings -> "Replace settings and profile?"
@@ -4389,8 +4381,25 @@ private fun ImportConfirm(
         title = { Text(title) },
         text = {
             Column {
-                bundle?.let {
-                    Text("This backup was exported on ${formatDate(it.exportedAtEpochMs)}.")
+                backup?.let {
+                    Text("Source: ${it.sourceLabel}.")
+                    if (it.exportedAtEpochMs > 0L) {
+                        Text("Exported on ${formatDate(it.exportedAtEpochMs)}.")
+                    }
+                    val details = it.importPreviewDetails()
+                    if (details.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(details, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (it.unsupported.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Not imported: " + it.unsupported.take(4).joinToString(", ") +
+                                if (it.unsupported.size > 4) " and ${it.unsupported.size - 4} more." else ".",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                        )
+                    }
                     Spacer(Modifier.height(6.dp))
                 }
                 Text(
@@ -4468,6 +4477,45 @@ private fun ImportConfirm(
 private fun writeText(context: Context, uri: Uri, text: String) {
     context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(text) }
         ?: error("Could not open the selected file for writing.")
+}
+
+private fun AndroidBackupFile.importPreviewDetails(): String = buildList {
+    if (cardCount > 0) add(countLabel(cardCount, "card"))
+    if (reviewCount > 0) add(countLabel(reviewCount, "review"))
+    if (listCount > 0) add(countLabel(listCount, "list"))
+    if (noteCount > 0) add(countLabel(noteCount, "note"))
+    if (mnemonicCount > 0) add(countLabel(mnemonicCount, "mnemonic"))
+    if (questMetCount > 0) add(countLabel(questMetCount, "quest character"))
+    if (wordPracticeCount > 0) add(countLabel(wordPracticeCount, "word"))
+    if (confusionCount > 0) add(countLabel(confusionCount, "confusion"))
+    if (playerXp > 0) add("$playerXp XP")
+}.joinToString(" · ")
+
+private fun countLabel(count: Int, singular: String): String =
+    "$count $singular" + if (count == 1) "" else "s"
+
+private fun importResultMessage(
+    backup: AndroidBackupFile,
+    applySettings: Boolean,
+    applyProgress: Boolean,
+): String {
+    val prefix = when {
+        applySettings && applyProgress -> "${backup.sourceLabel} restored"
+        applySettings -> "${backup.sourceLabel} settings and profile restored"
+        else -> "${backup.sourceLabel} progress restored"
+    }
+    val details = if (applyProgress) backup.importPreviewDetails() else ""
+    val ignored = backup.unsupported.take(4).joinToString(", ")
+    return buildString {
+        append(prefix)
+        if (details.isNotBlank()) append(": ").append(details)
+        append('.')
+        if (ignored.isNotBlank()) {
+            append(" Ignored: ").append(ignored)
+            if (backup.unsupported.size > 4) append(" and ${backup.unsupported.size - 4} more")
+            append('.')
+        }
+    }
 }
 
 private fun readBytes(context: Context, uri: Uri): ByteArray {

@@ -60,6 +60,28 @@ object BackupCodec {
         "settings",
     )
 
+    /** Root/settings/profile keys this build does not map. */
+    fun unsupportedKeys(
+        root: JsonObject,
+        extraRootKeys: Set<String> = emptySet(),
+    ): List<String> = buildList {
+        addAll((root.keys - knownRootKeys - extraRootKeys).sorted().map { "backup.$it" })
+        (root["settings"] as? JsonObject)?.let { settings ->
+            addAll(
+                (settings.keys - fieldNames(AppSettings.serializer().descriptor))
+                    .sorted()
+                    .map { "settings.$it" },
+            )
+        }
+        (root["profile"] as? JsonObject)?.let { profile ->
+            addAll(
+                (profile.keys - fieldNames(UserProfile.serializer().descriptor))
+                    .sorted()
+                    .map { "profile.$it" },
+            )
+        }
+    }
+
     fun encode(bundle: BackupBundle): String = json.encodeToString(BackupBundle.serializer(), bundle)
 
     /** Throws [BackupException] with a message fit to show the learner. */
@@ -87,23 +109,7 @@ object BackupCodec {
             )
         }.getOrElse { throw BackupException(NOT_A_BACKUP) }
 
-        val unsupported = buildList {
-            addAll((root.keys - knownRootKeys).sorted().map { "backup.$it" })
-            (root["settings"] as? JsonObject)?.let { settings ->
-                addAll(
-                    (settings.keys - fieldNames(AppSettings.serializer().descriptor))
-                        .sorted()
-                        .map { "settings.$it" },
-                )
-            }
-            (root["profile"] as? JsonObject)?.let { profile ->
-                addAll(
-                    (profile.keys - fieldNames(UserProfile.serializer().descriptor))
-                        .sorted()
-                        .map { "profile.$it" },
-                )
-            }
-        }
+        val unsupported = unsupportedKeys(root)
         return DecodedBackup(bundle = bundle, unsupported = unsupported)
     }
 

@@ -58,39 +58,72 @@ object XpRules {
  * awards XP; the first-ever review adds 4, and the review that turns a card
  * known adds 20.
  */
+/** One `xp_log` row: the first rewardable review of a card in a study day. */
+data class XpLedgerRow(
+    val cardId: String,
+    val day: String,
+    val xp: Int,
+)
+
 object XpLedger {
 
     fun totalXp(
         cards: Iterable<XpCard>,
         dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
         zone: TimeZone = TimeZone.currentSystemDefault(),
-    ): Int {
-        var total = 0
-        cards.forEach { card ->
-            if (card.reviews.isEmpty()) return@forEach
-            var knownDots = card.knownDotsBefore.coerceIn(0, 2)
-            var firstReview = !card.existedBeforeHistory
-            var lastRewardedDay: LocalDate? = null
-            card.reviews
-                .sortedBy { it.atMs }
-                .forEach { review ->
-                    val knownBefore = XpRules.isKnown(knownDots)
-                    knownDots = XpRules.nextKnownDots(knownDots, review.grade)
-                    val becomesKnown = !knownBefore && XpRules.isKnown(knownDots)
-                    val day = DayBoundary.date(review.atMs, dayStartHour, zone)
-                    if (day != lastRewardedDay) {
-                        total += XpRules.award(
+    ): Int = cards.sumOf { card ->
+        replay(card, dayStartHour, zone).sumOf { it.xp }
+    }
+
+    /**
+     * Replays review history into the one-row-per-card-per-study-day ledger
+     * Android stores in `xp_log`. Keeping the rows, not just the total, lets an
+     * imported iOS backup rebuild the same ledger instead of inventing XP.
+     */
+    fun ledger(
+        cards: Iterable<Pair<String, XpCard>>,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+        zone: TimeZone = TimeZone.currentSystemDefault(),
+    ): List<XpLedgerRow> = cards.flatMap { (cardId, card) ->
+        replay(card, dayStartHour, zone).map { award ->
+            XpLedgerRow(cardId = cardId, day = award.day.toString(), xp = award.xp)
+        }
+    }
+
+    private data class Award(val day: LocalDate, val xp: Int)
+
+    private fun replay(
+        card: XpCard,
+        dayStartHour: Int,
+        zone: TimeZone,
+    ): List<Award> {
+        if (card.reviews.isEmpty()) return emptyList()
+        val awards = ArrayList<Award>()
+        var knownDots = card.knownDotsBefore.coerceIn(0, 2)
+        var firstReview = !card.existedBeforeHistory
+        var lastRewardedDay: LocalDate? = null
+        card.reviews
+            .sortedBy { it.atMs }
+            .forEach { review ->
+                val knownBefore = XpRules.isKnown(knownDots)
+                knownDots = XpRules.nextKnownDots(knownDots, review.grade)
+                val becomesKnown = !knownBefore && XpRules.isKnown(knownDots)
+                val day = DayBoundary.date(review.atMs, dayStartHour, zone)
+                if (day != lastRewardedDay) {
+                    awards += Award(
+                        day = day,
+                        xp = XpRules.award(
                             grade = review.grade,
                             firstReview = firstReview,
                             becomesKnown = becomesKnown,
-                        )
-                        lastRewardedDay = day
-                    }
-                    // The first-review bonus is once per card, not once per day.
-                    firstReview = false
+                        ),
+                    )
+                    lastRewardedDay = day
                 }
-        }
-        return total
+                // The first-review bonus is once per card, not once per day.
+                firstReview = false
+            }
+        return awards
     }
 
     /**

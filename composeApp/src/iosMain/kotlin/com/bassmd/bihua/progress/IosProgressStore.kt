@@ -42,109 +42,12 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-
-/** One review event, kept for the character timeline and the progress heatmap. */
-@Serializable
-data class IosReviewEvent(
-    val atMs: Long,
-    val grade: Int,
-    val task: String = "WRITE",
-    val intervalDays: Float = 0f,
-    /** Time spent on the recall, used by practice-time and writing pace. */
-    val elapsedMs: Long = 0L,
-    /** Strokes written during a WRITE review; zero for spoken or meaning reviews. */
-    val strokes: Int = 0,
-    /**
-     * The course this review belongs to. Older documents leave it blank; the
-     * store fills it from the card and the card id when it loads them.
-     */
-    val mode: String = "",
-)
-
-@Serializable
-data class IosCardState(
-    val id: String,
-    /** Course that owns this card, so the progress views never blend scripts. */
-    val mode: String = "",
-    val status: StudyStatus = StudyStatus.NEW,
-    val reps: Int = 0,
-    val lapses: Int = 0,
-    val sLong: Float = 0f,
-    val sShort: Float = 0f,
-    val difficulty: Float = 0f,
-    /** SBD state is kept beside FSRS, so switching models never resets progress. */
-    val sbdActive: Boolean = false,
-    val sbdLogS: Float = 0f,
-    val sbdGradeIndex: Float = 0f,
-    val sbdN: Float = 0f,
-    val dueAtMs: Long = 0L,
-    val lastAtMs: Long = 0L,
-    val firstAtMs: Long = 0L,
-    val knownProgress: Int = 0,
-    val note: String = "",
-    val history: List<IosReviewEvent> = emptyList(),
-) {
-    fun fsrsMemory(): FsrsMemory = FsrsMemory(sLong, sShort, difficulty)
-
-    fun sbdMemory(): com.bassmd.bihua.fsrs.SbdMemory? =
-        if (sbdActive) {
-            com.bassmd.bihua.fsrs.SbdMemory(sbdLogS, sbdGradeIndex, sbdN)
-        } else {
-            null
-        }
-}
-
-private const val CURRENT_PROGRESS_VERSION = 2
 
 private sealed interface SaveWork {
     data class Write(val file: IosProgressFile) : SaveWork
     data object Delete : SaveWork
 }
-
-@Serializable
-internal data class IosProgressFile(
-    val version: Int = CURRENT_PROGRESS_VERSION,
-    val cards: Map<String, IosCardState> = emptyMap(),
-    val questMet: Map<String, List<String>> = emptyMap(),
-    val questChapter: Map<String, Int> = emptyMap(),
-    val mnemonics: Map<String, MnemonicEntry> = emptyMap(),
-    val palace: Map<String, List<PalacePeg>> = emptyMap(),
-    val reasons: Map<String, String> = emptyMap(),
-    /** Notes survive a progress reset even though the card row does not. */
-    val notes: Map<String, String> = emptyMap(),
-    val session: LearnSessionState? = null,
-    /** Free word practice is not a card, so it lives beside the schedule. */
-    val wordPractice: Map<String, IosWordPractice> = emptyMap(),
-    /**
-     * Recognition pairs: the character the learner was writing (seen) and the
-     * one the recognizer read (wrote). Newer documents use this table; older
-     * ones have no field and keep their Again history as a legacy fallback.
-     */
-    val confusions: Map<String, IosConfusion> = emptyMap(),
-)
-
-/** One seen/wrote recognition pair, stored like Android's `confusion` row. */
-@Serializable
-internal data class IosConfusion(
-    val seenId: String = "",
-    val wroteId: String = "",
-    val count: Int = 1,
-    val lastAtMs: Long = 0L,
-)
-
-/** One practised dictionary word, newest write wins per word and script. */
-@Serializable
-internal data class IosWordPractice(
-    val mode: String = "",
-    val word: String = "",
-    val reading: String = "",
-    val meaning: String = "",
-    val practicedAtMs: Long = 0L,
-    val completions: Int = 1,
-    val mature: Boolean = false,
-)
 
 /** The exact card row to put back when a grade is undone. */
 data class IosGradeUndo(
@@ -722,9 +625,9 @@ class IosProgressStore(
 
     fun importJson(text: String): Boolean = runCatching {
         val decoded = json.decodeFromString(IosProgressFile.serializer(), text)
-        val shape = if (decoded.version < CURRENT_PROGRESS_VERSION) {
+        val shape = if (decoded.version < IosProgressFile.CURRENT_VERSION) {
             decoded.copy(
-                version = CURRENT_PROGRESS_VERSION,
+                version = IosProgressFile.CURRENT_VERSION,
                 palace = decoded.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
             )
         } else {
@@ -1345,7 +1248,7 @@ class IosProgressStore(
         val decoded = runCatching {
             json.decodeFromString(IosProgressFile.serializer(), bytes.decodeToString())
         }.getOrElse { return IosProgressFile() }
-        val shaped = if (decoded.version >= CURRENT_PROGRESS_VERSION) {
+        val shaped = if (decoded.version >= IosProgressFile.CURRENT_VERSION) {
             decoded
         } else {
             // Version 1 predates palace ordering and the shared studio. Older
@@ -1353,7 +1256,7 @@ class IosProgressStore(
             // every page and anchor, and gain a stable position so the new studio
             // can move, remove, and reuse them without losing anything.
             decoded.copy(
-                version = CURRENT_PROGRESS_VERSION,
+                version = IosProgressFile.CURRENT_VERSION,
                 palace = decoded.palace.mapValues { (_, pegs) -> normalizePalaceOrder(pegs) },
             )
         }
