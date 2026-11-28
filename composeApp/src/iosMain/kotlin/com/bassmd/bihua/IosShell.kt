@@ -692,7 +692,7 @@ fun IosRouteScreen(
                     drawingTool = settings.drawingTool,
                     brush = settings.brush,
                     allowFinger = settings.allowFingerDrawing,
-                    showNavigationActions = false,
+                    showNavigationActions = true,
                     applyWindowInsets = false,
                 )
             }
@@ -1069,7 +1069,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "review") {
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, maxWidth = 1400.dp) {
             val loaded = characters
             if (loaded == null) {
                 if (contentError != null) {

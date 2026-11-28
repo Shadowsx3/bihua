@@ -309,9 +309,14 @@ struct RootTabsView: UIViewControllerRepresentable {
                 screen.view.backgroundColor = night
                 navigation.view.backgroundColor = night
                 shell.view.backgroundColor = night
-                navigation.viewControllers.last?.view.isHidden = true
             }
             (navigation as? RootNavigationController)?.register(screen, route: route)
+            // Lay the Compose page out before it slides in. Without this the
+            // first frame reports a zero/unsafe size and the canvas reflows
+            // visibly after the transition ends.
+            screen.view.frame = navigation.view.bounds
+            screen.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            screen.view.layoutIfNeeded()
             navigation.pushViewController(screen, animated: true)
             if let coordinator = navigation.transitionCoordinator {
                 coordinator.animate(alongsideTransition: nil) { _ in
@@ -1133,6 +1138,9 @@ final class RootNavigationController: UINavigationController,
     var hidesBarAtRoot = false
     /// A full-screen game or reader hides the native bar even when pushed.
     weak var immersiveController: UIViewController?
+    /// Screens that draw their own back or close control hide the native bar,
+    /// so a page never shows two arrows with only one of them working.
+    private var hidesBarByController: [ObjectIdentifier: Bool] = [:]
     /// The tab shell uses this to keep its chrome in step with the top screen.
     var onTopControllerChanged: ((UIViewController?) -> Void)?
     private var routeByController: [ObjectIdentifier: String] = [:]
@@ -1149,6 +1157,15 @@ final class RootNavigationController: UINavigationController,
 
     func register(_ controller: UIViewController, route: String) {
         routeByController[ObjectIdentifier(controller)] = route
+        hidesBarByController[ObjectIdentifier(controller)] = Self.ownsBackControl(route)
+    }
+
+    /// Routes whose Compose screen already draws its own back or close control.
+    static func ownsBackControl(_ route: String) -> Bool {
+        route == "word-practice" ||
+            route == "paper-list" || route.hasPrefix("paper/") ||
+            route == "drill-list" || route.hasPrefix("drill/") ||
+            route.hasPrefix("compare/")
     }
 
     private var currentRoute: String? {
@@ -1193,7 +1210,11 @@ final class RootNavigationController: UINavigationController,
     ) {
         let atRoot = viewController === viewControllers.first
         let immersive = viewController === immersiveController
-        setNavigationBarHidden(immersive || (hidesBarAtRoot && atRoot), animated: animated)
+        let ownsBack = hidesBarByController[ObjectIdentifier(viewController)] ?? false
+        let hidden = immersive || (hidesBarAtRoot && atRoot) || ownsBack
+        // A screen with its own header should not animate the bar away after
+        // the push; the same frame must already be full-bleed.
+        setNavigationBarHidden(hidden, animated: animated && !ownsBack)
     }
 
     func navigationController(

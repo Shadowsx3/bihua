@@ -1607,12 +1607,10 @@ private fun QuestGate(
                 if (inkReading != true) {
                     GateCard(
                         title = "Walk with the book",
-                        body = when {
-                            readingUnavailable -> "This build has no on-device ink reader. The grimoire is the full path."
-                            readingPreparing -> "The reader model is downloading. The grimoire is open meanwhile."
-                            readingFailed -> "The reader model did not arrive. Try again, or walk with the book."
-                            else -> "Every scene can be answered from the grimoire."
-                        },
+                        // Keep the gate copy stable. The reader state resolves a
+                        // beat after the push; swapping the sentence there made
+                        // the intro look like it was still rendering.
+                        body = "Every scene can be answered from the grimoire.",
                         tint = Butter,
                     )
                 } else {
