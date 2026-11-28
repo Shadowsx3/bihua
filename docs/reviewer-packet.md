@@ -5,13 +5,14 @@ the shared context so they review the product, not intentional scope decisions.
 
 ## Build
 
-- Code: `2a2b906` (all parity batches merged; unit suites green;
-  `make compliance` green against the fresh target-37 APK).
-- iOS: current `ios/kmp` device build with ML Kit (`BIHUA_MLKIT=1`) for model
-  download/recognition; simulator for the rest.
-- Android: current `ios/kmp` debug APK, target API 37, installed on phone,
+- Code: `6a0f271` (all store-pass fixes merged; TestFlight build 3 and the
+  target-37 AAB are cut from this tree).
+- iOS: TestFlight 1.0 (3) with ML Kit; the simulator build has no ink engine.
+- Android: target API 37 release candidates; debug APK installed on the phone,
   tablet, and fold AVDs.
-- Unit suites: Android + iOS green at this commit.
+- Unit suites: Android + iOS green; `make compliance` and `play-audit` green.
+- Screenshots and the product-page header/search assets are uploaded and
+  processed.
 
 ## Devices
 
@@ -20,9 +21,9 @@ the shared context so they review the product, not intentional scope decisions.
 | App Store | iPhone 17 Pro `D24CCEA9-1F9A-4CDB-84B6-F2E334D3A436`; iPad Pro 13-inch `145CA6E1-0ED8-4180-9BEA-B2F81177F89C` |
 | Google Play | `voxbloom` emulator-5554, `bihua_tablet` emulator-5556, `bihua_fold` emulator-5558 |
 
-The fresh APK is installed on all three Android emulators. The signed iOS
-device build is installed on both real devices; unlock the iPad before launch.
-Reviewers must not boot extra devices or run two heavy builds at once.
+The APK is installed on the Android emulators. TestFlight build 3 is available
+for both real devices; unlock the iPad before launch. Reviewers must not boot
+extra devices or run two heavy builds at once.
 
 ## App state
 
