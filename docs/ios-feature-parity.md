@@ -4,6 +4,14 @@ The port is judged against this table. Shared means the same Kotlin code runs on
 both clients; Android-only means iOS hides the feature through `Capabilities`,
 never labels it "Android only" inside the app (App Store 2.3.10).
 
+> **Update, 28 November 2026.** The iOS 1.0 build is complete and in TestFlight.
+> Rows marked "not in 1.0" below are the earlier staging plan and no longer
+> describe the shipping build: the guided tour, spell quest, worksheet PDF,
+> known-list import, ML Kit reader, clipboard, and the rest of the shared
+> feature set are present. The only intentional absences are widgets, local
+> sync, foldable layouts, and crash attachment. See `README.md` for the current
+> feature set.
+
 Status legend: **shared** (common code today), **planned** (phase), **seam**
 (Swift implementation of a Kotlin interface), **Android** (absent on iOS by
 design).
