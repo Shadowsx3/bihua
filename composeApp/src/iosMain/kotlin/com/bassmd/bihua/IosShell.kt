@@ -2185,7 +2185,7 @@ fun IosRouteScreen(
                         AcknowledgementsScreen(
                             title = "Third-party licences and sources",
                             versionLabel = "${info.versionName} (${info.versionCode})",
-                            groups = acknowledgementGroups(),
+                            groups = acknowledgementGroups(includeAndroidRuntime = false),
                             documents = licenceDocuments() + LicenceDocument(
                                 "CocoaPods acknowledgements (iOS)",
                                 "Pods-acknowledgements.markdown",

@@ -359,7 +359,7 @@ private fun IosLoopPage() {
             }
         }
         Spacer(Modifier.height(14.dp))
-        Pill("Everything stays on this device", Sky.copy(alpha = 0.35f))
+        Pill("Your study data stays on this device", Sky.copy(alpha = 0.35f))
     }
 }
 

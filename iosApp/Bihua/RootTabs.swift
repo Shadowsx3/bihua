@@ -272,7 +272,7 @@ struct RootTabsView: UIViewControllerRepresentable {
                 let navigation = shell.selectedNavigation
             else { return }
             let picker = UIDocumentPickerViewController(
-                // Android exports a .zip containing backup.json + progress.db.
+                // The other platform exports a .zip containing backup.json + progress.db.
                 forOpeningContentTypes: [
                     .json, .zip, .plainText, .commaSeparatedText, .tabSeparatedText,
                 ],

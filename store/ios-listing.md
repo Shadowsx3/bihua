@@ -23,7 +23,7 @@ private. Keep answers consistent with `docs/ios-app-store-checklist.md`,
 - Privacy policy URL: https://shadowsx3.github.io/bihua/privacy.html
 - User privacy choices URL: https://shadowsx3.github.io/bihua/privacy.html#rights
 - Marketing URL: https://shadowsx3.github.io/bihua/
-- Version 1.0, build 1. iPhone and iPad, iOS 18.0+.
+- Version 1.0.1, build 6. iPhone and iPad, iOS 18.0+.
 
 ## Promotional text (135 characters)
 
@@ -55,12 +55,15 @@ No account, no ads, no subscription, and no developer analytics.
 
 handwriting,Chinese,Japanese,Korean,characters,kanji,hanzi,hangeul,offline,flashcards,writing
 
-## What's new (version 1.0)
+## What's new (version 1.0.1)
 
-First iPhone and iPad release. Four courses, the writing-first review loop, the
-offline dictionary, the character browser, free practice, stroke order,
-compare, progress with a PDF report, a printable practice sheet, spell quest
-and grimoire, study lists, backup export/import, sounds, and optional local
+Import the Android `.zip` backup directly from Files, reliable weekday
+reminders, a count-free iOS reminder that stays truthful, and fixes to the
+lesson queue, XP ledger, paused sessions, and progress recovery. The first
+release added four courses, the writing-first review loop, the offline
+dictionary, the character browser, free practice, stroke order, compare,
+progress with a PDF report, a printable practice sheet, spell quest and
+grimoire, study lists, backup export/import, sounds, and optional local
 reminders.
 
 ## App Privacy answers
@@ -92,10 +95,10 @@ HANDWRITING MODEL
 Bihua uses Google ML Kit Digital Ink entirely on the device. The recognition model, about 20 MB per script, downloads automatically for the active script over HTTPS and then works offline. If the download is unavailable, the app remains fully usable: "Check" falls back to a local stroke and shape comparison. Ink, notes, review history, and study lists never leave the device, and the developer receives no analytics.
 
 OTHER FLOWS
-Progress exports a PDF report. Settings → Data exports and imports a JSON backup, including backups created by the Android version. Practice sheets produce an A4 or Letter PDF. The optional Spell quest is extra practice and is never graded.
+Progress exports a PDF report. Settings → Data exports and imports a JSON backup, including the Android `.zip` backup in 1.0.1 and later. Practice sheets produce an A4 or Letter PDF. The optional Spell quest is extra practice and is never graded.
 
 CONTENT
-The four courses include a dictionary with a small number of mature glosses. Mature content is off by default and requires confirmation in Settings before it can be shown.
+The four courses include a dictionary with a small number of mature glosses. Mature content is off by default and requires a confirmation before it can be shown.
 
 Tested on iPhone and iPad, iOS 18 and later, portrait and landscape. On iPad the five main sections appear in a sidebar.
 

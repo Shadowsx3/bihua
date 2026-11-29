@@ -70,7 +70,7 @@ private const val APP_COPYRIGHT = "© 2026 Jose Manuel Buslon"
  * and iOS, and a licence page that silently changes with the platform is harder
  * to audit.
  */
-fun acknowledgementGroups(): List<AcknowledgementGroup> = listOf(
+fun acknowledgementGroups(includeAndroidRuntime: Boolean = true): List<AcknowledgementGroup> = listOf(
     AcknowledgementGroup(
         title = "Shared Kotlin runtime",
         note = "Linked into both the Android app and the iOS framework.",
@@ -333,7 +333,7 @@ fun acknowledgementGroups(): List<AcknowledgementGroup> = listOf(
             ),
         ),
     ),
-)
+).filter { includeAndroidRuntime || it.title != "Android runtime" }
 
 /** Full texts shipped in both app bundles. */
 fun licenceDocuments(): List<LicenceDocument> = listOf(

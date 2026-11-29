@@ -61,22 +61,18 @@ the avatar is a built-in drawn pet, so no photo picker or photo permission is ne
 ## Data safety answers
 
 The app has no account, no developer-run analytics, no advertising SDK, and no
-Bihua server.
+Bihua server. Google ML Kit is the only off-device processor.
 
-- **Does the app collect or share user data?** The app itself does not collect
-  data. Google ML Kit on-device handwriting recognition may send limited
-  diagnostics and usage metrics to Google, as disclosed in the privacy policy
-  and Google's ML Kit data disclosure. Declare **Diagnostics** (and any
-  ML Kit-reported device/usage metrics) consistently with the current ML Kit
-  disclosure; do not claim "no data collected" without checking the current
-  SDK disclosure.
-- **Data types:** diagnostics/usage metrics, if the current ML Kit disclosure
-  requires them. No name, email, phone, address, contacts, calendar, photos,
-  files, location, health, financial, messages, or web browsing data is sent to
-  a Bihua server.
-- **Data shared:** Google ML Kit as a service provider for the handwriting
-  model and diagnostics. Local sync is device-to-device over a short-lived TLS
-  connection; it is not relayed through the internet.
+- **Does the app collect or share user data?** **Yes.** ML Kit collects
+  **Device or other IDs**, **Diagnostics**, and **Other actions** (API
+  configuration, event type, error codes, configured languages) for Analytics.
+  Do not answer "No data collected."
+- **Shared?** **No.** Google processes the data as a service provider; the
+  developer never receives it. Local sync is device-to-device over a short-lived
+  TLS connection and is not relayed through the internet.
+- **Required or optional?** **Required** for the handwriting feature; users
+  cannot opt out of ML Kit diagnostics while using it. Do not mark it
+  "optional" or "ephemeral".
 - **Encrypted in transit:** yes for model downloads and local sync (TLS with a
   per-session certificate pin).
 - **Data deletion:** there is no account and no server profile. The learner can
@@ -99,7 +95,7 @@ Bihua server.
 
 ## Content rating and audience
 
-- Target audience: **16+**. The app is not designed for children under 16 and
+- Target audience: **13+**. The app is not designed for children under 13 and
   has no child-directed ads, purchases, or social features.
 - Content rating questionnaire: learning tool; no graphic violence or
   depictions, no user-generated public content, no gambling. Fantasy vocabulary
@@ -109,7 +105,7 @@ Bihua server.
   appropriate language category in the IARC questionnaire; do not select
   "Everyone" just because the toggle is off. The default experience is
   non-mature, and the opt-in is behind a confirmation dialog.
-- The app is **16+**. Do not opt into the Families program.
+- The app is **13+**. Do not opt into the Families program.
 - No ads, no in-app purchases, no subscriptions, no loot boxes.
 - No user-to-user chat, public profiles, or content sharing. Study lists and
   backups stay local or go to the learner's own file provider.
@@ -169,7 +165,7 @@ Bihua server.
 - [ ] Ads declaration says "No ads".
 - [ ] In-app purchases declaration says "No".
 - [ ] News, health, finance, government, and gambling declarations are "No".
-- [ ] Families policy is not selected (16+ audience).
+- [ ] Families policy is not selected (13+ audience).
 - [ ] The store description does not promise clinical or literacy outcomes.
 - [ ] Store screenshots and feature graphic are current and do not show a
       different build.

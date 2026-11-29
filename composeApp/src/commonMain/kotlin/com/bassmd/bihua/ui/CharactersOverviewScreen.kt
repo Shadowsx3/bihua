@@ -801,8 +801,36 @@ fun CharacterDetailOverviewScreen(
     }
     val hasMatureWords = remember(entry.words) { entry.words.any { it.mature } }
     val known = entry.status == StudyStatus.KNOWN
+    var confirmMature by remember { mutableStateOf(false) }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    if (confirmMature) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmMature = false },
+            title = { Text("Show mature words?") },
+            text = {
+                Text(
+                    "Mature words are dictionary examples with explicit meanings. " +
+                        "They stay out of review cues, character cards, and word practice " +
+                        "until you turn this on. You can hide them again at any time.",
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        confirmMature = false
+                        onMatureChange(true)
+                    },
+                ) { Text("Show them") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { confirmMature = false },
+                ) { Text("Keep hidden") }
+            },
+        )
+    }
+
     if (showMnemonic) {
         MnemonicEditDialog(
             mode = entry.mode,
@@ -1159,7 +1187,15 @@ fun CharacterDetailOverviewScreen(
                         Text("Example words", style = MaterialTheme.typography.titleMedium, color = InkDark)
                         Spacer(Modifier.weight(1f))
                         if (hasMatureWords) {
-                            androidx.compose.material3.TextButton(onClick = { onMatureChange(!includeMature) }) {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    if (includeMature) {
+                                        onMatureChange(false)
+                                    } else {
+                                        confirmMature = true
+                                    }
+                                },
+                            ) {
                                 Text(if (includeMature) "Hide mature" else "Show mature")
                             }
                         }

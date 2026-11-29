@@ -126,7 +126,7 @@ ML Kit encrypts this data with HTTPS and does not transfer it to third parties.
 Google processes it as a service provider for the SDK; Google's own privacy
 policy also applies.
 
-Links: [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure),
+Links: [Android ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure) and [iOS ML Kit data disclosure](https://developers.google.com/ml-kit/ios-data-disclosure),
 [ML Kit terms](https://developers.google.com/ml-kit/terms), and the
 [Google Privacy Policy](https://policies.google.com/privacy).
 
@@ -202,7 +202,7 @@ developer receives only the text the learner chose to include.
 
 Study reminders are off by default. If turned on, the time and selected days are
 stored on the device. At that time Bihua checks for due reviews or a new lesson
-and posts a local notification with a count, such as "3 characters are waiting".
+and posts a local study reminder. On Android the notification can include a due count, such as "3 characters are waiting"; iOS uses a general reminder because it cannot evaluate the queue at fire time.
 The notification does not include notes or review history, but the system may
 show it on the lock screen unless the learner changes that in system settings.
 The developer does not receive the schedule or the notification. Reminders can
@@ -220,8 +220,8 @@ locked and protect any exported backup.
 ## Children and age
 
 Bihua is a general study tool, not a children's app. It is intended for users
-aged 16 and over and is not directed to children under 16. The developer does
-not knowingly collect personal information from children under 16. If the
+aged 13 and over and is not directed to children under 13. The developer does
+not knowingly collect personal information from children under 13. If the
 learner is under the age of digital consent in their country, Bihua should be
 used only with a parent or guardian. Mature dictionary examples are off by
 default and require a confirmation before they appear. There is no account to
@@ -270,7 +270,7 @@ data internationally on its own.
 
 Bihua does not sell personal information and does not share it for cross-context
 behavioural advertising. It does not knowingly collect personal information from
-consumers under 16. The app has no account; local data can be deleted in
+consumers under 13. The app has no account; local data can be deleted in
 Settings or by uninstalling. For a request about a report sent to the developer,
 use the contact details below.
 

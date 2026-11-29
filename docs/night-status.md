@@ -465,3 +465,63 @@ and several residual state-machine races.
 - Drill/Paper short-landscape layout, quest mid-chapter resume, quest met-save
   failures, iOS export-file accumulation, worksheet “All” page count, and
   content-only gaps (mature classifier, 11 missing guides, `char_variant`).
+
+## First-patch audit — batch 3 store compliance (29 Nov)
+
+Two read-only audits checked 1.0.1 / 1.1.3 against the current App Store and
+Play requirements.
+
+### Versioning and release data
+
+- iOS is now **1.0.1 (6)** in `project.yml` and the Xcode project; build 5 in
+  review is untouched. Android is **1.1.3 (versionCode 24)**, so it cannot
+  collide with the 1.1.2 closed-test build.
+- `store/ios-listing.md` has a real 1.0.1 What's New and no longer claims the
+  Android `.zip` import applies to 1.0.
+- The public support/privacy pages are being version-qualified for the Android
+  `.zip` path when 1.0.1 ships.
+
+### Apple
+
+- The in-app onboarding claim changed from “Everything stays on this device” to
+  “Your study data stays on this device”; ML Kit diagnostics remain disclosed.
+  The Settings store screenshot still carries the old baked-in caption and must
+  be recaptured before the 1.0.1 submission.
+- The character-detail “Show mature” shortcut now uses the same confirmation
+  dialog as Settings; the file and review note no longer overstate the gate.
+- `PRIVACY.md` now says 13+, matching the App Store record and public page, and
+  discloses that device-backup preferences can include list membership,
+  synonyms, pins, and skips.
+- The release runbook now says Data Collection **Yes** with the four ML Kit
+  rows, instead of “No”/“no ML Kit”.
+- iOS no longer lists the Android runtime group in Acknowledgements.
+- Reminder, model-download, ML Kit link, support-email, and policy-date wording
+  are corrected. The App Store ML Kit iOS disclosure is linked.
+- The compliance gate is green again; the Swift comment that mentioned
+  “Android” was reworded.
+
+### Google Play
+
+- The working Data safety checklist now matches `PLAY-CONSOLE-POLICY.md`:
+  Collected **Yes** (Device or other IDs, Diagnostics, Other actions), Shared
+  **No** (Google service provider), Required **Yes**, Analytics.
+- Target audience is consistently 13+ in `PRIVACY.md`,
+  `docs/play-store-submission.md`, and the Console answer sheet.
+- Android 17 `ACCESS_LOCAL_NETWORK` is declared and requested when the Sync
+  section opens; without it, target-37 local sync cannot advertise or open
+  sockets. The privacy page already describes the prompt.
+- The reminder notification channel is created at app start, before the
+  Android 13+ permission request.
+- Landing checksum, screenshot counts, and “no analytics” wording are fixed.
+
+### Owner/Console actions still required
+
+- Recapture the Settings store screenshot with the new onboarding/privacy copy.
+- Rebuild the signed AAB from the patch commit (do not upload the 28 Nov
+  1.1.2 AAB) and record its hash.
+- Verify Play Console shows at least 12 continuously opted-in testers for 14
+  days before applying for production access.
+- Re-run the IARC questionnaire with mature/suggestive themes and confirm the
+  rating is not “Everyone”.
+- Confirm the live Data safety form matches the corrected table.
+- Decide on the transitive `FOREGROUND_SERVICE` permission (WorkManager only).

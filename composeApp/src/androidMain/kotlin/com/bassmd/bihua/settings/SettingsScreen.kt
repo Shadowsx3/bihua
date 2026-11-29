@@ -494,6 +494,25 @@ fun SettingsScreen(
         ReminderScheduler.schedule(context, next)
     }
 
+    var localNetworkGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < 37 ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.ACCESS_LOCAL_NETWORK,
+                ) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> localNetworkGranted = granted }
+
+    LaunchedEffect(settingsSection, localNetworkGranted) {
+        if (settingsSection == "Sync" && Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
+            localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -2992,6 +3011,14 @@ fun SettingsScreen(
                                 Icon(Icons.Rounded.Devices, contentDescription = null, tint = InkDark)
                                 Spacer(Modifier.width(8.dp))
                                 Column(Modifier.weight(1f)) {
+                                    if (Build.VERSION.SDK_INT >= 37 && !localNetworkGranted) {
+                                        Text(
+                                            "Allow nearby devices to sync, then try again.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = InkSoft,
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                    }
                                     Text("Sync with another device", style = MaterialTheme.typography.titleMedium, color = InkDark)
                                     Text(
                                         "Same Wi-Fi only. Encrypted with the pairing code. Nothing leaves your network.",

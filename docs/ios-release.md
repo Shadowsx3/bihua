@@ -7,13 +7,15 @@ Nothing here uploads by itself; the upload is a separate, confirmed action.
 
 1. `make verify-ui` is green on iPhone and iPad simulators.
 2. `make ios-content-check` is green.
-3. `make compliance` is green; no widget `.appex`, no App Group, no ML Kit in
-   the first build.
+3. `make compliance` is green; no widget `.appex`, no App Group. ML Kit is in
+   the build and its four App Privacy rows apply.
 4. The live policy matches the binary:
    - Privacy policy: <https://shadowsx3.github.io/bihua/privacy.html>
    - User privacy choices: <https://shadowsx3.github.io/bihua/privacy.html#rights>
 5. App Store Connect:
-   - **Data Collection:** “No, we do not collect data from this app.”
+   - **Data Collection:** **Yes** — Diagnostics (Other Diagnostic Data),
+     Identifiers (Device ID), Usage Data (Product Interaction + Other Usage
+     Data); not linked, not tracking; App Functionality + Analytics.
    - **Age rating:** 13+ (mature words and definitions are off by default and gated).
    - Privacy policy URL and choices URL above.
    - Screenshots from `.qa/ios/store/iPhone-17-Pro-Max/` and
