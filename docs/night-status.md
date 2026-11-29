@@ -553,3 +553,15 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 - Still before upload: rebuild the signed AAB from this commit and record its
   hash; recapture the Settings store screenshot with the new privacy copy;
   confirm Play’s Data safety/IARC answers and the 12-tester/14-day window.
+
+## Android patch artifact — 29 Nov
+
+- Signed AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
+  (24 MB), SHA-256
+  `f12ca0c17cb8fbc57d37a075cbc6d07754179b952cbafa5c4dd04d27fa1f1ea6`.
+- `scripts/play-audit.sh` passes: versionCode 24, versionName 1.1.3, target 37,
+  minSdk 29, arm64-only, expected permissions (including
+  `ACCESS_LOCAL_NETWORK`), non-debug, upload-key signed.
+- Release notes: `store/release-notes-1.1.3.txt`.
+- The 1.1.2 AAB must not be uploaded: it predates the patch and reuses
+  versionCode 23.

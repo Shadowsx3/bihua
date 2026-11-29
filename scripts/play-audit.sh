@@ -40,6 +40,7 @@ ALLOWED_PERMISSIONS="$(cat <<'EOF'
 android.permission.INTERNET
 android.permission.ACCESS_NETWORK_STATE
 android.permission.POST_NOTIFICATIONS
+android.permission.ACCESS_LOCAL_NETWORK
 android.permission.WAKE_LOCK
 android.permission.RECEIVE_BOOT_COMPLETED
 android.permission.FOREGROUND_SERVICE

@@ -1,19 +1,19 @@
 # Play Store submission
 
-This is the working checklist for the 1.1.2 upload. It records what the app
+This is the working checklist for the 1.1.3 upload (1.1.2 is in closed testing). It records what the app
 actually does so the Play Console answers stay honest. Update it with the
 release checklist whenever the manifest, SDKs, or data flows change.
 
 ## Build identity
 
 - Package: `com.bassmd.bihua`
-- Version: `1.1.2` (`versionCode 23`)
+- Version: `1.1.3` (`versionCode 24`)
 - Min SDK: 29 (Android 10)
 - Target SDK: 37
 - ABI: `arm64-v8a` only; Play accepts a 64-bit-only app.
 - Signed with the local release key (`keystore.properties`), never committed.
-- Upload artifact: `store/play-assets/final-1.1.2/bihua-1.1.2.aab`
-  (SHA-256 `c7acfa3f…`)
+- Upload artifact: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
+  (SHA-256 `f12ca0c1…`)
 - Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `e6edfeb5…`)
 - Privacy policy: `https://shadowsx3.github.io/bihua/privacy.html`
 - Support: the GitHub repository and its issue tracker.
@@ -150,7 +150,7 @@ Bihua server. Google ML Kit is the only off-device processor.
 
 ## Policy checks before upload
 
-- [x] Target SDK 37 and versionCode 23.
+- [x] Target SDK 37 and versionCode 24.
 - [ ] `make check`, `make lint`, and the release journeys are green, including `offline-first-run`.
 - [ ] AAB is signed and the Play upload certificate matches the upload key.
 - [ ] No debug build, `android:debuggable`, test-only flag, or debug signing in

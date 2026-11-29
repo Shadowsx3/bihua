@@ -1,21 +1,24 @@
-# Play Console upload — Bihua 1.1.2 (versionCode 23)
+# Play Console upload — Bihua 1.1.3 (versionCode 24)
 
-The AAB is uploaded by hand. The artifact below was rebuilt from the final
-shared tree on 28 November 2026 and passed `make play-audit` (versionCode 23,
-target 37, arm64-only, upload-key signed). Record the same SHA-256 in
-`store/play-assets/README.md` before upload.
+The AAB is uploaded by hand. The artifact below was rebuilt from the patch
+commit on 29 November 2026 and passed `scripts/play-audit.sh` (versionCode 24,
+target 37, arm64-only, upload-key signed). Do not upload the 28 November 1.1.2
+AAB; it predates the patch fixes and reuses versionCode 23.
 
 ## Artifact
 
-- AAB: `store/play-assets/final-1.1.2/bihua-1.1.2.aab`
+- AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
 - AAB SHA-256:
-  `c7acfa3fd0a79ce34c925a2fcb76de4d6271c1be11df32a16dc1831c2530841f`
+  `f12ca0c17cb8fbc57d37a075cbc6d07754179b952cbafa5c4dd04d27fa1f1ea6`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports
   “jar verified”)
-- Release name: `1.1.2 closed test`
-- Release notes: `store/release-notes-1.1.2.txt` (`<en-US>` block)
+- Release name: `1.1.3 closed test`
+- Release notes: `store/release-notes-1.1.3.txt` (`<en-US>` block)
+- Screenshots/assets: reuse the `store/play-assets/ready-1.1.2/` gallery; the
+  patch does not change the store-visible screens. Update the Settings caption
+  only if you recapture it.
 
 Do not reuse a hash from an earlier build. A source or resource change makes the
 old binary stale. The older `upload-1.1.2/` folder is historical and must not be
@@ -23,7 +26,7 @@ uploaded: its AAB is target 36 and predates the word-practice fix.
 
 ## Upload order
 
-Upload from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
+Upload the AAB from `store/play-assets/final-1.1.3/`. Upload images from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
 gallery order**; the first image becomes the cover.
 
 ### 1-phone (7, 1080 × 1920)
