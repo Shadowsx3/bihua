@@ -190,3 +190,23 @@ Bihua server. Google ML Kit is the only off-device processor.
 - Launcher widget add/resize on a real launcher and low-RAM device.
 - System file picker for backup export/import and worksheet PDF.
 - Play-installed release upgrade from the previous public version.
+
+## Pre-launch report Robo script
+
+Upload `store/robo/bihua-preflight.json` (also tracked at
+`docs/prelaunch-bihua-robo.json`) in Play Console → Pre-launch report →
+Settings → “Control how pre-launch report explores your app”.
+
+The script:
+- dismisses onboarding and the tour invitation;
+- opens Practice and starts the stroke guide;
+- opens Characters → 爱 → Practice, then back;
+- opens the Dictionary and returns;
+- opens Progress;
+- switches the course to Japanese and Korean from Settings, opening
+  Practice/Characters after each switch.
+
+Every action is `optional`, so if a label is missing on a device or an app
+update changes the flow, Robo continues with its normal crawl instead of
+failing the script. A game loop is not used: Bihua is not a game and has no
+frame-driven loop.
