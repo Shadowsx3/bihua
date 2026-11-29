@@ -8,6 +8,8 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -121,6 +123,18 @@ class IosBackupAndroidImportTest {
         assertEquals(4, replanned.questRoad.single().chapter)
         assertEquals("愛心", replanned.wordPractice.single().word)
         assertEquals(3, replanned.confusions.single().count)
+    }
+
+    @Test
+    fun aCorruptProgressDatabaseIsNeverApplied() {
+        val archive = BackupArchive.encode(
+            backupJson = null,
+            progressDb = "this is not a sqlite database".encodeToByteArray(),
+        )
+        val decoded = AndroidBackupFiles.decode(archive, nowMs = 1L)
+        assertNull(decoded.progressDb)
+        assertFalse(decoded.hasProgress)
+        assertTrue(decoded.unsupported.any { it.contains("unreadable") })
     }
 
     private companion object {

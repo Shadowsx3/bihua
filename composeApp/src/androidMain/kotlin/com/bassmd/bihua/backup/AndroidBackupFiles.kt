@@ -59,16 +59,20 @@ internal object AndroidBackupFiles {
         val snapshot = runCatching {
             archive.progressDb?.let { AndroidProgressDatabase.read(it) }
         }.getOrNull()
+        // A database that cannot be opened must never replace the live one.
+        // Settings from the same archive can still be restored.
+        val unreadableProgress = archive.progressDb != null && snapshot == null
         return AndroidBackupFile(
             source = IosBackupSource.ANDROID_ARCHIVE,
             bundle = decoded?.bundle,
-            progressDb = archive.progressDb,
+            progressDb = if (unreadableProgress) null else archive.progressDb,
             iosPlan = null,
             exportedAtEpochMs = decoded?.bundle?.exportedAtEpochMs ?: 0L,
             // An Android archive replaces the whole database, including the
             // Android-only XP tables. Do not tell the learner those tables were
             // "not imported". Only extra settings fields are really dropped.
-            unsupported = decoded?.unsupported.orEmpty(),
+            unsupported = decoded?.unsupported.orEmpty() +
+                if (unreadableProgress) listOf("progress database (unreadable)") else emptyList(),
             cardCount = snapshot?.cards?.size ?: 0,
             reviewCount = snapshot?.reviews?.count { !it.reverted } ?: 0,
             listCount = decoded?.bundle?.settings?.studyLists?.size ?: 0,
