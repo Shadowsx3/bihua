@@ -866,6 +866,7 @@ fun BihuaApp(
     var drillEntries by remember { mutableStateOf<List<CharacterEntry>>(emptyList()) }
     var paperEntries by remember { mutableStateOf<List<CharacterEntry>>(emptyList()) }
     var sessionXp by remember { mutableIntStateOf(0) }
+    var sessionStartXp by remember { mutableIntStateOf(0) }
     var sessionLevelUp by remember { mutableStateOf(false) }
     var phoneBottomBarTopPx by remember { mutableIntStateOf(-1) }
     var progressRangeName by rememberSaveable {
@@ -958,7 +959,8 @@ fun BihuaApp(
         progressVisible,
     ) {
         if (!progressVisible) return@produceState
-        value = withContext(Dispatchers.IO) { progressStore.activity(366, settings.dayStartHour, mode.name) }
+        // All time: a 400-day streak must not stop at the calendar's 366.
+        value = withContext(Dispatchers.IO) { progressStore.activity(0, settings.dayStartHour, mode.name) }
     }
     val streakDays = remember(streakActivity) {
         com.bassmd.bihua.progress.studyStreak(streakActivity)
@@ -1054,6 +1056,7 @@ fun BihuaApp(
                 days = progressWindowState.days,
                 dayStartHour = settings.dayStartHour,
                 endDaysAgo = progressWindowState.endDaysAgo,
+                mode = mode,
             )
         }
     }
@@ -1176,6 +1179,7 @@ fun BihuaApp(
                                 reps = ProgressStore.cardFor(entry, settings, cards)?.reps ?: 0,
                             )
                         }
+                        sessionStartXp = playerStats.totalXp
                         sessionXp = 0
                         sessionLevelUp = false
                         sessionMode = mode
@@ -1206,11 +1210,12 @@ fun BihuaApp(
             startingSession = true
             scope.launch {
                 try {
-                    val entries = withContext(Dispatchers.IO) {
-                        repository.characters(saved.mode).filter { entry ->
+                    // Decorated entries, not raw content: a marked-known card
+                    // with reps == 0 must not restart with Meet/Trace.
+                    val entries = visibleCharacters.orEmpty().filter { entry ->
+                        entry.mode == saved.mode &&
                             settings.includesInStudy(entry.character) &&
-                                !settings.isSkipped(entry.id)
-                        }
+                            !settings.isSkipped(entry.id)
                     }
                     val byId = entries.associateBy { it.id }
                     val items = saved.itemIds.mapNotNull { id ->
@@ -1231,6 +1236,7 @@ fun BihuaApp(
                         sessionItems = items
                         sessionCharacters = byId
                         sessionMode = saved.mode
+                        sessionStartXp = (playerStats.totalXp - saved.xpEarned).coerceAtLeast(0)
                         sessionXp = saved.xpEarned
                         sessionLevelUp = saved.leveledUp
                         activeResume = saved
@@ -2105,6 +2111,9 @@ fun BihuaApp(
                                         if (undone) {
                                             sessionXp =
                                                 (sessionXp - token.xpAwarded).coerceAtLeast(0)
+                                            sessionLevelUp =
+                                                PlayerStats.forXp(sessionStartXp + sessionXp).level >
+                                                    PlayerStats.forXp(sessionStartXp).level
                                             lastReviewUndo = null
                                             undoSignal++
                                             progressVersion++

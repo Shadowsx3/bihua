@@ -116,6 +116,7 @@ import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.components.StudyToolsSheet
 import com.bassmd.bihua.platform.IosFileImport
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.bassmd.bihua.ui.AcknowledgementsScreen
 import com.bassmd.bihua.ui.LicenceDocument
@@ -226,6 +227,17 @@ internal val IOS_TOUR_STOPS: List<IosTourStop> = listOf(
 internal val IOS_TOUR_STEPS: List<TourStep> = IOS_TOUR_STOPS.map { it.step }
 
 internal object IosDesk {
+    /**
+     * Bumped when iOS activates the app. Long-lived Compose controllers do not
+     * otherwise recompose on foreground, so today/due/new would stay stale.
+     */
+    var foregroundTick by androidx.compose.runtime.mutableStateOf(0)
+        private set
+
+    fun noteForeground() {
+        foregroundTick += 1
+    }
+
     val store = IosSettingsStore()
     val content = IosContentRepository()
     val progress = IosProgressStore()
@@ -366,7 +378,19 @@ fun IosRouteScreen(
             IosInkModels.prepare(settings.studyMode)
         }
     }
-    val today = currentLocalDate()
+    // Re-evaluate "today", due counts, and the Continue card every minute and
+    // whenever iOS activates the app. Android already ticks every 60 seconds;
+    // without this, a desk left open across 4 a.m. kept yesterday's numbers.
+    val foregroundTick = IosDesk.foregroundTick
+    var minuteTick by androidx.compose.runtime.mutableIntStateOf(0)
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            minuteTick++
+        }
+    }
+    val clockTick = minuteTick + foregroundTick
+    val today = remember(clockTick) { currentLocalDate() }
     val systemDark = isSystemInDarkTheme()
     var progressRangeName by rememberSaveable {
         mutableStateOf(com.bassmd.bihua.progress.ProgressRange.MONTH.name)
@@ -442,11 +466,16 @@ fun IosRouteScreen(
     val contentError = charactersState.error?.let { charactersState.explanation(mode.label) }
     val retryContent: () -> Unit = { charactersState.retry() }
     val revision = IosDesk.progress.revision
-    val decorated = remember(characters, revision) {
+    val decorated = remember(characters, revision, clockTick) {
         characters?.let { IosDesk.progress.decorate(it) }
     }
     val activity = remember(revision, today, mode) {
         IosDesk.progress.activity(35, mode = mode)
+    }
+    // All-time, not the 35-day activity window: Android's study-days tile is
+    // a lifetime count and must not stop at 35.
+    val studyDays by produceState(0, revision, settings.dayStartHour) {
+        value = IosDesk.progress.studyDays(settings.dayStartHour)
     }
     val featured by produceState<WordContext?>(null, mode, today, characters) {
         if (characters == null) return@produceState
@@ -1115,7 +1144,11 @@ fun IosRouteScreen(
                     resumeItems.size == saved.itemIds.size &&
                     saved.pending.all { it in resumeItems.indices }
                 var resumeLost by remember { mutableStateOf(wantsResume && !resumeOk) }
-                val items = remember(loaded, pending, settings, resumeOk, resumeItems) {
+                // The queue is fixed when the lesson starts. Editing a setting
+                // mid-review (for example adding a meaning synonym) must not
+                // rebuild it and reset the session to the first card.
+                val sessionSettings = remember { settings }
+                val items = remember(loaded, pending, resumeOk, resumeItems) {
                     if (resumeOk) {
                         resumeItems
                     } else {
@@ -1124,11 +1157,11 @@ fun IosRouteScreen(
                                 pending?.let { ids ->
                                     IosDesk.progress.sessionItems(
                                         all,
-                                        settings,
+                                        sessionSettings,
                                         limit = 20,
                                         onlyIds = ids.toSet(),
                                     )
-                                } ?: IosDesk.progress.dueCards(all, settings, limit = 20)
+                                } ?: IosDesk.progress.dueCards(all, sessionSettings, limit = 20)
                             }
                             .map { entry ->
                                 entry.toLearnItem(IosDesk.progress.stateFor(entry.id)?.reps ?: 0)
@@ -1317,6 +1350,10 @@ fun IosRouteScreen(
                                                     (sessionXp - token.xpAwarded).coerceAtLeast(0)
                                                 runXp =
                                                     (runXp - token.xpAwarded).coerceAtLeast(0)
+                                                val base = baseXp
+                                                sessionLevelUp = base != null &&
+                                                    PlayerStats.forXp(base + runXp).level >
+                                                    PlayerStats.forXp(base).level
                                             }
                                             lastUndo = null
                                             undoSignal++
@@ -1589,7 +1626,7 @@ fun IosRouteScreen(
                     mode = mode,
                     characters = loaded,
                     playerStats = playerStats,
-                    studyDays = activity.count { it.reviewed + it.learned > 0 },
+                    studyDays = studyDays,
                     newToday = (settings.dailyNewGoal - IosDesk.progress.learnedTodayCount(mode, settings.dayStartHour))
                         .coerceAtLeast(0)
                         .coerceAtMost(loaded.count { it.status == com.bassmd.bihua.content.StudyStatus.NEW }),
@@ -1868,7 +1905,9 @@ fun IosRouteScreen(
                     if (calendarWindow == 0) days.takeLast(366) else days
                 }
                 val streakDays = remember(revision, hour, mode) {
-                    studyStreak(progress.activity(366, 0, hour, mode))
+                    // All time: the 366-day calendar window used to cap the
+                    // streak number at 366.
+                    studyStreak(progress.activity(0, 0, hour, mode))
                 }
                 val history = remember(revision, window, hour, mode) {
                     progress.learnedHistory(window.days, window.endDaysAgo, hour, mode)

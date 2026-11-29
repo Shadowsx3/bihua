@@ -189,13 +189,24 @@ import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
 
-private enum class Step(val label: String) {
+internal enum class Step(val label: String) {
     INTRODUCE("Meet"),
     TRACE("Trace"),
     RECALL("Write"),
 }
 
 private val steps = Step.entries
+
+/**
+ * Which step follows a grade. A new lesson behind the graded card always gets
+ * its Meet step, even when the learner failed the previous card: otherwise an
+ * Again on lesson 1 makes lesson 2 a from-memory write for a character that
+ * was never shown.
+ */
+internal fun stepAfterGrade(nextNeedsLesson: Boolean): Step = when {
+    nextNeedsLesson -> Step.INTRODUCE
+    else -> Step.RECALL
+}
 
 private data class GradeUndoSnapshot(
     val session: SessionProgression,
@@ -559,18 +570,10 @@ fun LearnScreen(
         resetDrawing()
         session = session.grade(itemIndex, passed = effectiveGrade != Grade.AGAIN)
         val nextItem = session.current?.let { items.getOrNull(it) }
-        if (effectiveGrade == Grade.AGAIN) {
-            // A failed item returns straight to Recall.
-            stepOrdinal = Step.RECALL.ordinal
-            showReference = false
-        } else if (nextItem?.needsLesson == true) {
-            stepOrdinal = Step.INTRODUCE.ordinal
-            showReference = true
-        } else {
-            // Review cards are tested immediately, without showing the answer first.
-            stepOrdinal = Step.RECALL.ordinal
-            showReference = false
-        }
+        val step = stepAfterGrade(nextItem?.needsLesson == true)
+        stepOrdinal = step.ordinal
+        // Only a lesson shows the answer first; a review is tested cold.
+        showReference = step == Step.INTRODUCE
     }
     LaunchedEffect(session, attempts, stepOrdinal, learned, xpEarned, leveledUp, items) {
         if (items.isEmpty()) return@LaunchedEffect
@@ -3307,6 +3310,33 @@ private fun DonePanel(
     reduceMotion: Boolean,
     onClose: () -> Unit,
 ) {
+    if (total == 0) {
+        // iOS can reach the route when the Home counters and the session
+        // planner disagree. Say so honestly instead of "0 characters written".
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(
+                modifier = Modifier.padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    "Nothing is due right now",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = InkDark,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Learning steps come back shortly.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InkSoft,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onClose, shape = CircleShape) { Text("Back") }
+            }
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
     LaunchedEffect(Unit) {
         com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.SESSION)

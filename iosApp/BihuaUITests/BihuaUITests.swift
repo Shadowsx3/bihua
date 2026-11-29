@@ -1763,8 +1763,9 @@ final class BihuaUITests: XCTestCase {
         let again = containing(app, "Again")
         XCTAssertTrue(again.waitForExistence(timeout: 10))
         again.tap()
-        // Again keeps the failed card in the lesson, so wait for the grade
-        // panel to settle instead of expecting the next lesson number.
+        // The failed card moves behind the queue, so the next card is lesson 2:
+        // it must open at Meet, never as a from-memory write of an unseen glyph.
+        XCTAssertTrue(containing(app, "Meet ").waitForExistence(timeout: 10))
         sleep(2)
 
         app.terminate()

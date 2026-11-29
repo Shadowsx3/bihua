@@ -2087,30 +2087,33 @@ class ProgressStore(private val context: Context) :
         dayStartHour: Int = DayBoundaryJava.DEFAULT_HOUR,
         nowMs: Long = System.currentTimeMillis(),
         endDaysAgo: Int = 0,
+        mode: com.bassmd.bihua.content.StudyMode? = null,
     ): List<CharacterEntry> =
         withContext(Dispatchers.IO) {
             val bounds = rangeBounds(days, dayStartHour, nowMs, endDaysAgo)
+            val where = buildString {
+                append("reverted=0")
+                if (bounds.startMs != null) append(" AND reviewed_at>=?")
+                append(" AND reviewed_at<?")
+                if (mode != null) append(" AND $REVIEW_MODE=?")
+            }
+            val args = buildList {
+                bounds.startMs?.let { add(it.toString()) }
+                add(bounds.endMs.toString())
+                mode?.let { add(it.name) }
+                add(limit.toString())
+            }.toTypedArray()
+            // One row per character, newest first, and only the characters whose
+            // latest grade in the window is Again. The old newest-400 scan let
+            // another course's reviews evict the current course's mistakes.
             val ids = ArrayList<String>()
-            val where = if (bounds.startMs == null) {
-                "reverted=0 AND reviewed_at<?"
-            } else {
-                "reverted=0 AND reviewed_at>=? AND reviewed_at<?"
-            }
-            val args = if (bounds.startMs == null) {
-                arrayOf(bounds.endMs.toString())
-            } else {
-                arrayOf(bounds.startMs.toString(), bounds.endMs.toString())
-            }
             readableDatabase.rawQuery(
-                "SELECT character_id, grade FROM review_log WHERE $where ORDER BY reviewed_at DESC LIMIT 400",
+                "SELECT rl.character_id, rl.grade, MAX(rl.reviewed_at) AS last_at " +
+                    "FROM review_log rl WHERE $where GROUP BY rl.character_id HAVING rl.grade=1 " +
+                    "ORDER BY last_at DESC LIMIT ?",
                 args,
             ).use { cursor ->
-                val seen = HashSet<String>()
-                while (cursor.moveToNext() && ids.size < limit) {
-                    val id = cursor.getString(0)
-                    if (!seen.add(id)) continue
-                    if (cursor.getInt(1) == 1) ids.add(id)
-                }
+                while (cursor.moveToNext()) ids.add(cursor.getString(0))
             }
             ids.mapNotNull { id -> characters.firstOrNull { it.id == id } }
         }
@@ -2138,13 +2141,16 @@ class ProgressStore(private val context: Context) :
             add(bounds.endMs.toString())
             mode?.let { add(it) }
         }.toTypedArray()
-        val modeWhere = if (mode == null) "" else " AND c.mode=?"
+        // The review row names the course it was graded in; the shared card
+        // keeps its owner's mode. LEFT JOIN keeps reviews whose card row was
+        // deleted by a cleared manual level.
+        val modeWhere = if (mode == null) "" else " AND $REVIEW_MODE=?"
         val cards = ArrayList<Pair<String, String>>()
         readableDatabase.rawQuery(
-            "SELECT c.character_id, c.glyph_group_id FROM review_log rl " +
-                "JOIN card c ON c.id=rl.card_id " +
+            "SELECT rl.character_id, c.glyph_group_id FROM review_log rl " +
+                "LEFT JOIN card c ON c.id=rl.card_id " +
                 "WHERE rl.reverted=0 AND $range$modeWhere " +
-                "GROUP BY c.character_id, c.glyph_group_id " +
+                "GROUP BY rl.character_id, c.glyph_group_id " +
                 "ORDER BY MAX(rl.reviewed_at) DESC",
             args,
         ).use { cursor ->

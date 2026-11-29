@@ -488,6 +488,79 @@ class IosProgressMetricsTest {
     }
 
     @Test
+    fun trickyDueAndLearningStatusesMatchAndroid() {
+        val settings = AppSettings(dayStartHour = 4)
+        val han = entry(id = "SIMPLIFIED:U+6C49", glyph = "汉")
+        val now = Clock.System.now().toEpochMilliseconds()
+        repeat(5) { day ->
+            store.grade(
+                han,
+                grade = 1,
+                settings = settings,
+                task = "WRITE",
+                nowMs = now - (4 - day) * 86_400_000L,
+            )
+        }
+        assertEquals(StudyStatus.LEECH, store.decorate(listOf(han)).single().status)
+
+        // One pass clears a known dot but not the leech flag; the next pass
+        // makes it known, exactly like Android's derived status.
+        store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = now + 1_000L)
+        assertEquals(StudyStatus.LEECH, store.decorate(listOf(han)).single().status)
+        store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = now + 2_000L)
+        assertEquals(StudyStatus.KNOWN, store.decorate(listOf(han)).single().status)
+
+        val placed = entry(id = "SIMPLIFIED:U+5B66", glyph = "学")
+        store.setMemoryLevel(placed, MemoryLevel.FAIR)
+        assertEquals(StudyStatus.LEARNING, store.decorate(listOf(placed)).single().status)
+    }
+
+    @Test
+    fun studyDaysCountsTheWholeHistoryNotJustTheActivityWindow() {
+        val settings = AppSettings(dayStartHour = 4)
+        val han = entry(id = "SIMPLIFIED:U+6C49", glyph = "汉")
+        val base = Clock.System.now().toEpochMilliseconds()
+        repeat(40) { day ->
+            store.grade(
+                han,
+                grade = 3,
+                settings = settings,
+                task = "WRITE",
+                nowMs = base - (39 - day) * 86_400_000L,
+            )
+        }
+        assertEquals(40, runBlocking { store.studyDays(settings.dayStartHour) })
+        assertEquals(35, store.activity(35, dayStartHour = settings.dayStartHour).count {
+            it.reviewed + it.learned > 0
+        })
+    }
+
+    @Test
+    fun undoingAGradeOnAClearedCardRestoresItsHistory() {
+        val settings = AppSettings(dayStartHour = 4)
+        val han = entry(id = "SIMPLIFIED:U+6C49", glyph = "汉")
+        val now = Clock.System.now().toEpochMilliseconds()
+        store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = now)
+        store.setMemoryLevel(han, MemoryLevel.SOLID)
+        store.setMemoryLevel(han, null)
+        assertEquals(1, store.totalReviewCount())
+        val xpBefore = runBlocking { store.xpTotal(settings.dayStartHour) }
+
+        val outcome = store.grade(
+            han,
+            grade = 3,
+            settings = settings,
+            task = "WRITE",
+            nowMs = now + 86_400_000L,
+        )
+        assertEquals(true, store.undoGrade(outcome.undo))
+
+        assertEquals(1, store.totalReviewCount(), "undo must not delete the retained history")
+        assertEquals(xpBefore, runBlocking { store.xpTotal(settings.dayStartHour) })
+        assertNull(store.stateFor(han.id), "the card returns to its cleared state")
+    }
+
+    @Test
     fun theForecastHonoursTheScriptFilters() {
         val kana = entry(id = "JAPANESE:U+3042", glyph = "あ", mode = StudyMode.JAPANESE)
         val kanji = entry(id = "JAPANESE:U+6F22", glyph = "漢", mode = StudyMode.JAPANESE)

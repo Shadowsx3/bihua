@@ -80,6 +80,7 @@ fun flushProgress() {
  * Settings app must take effect without a cold start or a settings change.
  */
 fun refreshReminders() {
+    IosDesk.noteForeground()
     val settings = IosDesk.store.settings
     if (settings.remindersEnabled) {
         com.bassmd.bihua.platform.IosReminders.apply(settings)

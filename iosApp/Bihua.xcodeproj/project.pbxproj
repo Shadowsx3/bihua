@@ -259,7 +259,6 @@
 				68EC76D79A745ACFE57D50BF /* Resources */,
 				95A6F1FB7632DF4DB3459B0A /* Bundle licence notices */,
 				BE2C7AF66E12AFBB6C08489B /* Frameworks */,
-				183A3896D97391E265AA6CB1 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -389,23 +388,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "cd \"$SRCROOT/..\"\n# Xcode GUI does not inherit the shell that has JDK 17 on PATH.\n. scripts/env.sh\nscripts/ios-framework.sh\ncase \"$SDK_NAME\" in\n  iphoneos*) ARCH=iosArm64 ;;\n  *) ARCH=iosSimulatorArm64 ;;\nesac\nCONFIG=debug\n[ \"$CONFIGURATION\" = \"Release\" ] && CONFIG=release\npython3 scripts/patch-kotlin-header.py \\\n  \"composeApp/build/bin/$ARCH/${CONFIG}Framework/BihuaKit.framework/Headers/BihuaKit.h\"\n";
-		};
-		183A3896D97391E265AA6CB1 /* [CP] Copy Pods Resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Bihua/Pods-Bihua-resources-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Copy Pods Resources";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Bihua/Pods-Bihua-resources-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Bihua/Pods-Bihua-resources.sh\"\n";
-			showEnvVarsInLog = 0;
 		};
 		95A6F1FB7632DF4DB3459B0A /* Bundle licence notices */ = {
 			isa = PBXShellScriptBuildPhase;

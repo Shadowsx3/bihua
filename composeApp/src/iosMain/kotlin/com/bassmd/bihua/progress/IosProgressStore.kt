@@ -68,6 +68,15 @@ data class IosGradeOutcome(
  * both states, so a grade here has the same meaning as on Android even though
  * the storage format is different.
  */
+internal fun IosCardState.displayStatus(
+    nowMs: Long = Clock.System.now().toEpochMilliseconds(),
+): StudyStatus = when {
+    knownProgress >= 2 -> StudyStatus.KNOWN
+    lapses >= 5 -> StudyStatus.LEECH
+    dueAtMs > 0L && dueAtMs <= nowMs -> StudyStatus.REVIEW
+    else -> StudyStatus.LEARNING
+}
+
 class IosProgressStore(
     private val files: AppFiles = Services.current.files,
 ) : QuestProgressStore {
@@ -77,6 +86,14 @@ class IosProgressStore(
     /** Bumped when a background write fails, so the session can report it. */
     var saveFailures by mutableStateOf(0)
         private set
+
+    /**
+     * True when a progress file existed but neither it nor its backup could
+     * be decoded. Saves are refused in that state so an empty in-memory
+     * document cannot overwrite years of history.
+     */
+    private var loadFailed = false
+    private var skipNextBackupRotation = false
 
     /**
      * Progress is written off the main thread. Bursts of grades and notes are
@@ -92,6 +109,7 @@ class IosProgressStore(
     init {
         if (platform.Foundation.NSProcessInfo.processInfo.arguments.contains("-reset-progress")) {
             files.delete(FILE_NAME)
+            files.delete(BACKUP_NAME)
             file = IosProgressFile()
         }
     }
@@ -160,7 +178,7 @@ class IosProgressStore(
             entry
         } else {
             entry.copy(
-                status = state.status,
+                status = state.displayStatus(),
                 knownProgress = state.knownProgress,
                 note = state.note.ifBlank { file.notes[entry.id].orEmpty() },
             )
@@ -194,8 +212,8 @@ class IosProgressStore(
                     lastReviewAtMs = card.lastAtMs,
                     sLong = card.sLong,
                     sShort = card.sShort,
-                    known = card.status == StudyStatus.KNOWN,
-                    leech = card.status == StudyStatus.LEECH,
+                    known = card.knownProgress >= 2,
+                    leech = card.lapses >= 5,
                 )
             }
         }.toMap()
@@ -471,7 +489,9 @@ class IosProgressStore(
             xpAwarded = xpAwarded,
             undo = IosGradeUndo(
                 cardId = entry.id,
-                previousCard = current,
+                // Restore the whole stored row, including a cleared card's
+                // retained history; current is null for a cleared placement.
+                previousCard = stored,
                 xpAwarded = xpAwarded,
             ),
         )
@@ -1325,8 +1345,23 @@ class IosProgressStore(
         save()
     }
 
+    /**
+     * Distinct study dates with at least one review, all time. Android reads
+     * this from review_log; iOS keeps the same rows on each card history.
+     */
+    suspend fun studyDays(dayStartHour: Int = DayBoundary.DEFAULT_HOUR): Int =
+        withContext(Dispatchers.Default) {
+            val days = HashSet<LocalDate>()
+            file.cards.values.forEach { card ->
+                card.history.forEach { event ->
+                    days += DayBoundary.date(event.atMs, dayStartHour)
+                }
+            }
+            days.size
+        }
+
     fun knownCount(characters: List<CharacterEntry>): Int =
-        characters.count { file.cards[it.id]?.status == StudyStatus.KNOWN }
+        characters.count { (file.cards[it.id]?.knownProgress ?: 0) >= 2 }
 
     private fun learnedOn(
         epochDay: Int,
@@ -1345,11 +1380,30 @@ class IosProgressStore(
             .toEpochDays()
             .toInt()
 
-    private fun load(): IosProgressFile {
-        val bytes = runCatching { files.readBytes(FILE_NAME) }.getOrNull() ?: return IosProgressFile()
-        val decoded = runCatching {
+    private fun decodeDocument(bytes: ByteArray): IosProgressFile? =
+        runCatching {
             json.decodeFromString(IosProgressFile.serializer(), bytes.decodeToString())
-        }.getOrElse { return IosProgressFile() }
+        }.getOrNull()
+
+    private fun load(): IosProgressFile {
+        val primaryBytes = runCatching { files.readBytes(FILE_NAME) }.getOrNull()
+        val backupBytes = if (primaryBytes == null) null else {
+            runCatching { files.readBytes(BACKUP_NAME) }.getOrNull()
+        }
+        val decoded = primaryBytes?.let(::decodeDocument)
+            ?: backupBytes?.let(::decodeDocument)
+        if (decoded == null) {
+            // Keep the unreadable file untouched; persist() refuses to write.
+            loadFailed = primaryBytes != null || backupBytes != null
+            if (loadFailed) saveFailures += 1
+            return IosProgressFile()
+        }
+        // If the primary was unreadable, the decoded copy came from the
+        // backup. Do not rotate that corrupt primary over the good backup on
+        // the next save.
+        if (primaryBytes != null && decodeDocument(primaryBytes) == null) {
+            skipNextBackupRotation = true
+        }
         val shaped = if (decoded.version >= IosProgressFile.CURRENT_VERSION) {
             decoded
         } else {
@@ -1434,11 +1488,24 @@ class IosProgressStore(
     }
 
     private fun persist(snapshot: IosProgressFile) {
+        if (loadFailed) {
+            saveFailures += 1
+            return
+        }
         val bytes = runCatching {
             json.encodeToString(IosProgressFile.serializer(), snapshot).encodeToByteArray()
         }.getOrElse {
             saveFailures += 1
             return
+        }
+        // Rotate the current document first. A bad write or a later decode
+        // failure can then fall back to the last complete file.
+        if (skipNextBackupRotation) {
+            skipNextBackupRotation = false
+        } else {
+            runCatching { files.readBytes(FILE_NAME) }.getOrNull()?.let { previous ->
+                runCatching { files.writeBytes(BACKUP_NAME, previous) }
+            }
         }
         val written = runCatching { files.writeBytes(FILE_NAME, bytes) }.getOrDefault(false)
         if (!written) saveFailures += 1
@@ -1449,6 +1516,7 @@ class IosProgressStore(
 
     private companion object {
         const val FILE_NAME = "bihua_progress.json"
+        const val BACKUP_NAME = "bihua_progress.bak.json"
         val CONFUSION_TASKS = setOf("WRITE", "PRONOUNCE", "MEANING", "READ")
     }
 }

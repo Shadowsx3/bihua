@@ -157,7 +157,7 @@ fun WorksheetScreen(
     var confusions by remember { mutableStateOf<List<CharacterEntry>>(emptyList()) }
     LaunchedEffect(characters, progressStore) {
         withContext(Dispatchers.IO) {
-            tricky = runCatching { progressStore?.recentMistakes(characters, 16).orEmpty() }
+            tricky = runCatching { progressStore?.recentMistakes(characters, 16, mode = mode).orEmpty() }
                 .getOrDefault(emptyList())
             recent = runCatching { progressStore?.recentlyLearned(characters, 16).orEmpty() }
                 .getOrDefault(emptyList())

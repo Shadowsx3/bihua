@@ -140,6 +140,25 @@ class IosXpSessionTest {
     }
 
     @Test
+    fun aCorruptProgressFileFallsBackToTheLastGoodBackup() {
+        val entry = entry()
+        val settings = AppSettings(dayStartHour = 4)
+        store.grade(entry, grade = 3, settings = settings, nowMs = day(0))
+        store.flushBlocking()
+        store.grade(entry, grade = 3, settings = settings, nowMs = day(1))
+        store.flushBlocking()
+
+        files.writeBytes("bihua_progress.json", "{ not json".encodeToByteArray())
+        val recovered = IosProgressStore(files)
+        assertEquals(1, recovered.totalReviewCount(), "the backup keeps the last complete document")
+        assertEquals(0, recovered.saveFailures)
+
+        recovered.grade(entry, grade = 3, settings = settings, nowMs = day(2))
+        recovered.flushBlocking()
+        assertEquals(2, IosProgressStore(files).totalReviewCount())
+    }
+
+    @Test
     fun undoTakesBackTheGradeAndItsXp() {
         val entry = entry()
         val settings = AppSettings(dayStartHour = 4)
