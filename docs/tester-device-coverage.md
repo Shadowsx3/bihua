@@ -24,7 +24,8 @@ No tablet is in the tester list.
 | Entry 720p / 2 GB / large text | Same, font scale 1.3× | 19/19 taps, 0 skipped |
 | Foldable | API 35, 2208×1840 | 19/19 taps; fold/unfold kept the activity alive, no crash |
 | Mainstream | API 35, 1080×2400 | 19/19 taps, 0 skipped |
-| Newest API | API 36, 37 | Release smoke passed earlier |
+| Newest API | API 37, wide/rotated layout | 19/19 taps, 0 skipped |
+| API 36 | 1080×2400 | Release smoke passed earlier |
 
 The Robo script uses only accessibility labels (`contentDescription`, `text`,
 regex), never screen coordinates, so the same file is valid on every geometry
