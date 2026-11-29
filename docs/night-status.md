@@ -565,3 +565,11 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 - Release notes: `store/release-notes-1.1.3.txt`.
 - The 1.1.2 AAB must not be uploaded: it predates the patch and reuses
   versionCode 23.
+
+## Post-session-save checks
+
+- iPhone: review grade/undo, leave-and-resume, resume-card discard, and the
+  Home grade journey all pass after saving sessions only on card/queue changes.
+- iPad: the grade journey and leave-and-resume pass as well.
+- Live support/privacy/landing pages updated on `main` (`38d8e0d`) for the
+  iOS 1.0.1 backup wording, 13+, ML Kit, reminders, and the corrected APK hash.
