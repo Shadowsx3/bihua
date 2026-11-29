@@ -160,6 +160,9 @@ private const val REVIEW_MODE =
     "substr(rl.character_id, 1, instr(rl.character_id, ':') - 1)"
 
 private const val DB_NAME = "bihua_progress.db"
+
+/** Longest activity/streak chart, including hostile imported timestamps. */
+private const val MAX_ACTIVITY_DAYS = 3_660
 private val IMPORT_SWAP_LOCK = Any()
 
 class ProgressStore(private val context: Context) :
@@ -2129,10 +2132,17 @@ class ProgressStore(private val context: Context) :
         } else {
             first!!
         }
-        val dayCount = java.time.temporal.ChronoUnit.DAYS.between(startDate, end)
-            .toInt().coerceAtLeast(0) + 1
+        // Imported/corrupt timestamps must not allocate an unbounded day list.
+        val span = java.time.temporal.ChronoUnit.DAYS.between(startDate, end)
+        val start = if (span > MAX_ACTIVITY_DAYS) {
+            end.minusDays((MAX_ACTIVITY_DAYS - 1).toLong())
+        } else {
+            startDate
+        }
+        val dayCount = java.time.temporal.ChronoUnit.DAYS.between(start, end)
+            .toInt().coerceIn(0, MAX_ACTIVITY_DAYS - 1) + 1
         (0 until dayCount).map { offset ->
-            val date = startDate.plusDays(offset.toLong())
+            val date = start.plusDays(offset.toLong())
             DayActivity(
                 date = date.toKotlinLocalDate(),
                 reviewed = reviews[date] ?: 0,
@@ -2198,11 +2208,17 @@ class ProgressStore(private val context: Context) :
         } else {
             first!!
         }
-        val dayCount = java.time.temporal.ChronoUnit.DAYS.between(startDate, end)
-            .toInt().coerceAtLeast(0) + 1
+        val span = java.time.temporal.ChronoUnit.DAYS.between(startDate, end)
+        val start = if (span > MAX_ACTIVITY_DAYS) {
+            end.minusDays((MAX_ACTIVITY_DAYS - 1).toLong())
+        } else {
+            startDate
+        }
+        val dayCount = java.time.temporal.ChronoUnit.DAYS.between(start, end)
+            .toInt().coerceIn(0, MAX_ACTIVITY_DAYS - 1) + 1
         var running = totalBefore
         (0 until dayCount).map { offset ->
-            val date = startDate.plusDays(offset.toLong())
+            val date = start.plusDays(offset.toLong())
             running += perDay[date] ?: 0
             DayActivity(date = date.toKotlinLocalDate(), reviewed = running, learned = perDay[date] ?: 0)
         }

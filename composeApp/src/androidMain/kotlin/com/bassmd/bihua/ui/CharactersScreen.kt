@@ -1193,20 +1193,26 @@ private fun CharacterDetail(
         null
     }
     LaunchedEffect(entry.character, entry.mode, repository) {
-        variants = repository?.variants(entry.character).orEmpty()
-        meta = repository?.meta(entry.character)
-        family = repository?.family(entry.character, entry.mode)
+        variants = runCatching { repository?.variants(entry.character) }
+            .getOrNull().orEmpty()
+        meta = runCatching { repository?.meta(entry.character) }.getOrNull()
+        family = runCatching { repository?.family(entry.character, entry.mode) }
+            .getOrNull()
     }
     LaunchedEffect(entry.id, repository, includeMatureContent) {
-        words = repository?.words(entry.id, includeMatureContent).orEmpty()
-            .visible(includeMatureContent)
+        words = runCatching {
+            repository?.words(entry.id, includeMatureContent)
+        }.getOrNull().orEmpty().visible(includeMatureContent)
     }
     LaunchedEffect(entry.id, progress) {
-        note = progress?.note(entry.id).orEmpty()
+        note = runCatching { progress?.note(entry.id) }.getOrNull().orEmpty()
         noteDraft = note
-        history = progress?.characterHistory(entry.id, 10).orEmpty()
-        mnemonic = progress?.mnemonic(entry.mode.name, entry.character)
-        palacePegs = progress?.palacePegs(entry.mode.name).orEmpty()
+        history = runCatching { progress?.characterHistory(entry.id, 10) }
+            .getOrNull().orEmpty()
+        mnemonic = runCatching { progress?.mnemonic(entry.mode.name, entry.character) }
+            .getOrNull()
+        palacePegs = runCatching { progress?.palacePegs(entry.mode.name) }
+            .getOrNull().orEmpty()
     }
     Column(
         modifier = Modifier
@@ -1987,7 +1993,7 @@ private fun CharacterDetail(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    progress?.saveNote(entry.id, noteDraft.trim())
+                                    runCatching { progress?.saveNote(entry.id, noteDraft.trim()) }
                                     note = noteDraft.trim()
                                     editingNote = false
                                     onNoteSaved()
@@ -2087,7 +2093,7 @@ private fun CharacterDetail(
             onDismiss = { onMnemonicOpenChange(false) },
             onSave = { page ->
                 scope.launch {
-                    progress?.saveMnemonic(page)
+                    runCatching { progress?.saveMnemonic(page) }
                     mnemonic = page
                     onMnemonicOpenChange(false)
                 }

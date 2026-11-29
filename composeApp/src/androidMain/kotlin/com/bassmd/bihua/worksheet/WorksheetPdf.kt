@@ -29,6 +29,10 @@ object WorksheetPdf {
     private const val TRACE_TINT = 0x1257DFA0.toInt()
 
     fun write(options: WorksheetOptions, output: OutputStream) {
+        val perPage = options.charactersPerPage.coerceIn(1, 8)
+        val pageCount = (options.characters.size + perPage - 1) / perPage +
+            if (options.includeCover) 1 else 0
+        require(pageCount <= 60) { "A worksheet is limited to 60 pages." }
         val document = PdfDocument()
         val pageW = options.page.width.toFloat()
         val pageH = options.page.height.toFloat()
@@ -42,7 +46,6 @@ object WorksheetPdf {
                 document.finishPage(page)
                 pageNumber++
             }
-            val perPage = options.charactersPerPage.coerceIn(1, 8)
             options.characters.chunked(perPage).forEach { group ->
                 val page = document.startPage(
                     PdfDocument.PageInfo.Builder(options.page.width, options.page.height, pageNumber).create(),

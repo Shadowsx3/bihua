@@ -99,8 +99,12 @@ class InkRecognitionService : InkReader {
 
     private suspend fun tagReady(tag: String): Boolean {
         if (closed) return false
-        val identifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return false
-        val model = DigitalInkRecognitionModel.builder(identifier).build()
+        val identifier = runCatching {
+            DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag)
+        }.getOrNull() ?: return false
+        val model = runCatching {
+            DigitalInkRecognitionModel.builder(identifier).build()
+        }.getOrNull() ?: return false
         return runCatching {
             kotlinx.coroutines.withTimeoutOrNull(READY_WAIT_MS) {
                 RemoteModelManager.getInstance().isModelDownloaded(model).await()
@@ -157,9 +161,14 @@ class InkRecognitionService : InkReader {
     private suspend fun prepareTag(tag: String): Boolean {
         if (QaFlags.noInkModel) return false
         if (QaFlags.slowInkMs > 0L) kotlinx.coroutines.delay(QaFlags.slowInkMs)
-        val identifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return false
-        val model = DigitalInkRecognitionModel.builder(identifier).build()
-        val manager = RemoteModelManager.getInstance()
+        val identifier = runCatching {
+            DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag)
+        }.getOrNull() ?: return false
+        val model = runCatching {
+            DigitalInkRecognitionModel.builder(identifier).build()
+        }.getOrNull() ?: return false
+        val manager = runCatching { RemoteModelManager.getInstance() }
+            .getOrNull() ?: return false
         return runCatching {
             val downloaded = kotlinx.coroutines.withTimeoutOrNull(READY_WAIT_MS) {
                 manager.isModelDownloaded(model).await()
@@ -238,8 +247,12 @@ class InkRecognitionService : InkReader {
         } else {
             targetLanguageTag(mode, target)
         } ?: return RecognitionResult(emptyList(), false)
-        val identifier = DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag) ?: return RecognitionResult(emptyList(), false)
-        val model = DigitalInkRecognitionModel.builder(identifier).build()
+        val identifier = runCatching {
+            DigitalInkRecognitionModelIdentifier.fromLanguageTag(tag)
+        }.getOrNull() ?: return RecognitionResult(emptyList(), false)
+        val model = runCatching {
+            DigitalInkRecognitionModel.builder(identifier).build()
+        }.getOrNull() ?: return RecognitionResult(emptyList(), false)
         // A missing model can wait a long time on a slow connection. Give the
         // download a reasonable window, then fail visibly instead of spinning
         // forever.

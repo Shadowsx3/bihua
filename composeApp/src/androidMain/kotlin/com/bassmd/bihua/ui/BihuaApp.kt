@@ -729,7 +729,12 @@ fun BihuaApp(
     val charactersBrowseState = rememberCharactersBrowseState(tabReset.key(Tab.CHARACTERS))
     LaunchedEffect(showTour, tourStep) {
         if (!showTour) return@LaunchedEffect
-        when (TOUR_STEPS[tourStep].destination) {
+        val tour = TOUR_STEPS.getOrNull(tourStep)
+        if (tour == null) {
+            tourStep = 0
+            return@LaunchedEffect
+        }
+        when (tour.destination) {
             TourDestination.HOME -> tab = Tab.HOME
             TourDestination.CHARACTERS -> {
                 tab = Tab.CHARACTERS
@@ -1461,7 +1466,7 @@ fun BihuaApp(
                     ),
                 )
             }
-            if (elapsed > 0) progressStore.shiftDueDates(elapsed)
+            if (elapsed > 0) runCatching { progressStore.shiftDueDates(elapsed) }
             progressVersion++
         }
     }
@@ -1516,12 +1521,14 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.gradeMix(
-                days = progressWindowState.days,
-                mode = mode.name,
-                fromMs = progressWindowState.startMs,
-                toMs = progressWindowState.endMs,
-            )
+            safeRead(com.bassmd.bihua.progress.GradeMix(0, 0, 0, 0)) {
+                progressStore.gradeMix(
+                    days = progressWindowState.days,
+                    mode = mode.name,
+                    fromMs = progressWindowState.startMs,
+                    toMs = progressWindowState.endMs,
+                )
+            }
         }
     }
     val reviewTotals by produceState(0 to 0f, progressVersion, visibleCharacters, settings, cards,
@@ -1529,7 +1536,9 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.reviewTotals(visibleCharacters.orEmpty(), settings, cards)
+            safeRead(0 to 0f) {
+                progressStore.reviewTotals(visibleCharacters.orEmpty(), settings, cards)
+            }
         }
     }
     val vacation = com.bassmd.bihua.settings.Vacation.isActive(settings.vacationStartedAtMs)
@@ -1563,12 +1572,14 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.practiceTimeMs(
-                days = progressWindowState.days,
-                mode = mode.name,
-                fromMs = progressWindowState.startMs,
-                toMs = progressWindowState.endMs,
-            )
+            safeRead(0L) {
+                progressStore.practiceTimeMs(
+                    days = progressWindowState.days,
+                    mode = mode.name,
+                    fromMs = progressWindowState.startMs,
+                    toMs = progressWindowState.endMs,
+                )
+            }
         }
     }
     val writingPace by produceState<com.bassmd.bihua.progress.WritingPace?>(
@@ -1580,12 +1591,14 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.writingPace(
-                days = progressWindowState.days,
-                mode = mode.name,
-                fromMs = progressWindowState.startMs,
-                toMs = progressWindowState.endMs,
-            )
+            safeRead(null) {
+                progressStore.writingPace(
+                    days = progressWindowState.days,
+                    mode = mode.name,
+                    fromMs = progressWindowState.startMs,
+                    toMs = progressWindowState.endMs,
+                )
+            }
         }
     }
     val previousWritingPace by produceState<com.bassmd.bihua.progress.WritingPace?>(
@@ -1601,22 +1614,24 @@ fun BihuaApp(
             null
         } else {
             withContext(Dispatchers.IO) {
-                val previousEnd = start.minus(1, DateTimeUnit.DAY)
-                val previousStart = previousEnd.minus(
-                    (progressWindowState.days - 1).coerceAtLeast(0),
-                    DateTimeUnit.DAY,
-                )
-                progressStore.writingPace(
-                    mode = mode.name,
-                    fromMs = com.bassmd.bihua.settings.DayBoundary.startMs(
-                        previousStart,
-                        settings.dayStartHour,
-                    ),
-                    toMs = com.bassmd.bihua.settings.DayBoundary.startMs(
-                        previousEnd.plus(1, DateTimeUnit.DAY),
-                        settings.dayStartHour,
-                    ),
-                )
+                safeRead(null) {
+                    val previousEnd = start.minus(1, DateTimeUnit.DAY)
+                    val previousStart = previousEnd.minus(
+                        (progressWindowState.days - 1).coerceAtLeast(0),
+                        DateTimeUnit.DAY,
+                    )
+                    progressStore.writingPace(
+                        mode = mode.name,
+                        fromMs = com.bassmd.bihua.settings.DayBoundary.startMs(
+                            previousStart,
+                            settings.dayStartHour,
+                        ),
+                        toMs = com.bassmd.bihua.settings.DayBoundary.startMs(
+                            previousEnd.plus(1, DateTimeUnit.DAY),
+                            settings.dayStartHour,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -1629,12 +1644,14 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.taskStats(
-                days = progressWindowState.days,
-                mode = mode.name,
-                fromMs = progressWindowState.startMs,
-                toMs = progressWindowState.endMs,
-            )
+            safeRead(emptyMap<String, com.bassmd.bihua.progress.TaskStat>()) {
+                progressStore.taskStats(
+                    days = progressWindowState.days,
+                    mode = mode.name,
+                    fromMs = progressWindowState.startMs,
+                    toMs = progressWindowState.endMs,
+                )
+            }
         }
     }
     val memoryBuckets: List<com.bassmd.bihua.progress.MemoryBucket> =
@@ -2081,7 +2098,7 @@ fun BihuaApp(
                     },
                     onAddReason = { item, reason ->
                         scope.launch {
-                            progressStore.setLatestReason(item.id, reason)
+                            runCatching { progressStore.setLatestReason(item.id, reason) }
                             progressVersion++
                         }
                     },
@@ -2095,7 +2112,7 @@ fun BihuaApp(
                     onLoadVariants = { character -> repository?.variants(character).orEmpty() },
                     palacePegs = palacePegs,
                     onSaveMnemonic = { entry ->
-                        progressStore.saveMnemonic(entry)
+                        runCatching { progressStore.saveMnemonic(entry) }
                     },
                     undoSignal = undoSignal,
                     onClose = { complete ->
@@ -2322,7 +2339,7 @@ fun BihuaApp(
                                 memoryLevels = memoryLevels,
                                 onSetMemoryLevel = { entry, level ->
                                     scope.launch {
-                                        progressStore.setMemoryLevel(entry, settings, level)
+                                        runCatching { progressStore.setMemoryLevel(entry, settings, level) }
                                         progressVersion++
                                     }
                                 },
@@ -2476,7 +2493,7 @@ fun BihuaApp(
                                 memoryLevels = memoryLevels,
                                 onSetMemoryLevel = { entry, level ->
                                     scope.launch {
-                                        progressStore.setMemoryLevel(entry, settings, level)
+                                        runCatching { progressStore.setMemoryLevel(entry, settings, level) }
                                         progressVersion++
                                     }
                                 },
@@ -2563,7 +2580,7 @@ fun BihuaApp(
             }.toMap(),
             onSetMemoryLevel = { entry, level ->
                 scope.launch {
-                    progressStore.setMemoryLevel(entry, settings, level)
+                    runCatching { progressStore.setMemoryLevel(entry, settings, level) }
                     progressVersion++
                 }
             },
@@ -2654,7 +2671,9 @@ fun BihuaApp(
             mode,
             studioRevision,
         ) {
-            value = withContext(Dispatchers.IO) { progressStore.mnemonics(mode.name) }
+            value = withContext(Dispatchers.IO) {
+                safeRead(emptyList()) { progressStore.mnemonics(mode.name) }
+            }
         }
         val studioPegs by produceState(
             emptyList<com.bassmd.bihua.progress.PalacePeg>(),
@@ -2690,28 +2709,28 @@ fun BihuaApp(
                     },
                     onSaveMnemonic = { entry ->
                         scope.launch {
-                            progressStore.saveMnemonic(entry)
+                            runCatching { progressStore.saveMnemonic(entry) }
                             studioRevision++
                             progressVersion++
                         }
                     },
                     onDeleteMnemonic = { character ->
                         scope.launch {
-                            progressStore.deleteMnemonic(mode.name, character)
+                            runCatching { progressStore.deleteMnemonic(mode.name, character) }
                             studioRevision++
                             progressVersion++
                         }
                     },
                     onSavePalacePeg = { peg ->
                         scope.launch {
-                            progressStore.savePalacePeg(peg)
+                            runCatching { progressStore.savePalacePeg(peg) }
                             studioRevision++
                             progressVersion++
                         }
                     },
                     onDeletePalacePeg = { kind, label ->
                         scope.launch {
-                            progressStore.deletePalacePeg(mode.name, kind, label)
+                            runCatching { progressStore.deletePalacePeg(mode.name, kind, label) }
                             studioRevision++
                             progressVersion++
                         }

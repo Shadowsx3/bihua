@@ -29,6 +29,7 @@ data class LearnSessionState(
             pending.isNotEmpty() &&
             pending.all { it in itemIds.indices } &&
             position in pending.indices &&
+            stepOrdinal in 0..2 &&
             attempts.size == itemIds.size
 
     fun attemptsMap(): Map<Int, Int> =

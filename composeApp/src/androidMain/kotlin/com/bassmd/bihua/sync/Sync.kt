@@ -378,7 +378,11 @@ internal fun readSyncRequest(input: InputStream): SyncHttpRequest {
             contentLength = header.substringAfter(':').trim().toIntOrNull() ?: 0
         }
     }
-    val body = ByteArray(contentLength.coerceAtLeast(0))
+    // Never trust a peer's Content-Length for allocation.
+    if (contentLength < 0 || contentLength > 128 * 1024 * 1024) {
+        throw java.io.IOException("Sync request is too large.")
+    }
+    val body = ByteArray(contentLength)
     var offset = 0
     while (offset < body.size) {
         val read = input.read(body, offset, body.size - offset)

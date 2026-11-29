@@ -24,7 +24,16 @@ object ReadingCheck {
             .map { it.trim().trim('.', '-') }
             .filter { it.isNotEmpty() }
         val typed = input.trim()
-        if (typed.isEmpty()) return ReadingCheckResult(false, false, answers.firstOrNull().orEmpty())
+        if (answers.isEmpty()) {
+            // Korean ㅇ ships with the reading "-" (a silent/ng initial).
+            // Accept the natural answers instead of calling first() on an
+            // empty list during the live preview or Check.
+            val raw = reading.trim()
+            val accepted = mode == StudyMode.KOREAN && raw == "-" &&
+                typed.lowercase().replace(" ", "") in setOf("ㅇ", "ng", "ieung", "-")
+            return ReadingCheckResult(accepted, false, raw.ifBlank { "?" })
+        }
+        if (typed.isEmpty()) return ReadingCheckResult(false, false, answers.first())
         return when (mode) {
             StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL -> checkChinese(answers, typed)
             StudyMode.JAPANESE -> checkJapanese(answers, typed)

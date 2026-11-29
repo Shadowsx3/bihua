@@ -33,7 +33,13 @@ fun PuzzleParts.Companion.load(context: Context): PuzzleParts? {
     } finally {
         db.close()
     }
-    if (loaded == null) {
+    if (loaded == null ||
+        loaded.settings.isEmpty() ||
+        loaded.times.isEmpty() ||
+        loaded.weathers.isEmpty() ||
+        loaded.familyNames.isEmpty() ||
+        loaded.obstacles.isEmpty()
+    ) {
         file.delete()
         return null
     }

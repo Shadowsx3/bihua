@@ -12,13 +12,14 @@ class LearnSessionStateTest {
         pending: List<Int> = listOf(0, 1),
         position: Int = 0,
         attempts: List<Int> = listOf(1, 0),
+        stepOrdinal: Int = 2,
     ) = LearnSessionState(
         mode = StudyMode.SIMPLIFIED,
         itemIds = listOf("SIMPLIFIED:U+4E00", "SIMPLIFIED:U+4E8C"),
         pending = pending,
         position = position,
         attempts = attempts,
-        stepOrdinal = 2,
+        stepOrdinal = stepOrdinal,
         learned = 1,
         xpEarned = 6,
         leveledUp = false,
@@ -40,5 +41,7 @@ class LearnSessionStateTest {
         assertFalse(state(position = 2).isValid)
         assertFalse(state(attempts = listOf(1)).isValid)
         assertFalse(state(pending = emptyList()).isValid)
+        assertFalse(state(stepOrdinal = 3).isValid)
+        assertFalse(state(stepOrdinal = -1).isValid)
     }
 }

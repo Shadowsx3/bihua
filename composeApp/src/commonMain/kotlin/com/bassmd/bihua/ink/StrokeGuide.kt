@@ -37,6 +37,7 @@ import com.bassmd.bihua.content.GuideStroke
 import com.bassmd.bihua.content.LocalGuideSource
 import com.bassmd.bihua.ui.theme.GuideGreen
 import com.bassmd.bihua.ui.theme.LocalBihuaPalette
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -50,7 +51,13 @@ fun rememberStrokeGuide(characterId: String?): CharacterGuide? {
         value = if (characterId == null || repository == null) {
             null
         } else {
-            withContext(Dispatchers.Default) { repository.guide(characterId) }
+            try {
+                withContext(Dispatchers.Default) { repository.guide(characterId) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         }
     }
     return guide

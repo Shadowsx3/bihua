@@ -2,6 +2,8 @@
 
 package com.bassmd.bihua.settings
 
+import com.bassmd.bihua.util.readTextLimited
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -353,7 +355,7 @@ fun SettingsScreen(
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readTextLimited() }
                 }.getOrNull()
             }
             if (text == null) {
@@ -448,7 +450,9 @@ fun SettingsScreen(
     }
     LaunchedEffect(settingsSection, progress, settings.fsrsProfiles, settings.fsrsWeights, weightProfile, settings.shareIdenticalGlyphs) {
         if (settingsSection == "Schedule") {
-            val rows = progress?.trainingRows(settings.shareIdenticalGlyphs).orEmpty()
+            val rows = runCatching {
+                progress?.trainingRows(settings.shareIdenticalGlyphs)
+            }.getOrNull().orEmpty()
             weightReviewCount = rows.count { it.profile == weightProfile }
             sbdReviewCount = rows.size
         }
@@ -656,7 +660,7 @@ fun SettingsScreen(
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readTextLimited() }
                 }.getOrNull().orEmpty()
             }
             applyWeightText(text, "Imported from ${uri.lastPathSegment ?: "file"}")

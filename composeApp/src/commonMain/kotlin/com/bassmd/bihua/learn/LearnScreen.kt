@@ -330,7 +330,7 @@ fun LearnScreen(
 
     val index = session.current ?: -1
     val currentItem = items.getOrNull(index)
-    val step = steps[stepOrdinal]
+    val step = steps.getOrNull(stepOrdinal) ?: Step.RECALL
     val plannedTask = remember(
         currentItem?.id,
         currentItem?.reps,
@@ -980,7 +980,8 @@ fun LearnScreen(
                         },
                         onPrimary = {
                             if (step == Step.TRACE) {
-                                stepOrdinal++
+                                stepOrdinal = (stepOrdinal + 1)
+                                    .coerceAtMost(Step.RECALL.ordinal)
                                 resetDrawing()
                             } else {
                                 com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
@@ -1229,7 +1230,8 @@ fun LearnScreen(
                         },
                         onPrimary = {
                             if (step == Step.TRACE) {
-                                stepOrdinal++
+                                stepOrdinal = (stepOrdinal + 1)
+                                    .coerceAtMost(Step.RECALL.ordinal)
                                 resetDrawing()
                             } else {
                                 com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)

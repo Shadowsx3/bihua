@@ -70,6 +70,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.FeaturedWords
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.util.readTextLimited
 import com.bassmd.bihua.settings.AppSettings
 import com.bassmd.bihua.settings.SettingsStore
 import com.bassmd.bihua.settings.StudyList
@@ -191,7 +192,7 @@ fun StudyListsScreen(
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         input.bufferedReader().use { reader ->
-                            StudyListImport.parse(reader.readText(), importFileName, characters)
+                            StudyListImport.parse(reader.readTextLimited(), importFileName, characters)
                         }
                     }
                 }.getOrNull()

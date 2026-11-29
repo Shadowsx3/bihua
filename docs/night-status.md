@@ -558,7 +558,7 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 
 - Signed AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
   (24 MB), SHA-256
-  `e5fa18b556f6048bf7690f1018a6f303ad0155aa36a2d537cfc9333c0af135e2`.
+  `0d1fdc972dfcaf275e9a04f219b18a050b1141b69f06de508e0c205fa609179e`.
 - `scripts/play-audit.sh` passes: versionCode 24, versionName 1.1.3, target 37,
   minSdk 29, arm64-only, expected permissions (including
   `ACCESS_LOCAL_NETWORK`), non-debug, upload-key signed.
@@ -590,6 +590,11 @@ sidecar storage, and shared-glyph XP ledger equivalence.
   rollback, full-schema import validation, DataStore corruption fallback,
   safe Home/Progress reads, draw-search/model error boundaries, process-scoped
   ink service, widget/WorkManager guards, and puzzle/CSV load failures.
+- Korean ㅇ no longer throws on its punctuation-only reading; worksheet
+  “All” is capped at 60 pages; activity charts clamp hostile timestamps;
+  study-list/worksheet imports are capped at 4 M characters; saved lesson
+  steps are validated; tour steps, quest parts, sync bodies and ML Kit model
+  construction are guarded.
 - Next: confirm install source and versionCode, then obtain the stack trace or
   a logcat capture before changing code for this report.
 

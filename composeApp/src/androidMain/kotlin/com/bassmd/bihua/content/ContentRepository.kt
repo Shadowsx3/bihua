@@ -517,7 +517,7 @@ class SqliteContentRepository(
      */
     private val contentVersion = 34
 
-    private fun copyIfNeeded(target: File) {
+    private fun copyIfNeeded(target: File) = synchronized(CONTENT_COPY_LOCK) {
         val assetLength = context.assets.openFd("bihua_content.db").use { it.length }
         val prefs = context.getSharedPreferences("bihua-content", android.content.Context.MODE_PRIVATE)
         if (
@@ -540,6 +540,11 @@ class SqliteContentRepository(
             temp.delete()
         }
         prefs.edit().putInt("version", contentVersion).apply()
+    }
+
+    private companion object {
+        /** One process-wide copy; two readers must not race the same .tmp. */
+        val CONTENT_COPY_LOCK = Any()
     }
 }
 

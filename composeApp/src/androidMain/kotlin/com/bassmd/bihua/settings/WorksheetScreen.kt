@@ -1,5 +1,7 @@
 package com.bassmd.bihua.settings
 
+import com.bassmd.bihua.util.readTextLimited
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -133,6 +135,8 @@ private data class WorksheetExport(
 )
 
 @OptIn(ExperimentalLayoutApi::class)
+private const val WORKSHEET_MAX_PAGES = 60
+
 @Composable
 fun WorksheetScreen(
     mode: StudyMode,
@@ -250,9 +254,21 @@ fun WorksheetScreen(
             it.perPage == perPage && it.grid == grid
     }
     val orderedPool = if (reverse) pool.reversed() else pool
-    val selected = if (selectAll) orderedPool else orderedPool.take(count)
+    // A worksheet holds at most 60 pages. "All" on Korean/Japanese would
+    // otherwise allocate 300+ pages in one PdfDocument.
+    val maxCharacters = WORKSHEET_MAX_PAGES * perPage
+    val requested = if (selectAll) orderedPool else orderedPool.take(count)
+    val selected = requested.take(maxCharacters)
+    val truncated = requested.size > selected.size
     val pages = if (selected.isEmpty()) 0 else
         (selected.size + perPage - 1) / perPage + if (includeCover) 1 else 0
+    val sheetSummary = buildString {
+        append(characterCount(selected.size))
+        append(" · ")
+        append(pages)
+        append(if (pages == 1) " page" else " pages")
+        if (truncated) append(" · first ${selected.size} only")
+    }
 
     var pendingExport by remember { mutableStateOf<WorksheetExport?>(null) }
     var showPdfExport by remember { mutableStateOf(false) }
@@ -372,7 +388,7 @@ fun WorksheetScreen(
         scope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readTextLimited() }
                 }.getOrNull().orEmpty()
             }
             val byGlyph = characters.associateBy { it.character }
@@ -474,7 +490,7 @@ fun WorksheetScreen(
                             if (selected.isEmpty()) {
                                 "Choose at least one character"
                             } else {
-                                "${characterCount(selected.size)} · $pages ${if (pages == 1) "page" else "pages"}"
+                                sheetSummary
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = InkDark,
@@ -657,7 +673,7 @@ fun WorksheetScreen(
                                     color = InkDark,
                                 )
                                 Text(
-                                    "${characterCount(selected.size)} · $pages ${if (pages == 1) "page" else "pages"}",
+                                    sheetSummary,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = InkSoft,
                                 )
