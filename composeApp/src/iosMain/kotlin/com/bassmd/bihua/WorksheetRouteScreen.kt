@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -203,17 +204,41 @@ private fun WorksheetBody(
     val studyEntries = remember(characters, IosDesk.studyLists.activeId) {
         IosDesk.studyLists.activeCharacters(characters)
     }
-    val recent = remember(characters) {
-        runCatching { IosDesk.progress.recentlyLearned(characters, null, Long.MAX_VALUE, 16, mode) }
-            .getOrDefault(emptyList())
+    // These walk the whole history; keep them off the composition thread.
+    val recent by produceState(
+        emptyList<com.bassmd.bihua.content.CharacterEntry>(),
+        characters,
+        mode,
+        IosDesk.progress.revision,
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                IosDesk.progress.recentlyLearned(characters, null, Long.MAX_VALUE, 16, mode)
+            }.getOrDefault(emptyList())
+        }
     }
-    val tricky = remember(characters) {
-        runCatching { IosDesk.progress.recentMistakes(characters, null, Long.MAX_VALUE, 16, mode) }
-            .getOrDefault(emptyList())
+    val tricky by produceState(
+        emptyList<com.bassmd.bihua.content.CharacterEntry>(),
+        characters,
+        mode,
+        IosDesk.progress.revision,
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                IosDesk.progress.recentMistakes(characters, null, Long.MAX_VALUE, 16, mode)
+            }.getOrDefault(emptyList())
+        }
     }
-    val confusions = remember(characters) {
-        runCatching { IosDesk.progress.topConfusions(characters, 16) }
-            .getOrDefault(emptyList())
+    val confusions by produceState(
+        emptyList<com.bassmd.bihua.content.CharacterEntry>(),
+        characters,
+        IosDesk.progress.revision,
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching {
+                IosDesk.progress.topConfusions(characters, 16)
+            }.getOrDefault(emptyList())
+        }
     }
     val picked = remember(pickedIds, byId) { pickedIds.mapNotNull { byId[it] } }
     val startAt = startAtText.toIntOrNull()?.coerceIn(1, course.size.coerceAtLeast(1)) ?: 1

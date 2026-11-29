@@ -9,7 +9,7 @@ AAB; it predates the patch fixes and reuses versionCode 23.
 
 - AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
 - AAB SHA-256:
-  `0d1fdc972dfcaf275e9a04f219b18a050b1141b69f06de508e0c205fa609179e`
+  `9aacf446dd72bf8c682a83284247bf7a1d020449e68533e21cc6cc04df7c95ee`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports

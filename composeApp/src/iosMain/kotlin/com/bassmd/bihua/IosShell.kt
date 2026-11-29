@@ -333,6 +333,26 @@ internal object IosDesk {
     }
 }
 
+private data class IosProgressData(
+    val rangeActivity: List<com.bassmd.bihua.content.DayActivity> = emptyList(),
+    val calendarActivity: List<com.bassmd.bihua.content.DayActivity> = emptyList(),
+    val streakDays: Int = 0,
+    val history: List<com.bassmd.bihua.content.DayActivity> = emptyList(),
+    val gradeMix: com.bassmd.bihua.progress.GradeMix =
+        com.bassmd.bihua.progress.GradeMix(0, 0, 0, 0),
+    val taskStats: Map<String, com.bassmd.bihua.progress.TaskStat> = emptyMap(),
+    val practiceTimeMs: Long = 0L,
+    val writingPace: com.bassmd.bihua.progress.WritingPace? = null,
+    val previousWritingPace: com.bassmd.bihua.progress.WritingPace? = null,
+    val forecast: List<com.bassmd.bihua.progress.ForecastDay> = emptyList(),
+    val reviewedInRange: List<com.bassmd.bihua.content.CharacterEntry> = emptyList(),
+    val mistakes: List<com.bassmd.bihua.content.CharacterEntry> = emptyList(),
+    val confusions: List<com.bassmd.bihua.content.CharacterEntry> = emptyList(),
+    val recentlyLearned: List<com.bassmd.bihua.content.CharacterEntry> = emptyList(),
+    val memoryBuckets: List<com.bassmd.bihua.progress.MemoryBucket> = emptyList(),
+    val averageInterval: Float = 0f,
+)
+
 @Composable
 fun IosRouteScreen(
     routeId: String?,
@@ -1898,70 +1918,133 @@ fun IosRouteScreen(
                 val progress = IosDesk.progress
                 val hour = settings.dayStartHour
                 val chars = loaded.orEmpty()
-                val rangeActivity = remember(revision, window, hour, mode) {
-                    progress.activity(window.days, window.endDaysAgo, hour, mode)
-                }
-                val calendarWindow = when {
-                    window.isCustom -> window.days.coerceAtMost(366)
-                    window.preset == ProgressRange.WEEK -> 7
-                    window.preset == ProgressRange.MONTH -> 35
-                    window.preset == ProgressRange.QUARTER -> 91
-                    window.preset == ProgressRange.YEAR -> 365
-                    else -> 0
-                }
-                val calendarActivity = remember(revision, calendarWindow, window.endDaysAgo, hour, mode) {
-                    val days = progress.activity(calendarWindow, window.endDaysAgo, hour, mode)
-                    if (calendarWindow == 0) days.takeLast(366) else days
-                }
-                val streakDays = remember(revision, hour, mode) {
-                    // All time: the 366-day calendar window used to cap the
-                    // streak number at 366.
-                    studyStreak(progress.activity(0, 0, hour, mode))
-                }
-                val history = remember(revision, window, hour, mode) {
-                    progress.learnedHistory(window.days, window.endDaysAgo, hour, mode)
-                }
-                val gradeMix = remember(revision, window, mode) {
-                    progress.gradeMix(window.startMs, window.endMs, mode)
-                }
-                val taskStats = remember(revision, window, mode) {
-                    progress.taskStats(window.startMs, window.endMs, mode)
-                }
-                val practiceTimeMs = remember(revision, window, mode) {
-                    progress.practiceTimeMs(window.startMs, window.endMs, mode)
-                }
-                val writingPace = remember(revision, window, mode) {
-                    progress.writingPace(window.startMs, window.endMs, mode)
-                }
-                val previousWritingPace = remember(revision, window, mode) {
-                    val startMs = window.startMs
-                    if (window.allTime || startMs == null) {
-                        null
-                    } else {
-                        progress.writingPace(startMs - window.days * 86_400_000L, startMs, mode)
+                // Compute the report off the main thread. At 400 days these
+                // are full-history scans; doing them inside composition could
+                // trip the watchdog on a slow device.
+                val progressData by produceState(
+                    IosProgressData(),
+                    revision,
+                    window,
+                    hour,
+                    mode,
+                    chars,
+                    settings,
+                    progressToday,
+                ) {
+                    value = kotlinx.coroutines.withContext(
+                        kotlinx.coroutines.Dispatchers.Default,
+                    ) {
+                        fun <T> safe(fallback: T, block: () -> T): T =
+                            try {
+                                block()
+                            } catch (_: Exception) {
+                                fallback
+                            }
+                        val calendarWindow = when {
+                            window.isCustom -> window.days.coerceAtMost(366)
+                            window.preset == ProgressRange.WEEK -> 7
+                            window.preset == ProgressRange.MONTH -> 35
+                            window.preset == ProgressRange.QUARTER -> 91
+                            window.preset == ProgressRange.YEAR -> 365
+                            else -> 0
+                        }
+                        val calendarActivity = safe(emptyList()) {
+                            val days = progress.activity(
+                                calendarWindow,
+                                window.endDaysAgo,
+                                hour,
+                                mode,
+                            )
+                            if (calendarWindow == 0) days.takeLast(366) else days
+                        }
+                        IosProgressData(
+                            rangeActivity = safe(emptyList()) {
+                                progress.activity(window.days, window.endDaysAgo, hour, mode)
+                            },
+                            calendarActivity = calendarActivity,
+                            streakDays = safe(0) {
+                                studyStreak(progress.activity(0, 0, hour, mode))
+                            },
+                            history = safe(emptyList()) {
+                                progress.learnedHistory(window.days, window.endDaysAgo, hour, mode)
+                            },
+                            gradeMix = safe(com.bassmd.bihua.progress.GradeMix(0, 0, 0, 0)) {
+                                progress.gradeMix(window.startMs, window.endMs, mode)
+                            },
+                            taskStats = safe(emptyMap()) {
+                                progress.taskStats(window.startMs, window.endMs, mode)
+                            },
+                            practiceTimeMs = safe(0L) {
+                                progress.practiceTimeMs(window.startMs, window.endMs, mode)
+                            },
+                            writingPace = safe(null) {
+                                progress.writingPace(window.startMs, window.endMs, mode)
+                            },
+                            previousWritingPace = safe(null) {
+                                val startMs = window.startMs
+                                if (window.allTime || startMs == null) {
+                                    null
+                                } else {
+                                    progress.writingPace(
+                                        startMs - window.days * 86_400_000L,
+                                        startMs,
+                                        mode,
+                                    )
+                                }
+                            },
+                            forecast = safe(emptyList()) {
+                                progress.dueForecast(chars, settings, 14, progressToday, hour)
+                            },
+                            reviewedInRange = safe(emptyList()) {
+                                progress.reviewedInRange(
+                                    chars,
+                                    window.startMs,
+                                    window.endMs,
+                                    mode = mode,
+                                )
+                            },
+                            mistakes = safe(emptyList()) {
+                                progress.recentMistakes(
+                                    chars,
+                                    window.startMs,
+                                    window.endMs,
+                                    mode = mode,
+                                )
+                            },
+                            confusions = safe(emptyList()) {
+                                progress.topConfusions(chars, 12)
+                            },
+                            recentlyLearned = safe(emptyList()) {
+                                progress.recentlyLearned(
+                                    chars,
+                                    window.startMs,
+                                    window.endMs,
+                                    mode = mode,
+                                )
+                            },
+                            memoryBuckets = safe(emptyList()) {
+                                progress.memoryBuckets(chars)
+                            },
+                            averageInterval = safe(0f) { progress.averageInterval(chars) },
+                        )
                     }
                 }
-                val forecast = remember(revision, chars, settings, progressToday) {
-                    progress.dueForecast(chars, settings, 14, progressToday, hour)
-                }
-                val reviewedInRange = remember(revision, chars, window, mode) {
-                    progress.reviewedInRange(chars, window.startMs, window.endMs, mode = mode)
-                }
-                val mistakes = remember(revision, chars, window, mode) {
-                    progress.recentMistakes(chars, window.startMs, window.endMs, mode = mode)
-                }
-                val confusions = remember(revision, chars, mode) {
-                    progress.topConfusions(chars, 12)
-                }
-                val recentlyLearned = remember(revision, chars, window, mode) {
-                    progress.recentlyLearned(chars, window.startMs, window.endMs, mode = mode)
-                }
-                val memoryBuckets = remember(revision, chars) {
-                    progress.memoryBuckets(chars)
-                }
-                val averageInterval = remember(revision, chars) {
-                    progress.averageInterval(chars)
-                }
+                val rangeActivity = progressData.rangeActivity
+                val calendarActivity = progressData.calendarActivity
+                val streakDays = progressData.streakDays
+                val history = progressData.history
+                val gradeMix = progressData.gradeMix
+                val taskStats = progressData.taskStats
+                val practiceTimeMs = progressData.practiceTimeMs
+                val writingPace = progressData.writingPace
+                val previousWritingPace = progressData.previousWritingPace
+                val forecast = progressData.forecast
+                val reviewedInRange = progressData.reviewedInRange
+                val mistakes = progressData.mistakes
+                val confusions = progressData.confusions
+                val recentlyLearned = progressData.recentlyLearned
+                val memoryBuckets = progressData.memoryBuckets
+                val averageInterval = progressData.averageInterval
                 ProgressScreen(
                     mode = mode,
                     characters = chars,

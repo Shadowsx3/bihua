@@ -2612,6 +2612,9 @@ fun SettingsScreen(
                                                     else ->
                                                         "The ${mode.modelLabel()} model did not arrive. Check your connection and try again."
                                                 }
+                                            } catch (_: Exception) {
+                                                modelStates[mode] = false
+                                                message = "The ${mode.modelLabel()} model could not be prepared. Try again."
                                             } finally {
                                                 preparingMode = null
                                             }

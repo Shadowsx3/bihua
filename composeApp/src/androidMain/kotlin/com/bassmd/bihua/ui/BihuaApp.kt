@@ -407,7 +407,7 @@ fun BihuaApp(
                 settings.onboarded &&
                 activeModeReady != true
             ) {
-                scope.launch { handwriting.prepare(mode) }
+                scope.launch { runCatching { handwriting.prepare(mode) } }
             }
         }
         inkLifecycleOwner.lifecycle.addObserver(observer)
@@ -418,7 +418,7 @@ fun BihuaApp(
     val online by com.bassmd.bihua.ai.NetworkStatus.online.collectAsStateWithLifecycle()
     LaunchedEffect(online, mode, settings.onboarded) {
         if (online && settings.onboarded && activeModeReady != true) {
-            withContext(Dispatchers.IO) { handwriting.prepare(mode) }
+            withContext(Dispatchers.IO) { runCatching { handwriting.prepare(mode) }.getOrDefault(false) }
         }
     }
     val noVoice = {
@@ -470,7 +470,7 @@ fun BihuaApp(
         // first frame after a skip, restore, or language switch. Keep this key
         // free of read-aloud toggles so a voice change cannot cancel a model
         // download that is already in flight.
-        withContext(Dispatchers.IO) { handwriting.prepare(target) }
+        withContext(Dispatchers.IO) { runCatching { handwriting.prepare(target) }.getOrDefault(false) }
     }
     LaunchedEffect(preloadMode, settings.readAloud) {
         val target = preloadMode ?: return@LaunchedEffect
@@ -531,7 +531,7 @@ fun BihuaApp(
                             sessionProgress = com.bassmd.bihua.settings.SessionProgress.NEXT_LESSON,
                         )
                     }
-                    scope.launch { handwriting.prepare(request.studyMode) }
+                    scope.launch { runCatching { handwriting.prepare(request.studyMode) } }
                 }
                 onboardingDataRequested = true
                 showOnboarding = false
@@ -586,7 +586,7 @@ fun BihuaApp(
                             onboardingRestoreMessage = null
                             progressVersion++
                             restored.getOrNull()?.let { restoredMode ->
-                                scope.launch { handwriting.prepare(restoredMode) }
+                                scope.launch { runCatching { handwriting.prepare(restoredMode) } }
                             }
                         } else {
                             val rolledBack = fallback
@@ -617,7 +617,7 @@ fun BihuaApp(
                 }
                 // Skip and normal finish both start the one-time reader now,
                 // not after the next screen happens to load.
-                scope.launch { handwriting.prepare(request.studyMode) }
+                scope.launch { runCatching { handwriting.prepare(request.studyMode) } }
                 startTourAfterOnboarding = startTour
                 showOnboarding = false
             },
@@ -665,7 +665,7 @@ fun BihuaApp(
         scriptName = mode.label,
         onClick = if (showInkFailure && !inkPreparingAny) {
             {
-                scope.launch { handwriting.prepare(mode) }
+                scope.launch { runCatching { handwriting.prepare(mode) } }
             }
         } else {
             null

@@ -48,7 +48,7 @@ object WidgetRefresh {
         val next = nextBoundary(LocalDateTime.now(), dayStartHour)
         val triggerAt = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         // Inexact and allowed while idle: a widget is not worth an exact wakeup.
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC, triggerAt, pending)
+        runCatching { alarm.setAndAllowWhileIdle(AlarmManager.RTC, triggerAt, pending) }
     }
     /** The next hour, day-part, or study-day boundary after [now]. */
     internal fun nextBoundary(now: LocalDateTime, dayStartHour: Int): LocalDateTime {
