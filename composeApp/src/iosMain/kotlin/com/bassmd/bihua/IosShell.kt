@@ -469,8 +469,16 @@ fun IosRouteScreen(
     val decorated = remember(characters, revision, clockTick) {
         characters?.let { IosDesk.progress.decorate(it) }
     }
-    val activity = remember(revision, today, mode, settings.dayStartHour) {
-        IosDesk.progress.activity(35, mode = mode, dayStartHour = settings.dayStartHour)
+    val activity by produceState(
+        emptyList<com.bassmd.bihua.content.DayActivity>(),
+        revision,
+        today,
+        mode,
+        settings.dayStartHour,
+    ) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            IosDesk.progress.activity(35, mode = mode, dayStartHour = settings.dayStartHour)
+        }
     }
     // All-time, not the 35-day activity window: Android's study-days tile is
     // a lifetime count and must not stop at 35.

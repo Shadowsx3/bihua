@@ -525,3 +525,16 @@ Play requirements.
   rating is not “Everyone”.
 - Confirm the live Data safety form matches the corrected table.
 - Decide on the transitive `FOREGROUND_SERVICE` permission (WorkManager only).
+
+## Post-audit performance hardening — 29 Nov
+
+- A lesson now saves its session on card/queue changes instead of on every
+  Meet -> Trace -> Write step. A process kill mid-card resumes at the last
+  saved step; this cuts iOS whole-document writes roughly threefold per card.
+- iOS Home’s 35-day activity chart is computed in `produceState` on
+  `Dispatchers.Default`, not during composition.
+- iOS reviewed/mistake/recently-learned lookups use one `associateBy` map
+  instead of a linear character search per result.
+
+Still deferred: iOS Progress/Worksheet full-history scans, whole-document
+sidecar storage, and shared-glyph XP ledger equivalence.

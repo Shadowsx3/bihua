@@ -1032,9 +1032,10 @@ class IosProgressStore(
                 }
             }
         }
+        val byId = characters.associateBy { it.id }
         return latest.entries
             .sortedByDescending { it.value }
-            .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
+            .mapNotNull { entry -> byId[entry.key] }
             .take(limit)
     }
 
@@ -1058,10 +1059,11 @@ class IosProgressStore(
                 }
             }
         }
+        val byId = characters.associateBy { it.id }
         return latest.entries
             .filter { it.value.grade == 1 }
             .sortedByDescending { it.value.atMs }
-            .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
+            .mapNotNull { entry -> byId[entry.key] }
             .take(limit)
     }
 
@@ -1071,14 +1073,17 @@ class IosProgressStore(
         toMs: Long,
         limit: Int = 12,
         mode: StudyMode? = null,
-    ): List<CharacterEntry> = file.cards.entries
-        .filter { (id, card) ->
-            matchesMode(id, card, mode) &&
-                card.firstAtMs > 0 && inRange(card.firstAtMs, fromMs, toMs)
-        }
-        .sortedByDescending { it.value.firstAtMs }
-        .mapNotNull { entry -> characters.firstOrNull { it.id == entry.key } }
-        .take(limit)
+    ): List<CharacterEntry> {
+        val byId = characters.associateBy { it.id }
+        return file.cards.entries
+            .filter { (id, card) ->
+                matchesMode(id, card, mode) &&
+                    card.firstAtMs > 0 && inRange(card.firstAtMs, fromMs, toMs)
+            }
+            .sortedByDescending { it.value.firstAtMs }
+            .mapNotNull { entry -> byId[entry.key] }
+            .take(limit)
+    }
 
     /** Real due counts for the next [days] study dates. */
     fun dueForecast(

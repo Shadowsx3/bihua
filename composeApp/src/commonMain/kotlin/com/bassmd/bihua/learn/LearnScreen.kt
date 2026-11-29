@@ -575,7 +575,10 @@ fun LearnScreen(
         // Only a lesson shows the answer first; a review is tested cold.
         showReference = step == Step.INTRODUCE
     }
-    LaunchedEffect(session, attempts, stepOrdinal, learned, xpEarned, leveledUp, items) {
+    // Save on card/queue changes, not on every Meet -> Trace -> Write step.
+    // A process kill mid-card resumes at the last saved step; that is cheaper
+    // than rewriting the whole iOS progress document three times per card.
+    LaunchedEffect(session, attempts, learned, xpEarned, leveledUp, items) {
         if (items.isEmpty()) return@LaunchedEffect
         onSessionChanged(
             LearnSessionState(
