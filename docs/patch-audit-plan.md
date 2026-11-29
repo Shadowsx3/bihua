@@ -187,4 +187,5 @@ Add coverage where the layer allows, in priority order:
 
 | Date | Batch | Agents | Outcome |
 |---|---|---|---|
-| 29 Nov | 1A/1B | session/undo/metrics; content/backup/PDF/settings | running |
+| 29 Nov | 1A | session/undo/metrics | reported; P0/P1 fixed, perf items deferred |
+| 29 Nov | 1B | content/backup/PDF/settings | running |

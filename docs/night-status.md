@@ -298,3 +298,58 @@ untouched.
 - Re-ran the Characters header/chips (default and AX5), known-mark,
   study-tools, and iPad two-pane journeys after the chip layout change; all
   green. No new build or submission was made.
+
+## First-patch audit — batch 1 (29 Nov)
+
+Read-only agents audited sessions/undo/metrics and content/backup. Each finding
+was checked against the code before fixing; one was a false positive.
+
+### Fixed and tested
+
+- **Again on lesson 1 no longer makes lesson 2 a from-memory write.** The step
+  after a grade now always opens a new card at Meet. `LearnStepTest` and the
+  iPhone confusion journey assert it.
+- **iOS settings edits mid-review no longer reset the session.** Adding or
+  removing a meaning synonym rebuilt the queue because `settings` was a
+  `remember` key; the queue now snapshots its settings.
+- **iOS undo after a cleared manual level keeps the history and XP.** The undo
+  token stored the cleared card as `null`, which deleted the row; it now
+  restores the stored card. Regression test added.
+- **iOS study days is all-time.** Home was counting the 35-day activity window,
+  so it stopped at 35; the store now counts distinct review dates.
+- **iOS Home/Progress tick at the study-day boundary.** A 60-second clock plus
+  an activation signal recomputes today, due/new, the calendar, and Continue.
+- **iOS display status matches Android**: known, then leech at five lapses,
+  then due, then learning. Tricky no longer disappears after one pass.
+- **iOS progress file recovery.** A corrupt primary falls back to a rotated
+  `.bak`, saves are refused while the file is unreadable, and the failure is
+  reported instead of overwriting years of history.
+- **Android Recent mistakes** now takes each character's latest grade, filters
+  by the review's course, and has no newest-400 cap.
+- **Streak is all-time** on both platforms instead of stopping at 366.
+- **Android resumed lessons use decorated characters**, so a known card does
+  not restart with Meet/Trace.
+- **Android Characters touched / PDF** reads the review's course and keeps
+  reviews whose card row was cleared.
+- **Undo recomputes the level-up feedback** on both platforms.
+- **Empty iOS review queue** says “Nothing is due right now” instead of
+  “0 characters, written from memory”.
+
+### Deferred to batch 2/3 with reasons
+
+- iOS Progress computes ~8 full-history scans during composition. Correct, but
+  100–400 ms at 30k reviews; move to `produceState`/IO in the performance batch.
+- iOS still decodes the whole document on the main thread at launch. Needs a
+  loading state; paired with the save-size work.
+- Android advances the lesson before the grade write completes; a failed write
+  is reported but the card is not re-offered. Needs a grade-result handshake.
+- Skip versus a paused session differs: Android discards the lesson, iOS keeps
+  the skipped card. Needs index remapping for both.
+- Java→iOS shared-glyph backup can lose the +20 known bonus when the transition
+  happened on a non-owner character. Needs ledger-equivalence tests with the
+  stored `xp_log`.
+
+### False positive
+
+- Android `writingPace` already reads `SUM(elapsed_ms)` with `getLong`; there is
+  no `Int` overflow. No change made.
