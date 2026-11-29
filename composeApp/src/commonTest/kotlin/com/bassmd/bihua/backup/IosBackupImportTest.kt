@@ -147,7 +147,7 @@ class IosBackupImportTest {
             BackupCodec.NEWER_VERSION,
             assertFailsWith<BackupException> {
                 IosBackupCodec.decodeText(
-                    iosBackupJson(progressJson = IOS_PROGRESS_JSON.replace("\"version\": 2", "\"version\": 3")),
+                    iosBackupJson(progressJson = IOS_PROGRESS_JSON.replace("\"version\": 2", "\"version\": 4")),
                 )
             }.message,
         )

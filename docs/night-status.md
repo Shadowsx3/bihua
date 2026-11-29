@@ -409,3 +409,59 @@ platform parity.
 - 11 writing/Hanja characters lack drawable guides; needs content data.
 - iOS has no `char_variant` export (kyūjitai/Japanese-Korean variants).
 - Corrupt settings/list blobs still reset to defaults and are overwritten.
+
+## First-patch audit — batch 2C/2D (29 Nov)
+
+The practice/quest and persistence/day-400 audits found two data-loss defects
+and several residual state-machine races.
+
+### Data safety
+
+- **Progress schema is now version 3.** The new `sessions`, per-review `xp`,
+  and `cleared` fields had shipped under version 2, so 1.0/1.1.2 readers
+  accepted and silently dropped them, resurrecting cleared cards as
+  zero-stability due cards. Older readers now refuse the document safely.
+- **A corrupt progress file is recoverable.** Import and Start over clear the
+  read-only latch, delete the unreadable primary/backup, and write again.
+  Start over no longer rotates the old history into `.bak`.
+- **Android recovers a killed import swap.** A startup check restores
+  `.pre-import` (or a healthy `.importing`) before SQLite creates an empty DB;
+  the swap and recovery share a process lock.
+- **Android clears both card keys on a memory-level clear**, so a sharing
+  toggle cannot leave the legacy glyph row behind.
+- **Confusion counts use an atomic upsert** instead of read-then-overwrite.
+
+### Practice and quest
+
+- Drill checks have a job + generation: Undo, Clear, Shuffle, Next, and a new
+  stroke cancel the recognition and stale results cannot land. Double taps
+  cannot start two checks; Next/Paper Next have the 350 ms guard.
+- Paper check keeps the answer visible when a character has no guide and the
+  “Strokes” chip is hidden; the guide-less Korean path no longer blanks.
+- Word-practice Undo, mode switches, and a new stroke cancel an in-flight
+  whole-word check; a fast double tap cannot launch two.
+- A quest gift chosen after “Show me one answer” is a fresh attempt, not a
+  fake correct solution. Korean gate/cast now use the same Han model, and the
+  Cast button stays locked through the result playback.
+- The iOS edge swipe cannot pop the whole quest from the grimoire/cast.
+- Compare no longer flashes “No stroke data” while guides load.
+- Practice says “still preparing” when a model download is in flight.
+- Outline, paper, and grimoire reference glyphs use a fixed physical size, so
+  AX5 text scaling no longer overflows their boxes.
+- iOS ink requests carry an id, cancel in `finally`, reject stale callbacks,
+  answer a busy bridge instead of dropping it, use unique files, and time out
+  in 30 s. A failed model download releases Prepare immediately.
+- Android records a multi-tag mode ready only when the full mode is checked,
+  and model downloads share the 20 s cap.
+
+### Still deferred (batch 3 / release hardening)
+
+- iOS saves the whole document per lesson step (backup rotation is skipped for
+  session-only writes; a sidecar or debounce is still needed).
+- iOS Progress/Worksheet still run their full-history scans in composition;
+  move to `produceState`/IO before calling day 400 fast.
+- iOS backup import re-decodes the progress JSON several times.
+- Android→iOS shared-glyph XP is not ledger-equivalent without `xp_log`.
+- Drill/Paper short-landscape layout, quest mid-chapter resume, quest met-save
+  failures, iOS export-file accumulation, worksheet “All” page count, and
+  content-only gaps (mature classifier, 11 missing guides, `char_variant`).

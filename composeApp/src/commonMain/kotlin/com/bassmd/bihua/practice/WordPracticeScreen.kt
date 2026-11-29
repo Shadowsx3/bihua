@@ -168,6 +168,19 @@ fun WordPracticeScreen(
     var wordResult by remember(word.word, wholeWord) { mutableStateOf<RecognitionResult?>(null) }
     var wordChecking by remember(word.word, wholeWord) { mutableStateOf(false) }
     var showCheckDialog by remember(word.word, wholeWord) { mutableStateOf(false) }
+    var wordCheckJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var wordCheckGeneration by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
+    fun cancelWordCheck() {
+        wordCheckGeneration += 1
+        wordCheckJob?.cancel()
+        wordCheckJob = null
+        wordChecking = false
+        wordResult = null
+        wordRevealed = false
+        showCheckDialog = false
+    }
+
     val wholeInk = remember(word.word, round, wholeWord) { InkState() }
     var clueGuide by remember(word.word) { mutableStateOf(false) }
     var clueProgress by remember(word.word) { mutableIntStateOf(0) }
@@ -440,10 +453,7 @@ fun WordPracticeScreen(
                         wholeWord = next
                         index = 0
                         revealed = false
-                        wordRevealed = false
-                        wordResult = null
-                        wordChecking = false
-                        showCheckDialog = false
+                        cancelWordCheck()
                         guideMode = WordGuideMode.OFF
                         clueGuide = false
                         clueProgress = 0
@@ -642,12 +652,7 @@ fun WordPracticeScreen(
                         IconButton(
                             onClick = {
                                 activeInk.undo()
-                                if (wholeWord) {
-                                    wordResult = null
-                                    wordRevealed = false
-                                    wordChecking = false
-                                    showCheckDialog = false
-                                }
+                                if (wholeWord) cancelWordCheck()
                             },
                             enabled = activeInk.canUndo,
                         ) {
@@ -735,30 +740,47 @@ fun WordPracticeScreen(
                             wordResult != null -> showCheckDialog = true
                             wholeInk.strokes.isEmpty() -> wordRevealed = true
                             else -> {
-                                scope.launch {
-                                    wordChecking = true
-                                    wordResult = null
-                                    showCheckDialog = true
-                                    val service = recognitionService
-                                    wordResult = when {
-                                        service == null -> RecognitionResult(emptyList(), false)
-                                        !service.canReadNow(mode) -> RecognitionResult(
-                                            emptyList(),
-                                            false,
-                                            preparing = false,
-                                        )
-                                        else -> service.recognizeWord(
-                                            wholeInk.strokes.toList(),
-                                            word.word,
-                                            mode,
-                                        )
+                                wordCheckGeneration += 1
+                                val generation = wordCheckGeneration
+                                wordChecking = true
+                                wordResult = null
+                                showCheckDialog = true
+                                wordCheckJob?.cancel()
+                                wordCheckJob = scope.launch {
+                                    try {
+                                        val service = recognitionService
+                                        val result = when {
+                                            service == null -> RecognitionResult(emptyList(), false)
+                                            !service.canReadNow(mode) -> RecognitionResult(
+                                                emptyList(),
+                                                false,
+                                                preparing = false,
+                                            )
+                                            else -> service.recognizeWord(
+                                                wholeInk.strokes.toList(),
+                                                word.word,
+                                                mode,
+                                            )
+                                        }
+                                        if (generation != wordCheckGeneration) return@launch
+                                        wordResult = result
+                                        if (result.candidates.firstOrNull()
+                                                ?.let { normalizeWord(it) == normalizeWord(word.word) } == true
+                                        ) {
+                                            wordRevealed = true
+                                        }
+                                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                        throw cancel
+                                    } catch (_: Exception) {
+                                        if (generation == wordCheckGeneration) {
+                                            wordResult = RecognitionResult(emptyList(), false)
+                                        }
+                                    } finally {
+                                        if (generation == wordCheckGeneration) {
+                                            wordChecking = false
+                                            wordCheckJob = null
+                                        }
                                     }
-                                    if (wordResult?.candidates?.firstOrNull()
-                                            ?.let { normalizeWord(it) == normalizeWord(word.word) } == true
-                                    ) {
-                                        wordRevealed = true
-                                    }
-                                    wordChecking = false
                                 }
                             }
                         }
@@ -850,6 +872,7 @@ fun WordPracticeScreen(
                             allowFinger = allowFinger,
                             drawGrid = false,
                             contentDescription = "Handwriting canvas for the whole word, ${characters.size} characters.",
+                            onStrokeStart = { cancelWordCheck() },
                         )
                     }
                 }

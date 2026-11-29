@@ -386,6 +386,15 @@ private fun ComparePane(
                 remember { mutableFloatStateOf(0f) },
                 remember { mutableStateOf(false) },
             )
+            // A guide is loaded asynchronously; do not claim there is none
+            // during the first frames.
+            val guideMissing by androidx.compose.runtime.produceState(
+                false,
+                guidePlayer,
+            ) {
+                kotlinx.coroutines.delay(700)
+                value = guidePlayer.strokeCount == 0
+            }
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -415,7 +424,7 @@ private fun ComparePane(
                                 },
                             ghostCharacter = entry.character,
                         )
-                    } else {
+                    } else if (guideMissing) {
                         Text(
                             "No stroke data",
                             style = MaterialTheme.typography.bodySmall,

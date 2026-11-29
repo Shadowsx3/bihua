@@ -187,10 +187,16 @@ fun PracticeScreen(
                 // If the reader is not ready right now, show the local shape
                 // and order feedback instead of spending a long wait on it.
                 if (reader == null || !reader.canReadNow(mode)) {
+                    // A download in flight is "preparing", not "unavailable";
+                    // the old copy sent learners to Settings for a model that
+                    // was already arriving.
+                    val preparing = runCatching {
+                        reader?.modelStatus(mode)?.isPreparing == true
+                    }.getOrDefault(false)
                     recognition = RecognitionResult(
                         emptyList(),
                         false,
-                        preparing = false,
+                        preparing = preparing,
                     )
                     return@launch
                 }

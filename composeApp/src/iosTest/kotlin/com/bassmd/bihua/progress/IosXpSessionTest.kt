@@ -140,6 +140,54 @@ class IosXpSessionTest {
     }
 
     @Test
+    fun startOverDoesNotLeaveTheOldHistoryInTheBackup() {
+        val entry = entry()
+        val settings = AppSettings(dayStartHour = 4)
+        store.grade(entry, grade = 3, settings = settings, nowMs = day(0))
+        store.flushBlocking()
+        store.resetLearning()
+        store.flushBlocking()
+
+        assertEquals(null, files.readBytes("bihua_progress.bak.json"))
+        // Corrupt the reset document; it must not restore the pre-reset history.
+        files.writeBytes("bihua_progress.json", "{ bad".encodeToByteArray())
+        assertEquals(0, IosProgressStore(files).totalReviewCount())
+    }
+
+    @Test
+    fun bothProgressFilesCorruptCanStillBeReplacedByAnImport() {
+        val entry = entry()
+        val settings = AppSettings(dayStartHour = 4)
+        store.grade(entry, grade = 3, settings = settings, nowMs = day(0))
+        store.flushBlocking()
+        val good = store.exportJson()
+
+        files.writeBytes("bihua_progress.json", "{ bad".encodeToByteArray())
+        files.writeBytes("bihua_progress.bak.json", "{ bad".encodeToByteArray())
+        val broken = IosProgressStore(files)
+        assertEquals(0, broken.totalReviewCount())
+
+        assertEquals(true, broken.importJson(good))
+        broken.flushBlocking()
+        assertEquals(1, IosProgressStore(files).totalReviewCount())
+    }
+
+    @Test
+    fun bothProgressFilesCorruptCanStillBeReset() {
+        files.writeBytes("bihua_progress.json", "{ bad".encodeToByteArray())
+        files.writeBytes("bihua_progress.bak.json", "{ bad".encodeToByteArray())
+        val broken = IosProgressStore(files)
+        broken.resetLearning()
+        broken.flushBlocking()
+
+        val entry = entry()
+        val settings = AppSettings(dayStartHour = 4)
+        broken.grade(entry, grade = 3, settings = settings, nowMs = day(0))
+        broken.flushBlocking()
+        assertEquals(1, IosProgressStore(files).totalReviewCount())
+    }
+
+    @Test
     fun aCorruptProgressFileFallsBackToTheLastGoodBackup() {
         val entry = entry()
         val settings = AppSettings(dayStartHour = 4)

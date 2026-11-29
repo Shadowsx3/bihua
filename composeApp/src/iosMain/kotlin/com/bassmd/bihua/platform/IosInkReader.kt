@@ -43,8 +43,12 @@ class IosInkReader(
             return@withLock RecognitionResult(emptyList(), IosInkCheck.available)
         }
         sequence += 1
-        val name = "ink-check-$sequence.json"
+        val requestId = sequence
+        // Include the reader identity: two live readers must not overwrite each
+        // other's request file.
+        val name = "ink-check-${hashCode()}-$requestId.json"
         val json = IosInkCheck.requestJson(
+            id = requestId,
             mode = mode,
             expected = target.orEmpty(),
             strokes = strokes.map { stroke ->
@@ -55,26 +59,31 @@ class IosInkReader(
             return@withLock RecognitionResult(emptyList(), false)
         }
         val deferred = CompletableDeferred<InkCheckResponse>()
-        IosInkCheck.pending = { response -> deferred.complete(response) }
-        onRequest("${Services.current.files.filesDir}/$name")
-        val response = withTimeoutOrNull(120_000L) { deferred.await() }
-        IosInkCheck.pending = null
-        when {
-            response == null -> RecognitionResult(emptyList(), false)
-            !response.available -> RecognitionResult(emptyList(), false)
-            else -> {
-                val raw = response.candidates.map { InkCandidate(it, null) }
-                val cleaned = if (target != null && target.length > 1) {
-                    RecognitionSanitizer.sanitizeWord(raw, target, mode)
-                } else {
-                    RecognitionSanitizer.sanitize(raw, target, mode)
+        IosInkCheck.pending = PendingInkCheck(requestId) { response -> deferred.complete(response) }
+        try {
+            onRequest("${Services.current.files.filesDir}/$name")
+            val response = withTimeoutOrNull(30_000L) { deferred.await() }
+            when {
+                response == null -> RecognitionResult(emptyList(), false)
+                !response.available -> RecognitionResult(emptyList(), false)
+                response.error == "busy" -> RecognitionResult(emptyList(), false)
+                else -> {
+                    val raw = response.candidates.map { InkCandidate(it, null) }
+                    val cleaned = if (target != null && target.length > 1) {
+                        RecognitionSanitizer.sanitizeWord(raw, target, mode)
+                    } else {
+                        RecognitionSanitizer.sanitize(raw, target, mode)
+                    }
+                    RecognitionResult(
+                        candidates = cleaned,
+                        modelReady = response.error == null,
+                        preparing = response.error != null && response.error != "recognize",
+                    )
                 }
-                RecognitionResult(
-                    candidates = cleaned,
-                    modelReady = response.error == null,
-                    preparing = response.error != null,
-                )
             }
+        } finally {
+            if (IosInkCheck.pending?.id == requestId) IosInkCheck.pending = null
+            runCatching { Services.current.files.delete(name) }
         }
     }
 

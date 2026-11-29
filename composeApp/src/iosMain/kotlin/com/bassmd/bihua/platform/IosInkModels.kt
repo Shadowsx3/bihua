@@ -93,7 +93,16 @@ object IosInkModels {
         downloading[tag] = isDownloading
         errors[tag] = error
         InkModelSignals.changed()
-        if (!isReady) return
+        if (!isReady) {
+            // A failed download must release Prepare immediately; the old code
+            // waited for the full timeout because only success completed it.
+            if (!isDownloading && error != null) {
+                val failed = awaiting.filter { (tags, _) -> tag in tags }
+                awaiting.removeAll(failed)
+                failed.forEach { it.second.complete(false) }
+            }
+            return
+        }
         val completed = awaiting.filter { (tags, _) ->
             tag in tags && tags.all { ready[it] == true }
         }

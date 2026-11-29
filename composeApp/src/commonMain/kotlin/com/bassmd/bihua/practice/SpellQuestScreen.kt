@@ -546,9 +546,12 @@ private fun SpellQuestContent(
     suspend fun doCast(target: QuestScene, strokes: List<com.bassmd.bihua.ink.InkStroke>) {
         reading = true
         castNote = ""
+        // The gate and the cast must use the same model: Korean quest spells are
+        // Hanja, so the Han model is the one that was checked.
+        val readMode = if (mode == StudyMode.KOREAN) StudyMode.TRADITIONAL else mode
         // Never hold a cast on a 20-second download wait. The grimoire stays
         // available, and the app keeps preparing the reader behind it.
-        if (!runCatching { recognition?.canReadNow(mode) ?: false }.getOrDefault(false)) {
+        if (!runCatching { recognition?.canReadNow(readMode) ?: false }.getOrDefault(false)) {
             reading = false
             val message = "Mò is still waking the reading model. Try again in a moment, or open the grimoire."
             castNote = message
@@ -559,7 +562,7 @@ private fun SpellQuestContent(
         // kana model. A Han target selects it without narrowing the answer.
         val hanTarget = if (mode == StudyMode.KOREAN || mode == StudyMode.JAPANESE) "漢" else null
         val recognized = runCatching {
-            recognition?.recognize(strokes, mode, target = hanTarget)
+            recognition?.recognize(strokes, readMode, target = hanTarget)
         }.getOrNull()
         reading = false
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -714,6 +717,9 @@ private fun SpellQuestContent(
         forgotten = true
         castCharacter = pick.character
         giftTraced = false
+        // A gift chosen after "Show me one answer" is a fresh attempt; the
+        // answer panel must not make it look like a correct solution.
+        answerShown = false
         hint = ""
         preview = null
         castStrokes = emptyList()
@@ -1426,7 +1432,9 @@ private fun SpellQuestContent(
                 forgotten = forgotten,
                 onOpenBook = { openBook() },
                 onCast = {
-                    if (reading || channeling != null) return@CastOverlay
+                    if (reading || channeling != null || castStrokes.isNotEmpty()) {
+                        return@CastOverlay
+                    }
                     if (bookPick != null) {
                         continueGift()
                     } else {
@@ -1449,7 +1457,7 @@ private fun SpellQuestContent(
                     }
                 },
                 gifting = bookPick != null,
-                busy = reading || channeling != null,
+                busy = reading || channeling != null || castStrokes.isNotEmpty(),
                 shape = sceneShape,
                 shapePlayer = shapePlayer,
                 gloss = shortGloss(entryByGlyph[scene.spell.character]?.meaning) ?: scene.spell.meaning,

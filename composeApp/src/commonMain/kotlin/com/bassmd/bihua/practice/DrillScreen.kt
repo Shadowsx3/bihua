@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    kotlin.time.ExperimentalTime::class,
+)
 
 package com.bassmd.bihua.practice
 
@@ -107,6 +110,17 @@ fun DrillScreen(
     val scope = rememberCoroutineScope()
     var recognition by remember { mutableStateOf<RecognitionResult?>(null) }
     var recognizing by remember { mutableStateOf(false) }
+    var recognizeJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var recognizeGeneration by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var lastAdvanceAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+
+    fun cancelRecognition() {
+        recognizeGeneration += 1
+        recognizeJob?.cancel()
+        recognizeJob = null
+        recognizing = false
+        recognition = null
+    }
 
 
     Column(
@@ -131,9 +145,9 @@ fun DrillScreen(
                 onClick = {
                     shuffled = !shuffled
                     order = if (shuffled) entries.shuffled(Random(kotlin.random.Random.nextInt())) else entries
+                    cancelRecognition()
                     index = 0
                     ink.clear()
-                    recognition = null
                 },
                 label = { Text(if (shuffled) "Shuffled" else "List order") },
                 shape = CircleShape,
@@ -187,6 +201,7 @@ fun DrillScreen(
                     allowFinger = allowFinger,
                     drawGrid = false,
                     contentDescription = "Handwriting canvas for ${entry.character}.",
+                    onStrokeStart = { cancelRecognition() },
                 )
             }
         }
@@ -218,14 +233,14 @@ fun DrillScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TonalAction(
                 text = "Undo",
-                onClick = { ink.undo(); recognition = null },
+                onClick = { ink.undo(); cancelRecognition() },
                 enabled = ink.canUndo,
                 icon = Icons.AutoMirrored.Rounded.Undo,
                 modifier = Modifier.weight(1f),
             )
             TonalAction(
                 text = "Clear",
-                onClick = { ink.clear(); recognition = null },
+                onClick = { ink.clear(); cancelRecognition() },
                 enabled = ink.canUndo,
                 icon = Icons.AutoMirrored.Rounded.Redo,
                 modifier = Modifier.weight(1f),
@@ -236,24 +251,39 @@ fun DrillScreen(
             text = if (recognizing) "Reading…" else "Check handwriting",
             onClick = {
                 if (ink.strokes.isEmpty() || recognizing) return@PrimaryAction
-                scope.launch {
-                    recognizing = true
-                    // Keep the drill moving when the model is still arriving.
-                    if (reader == null || !reader.canReadNow(mode)) {
-                        recognition = RecognitionResult(
-                            emptyList(),
-                            false,
-                            preparing = false,
+                recognizeGeneration += 1
+                val generation = recognizeGeneration
+                recognizing = true
+                recognizeJob?.cancel()
+                recognizeJob = scope.launch {
+                    try {
+                        // Keep the drill moving when the model is still arriving.
+                        if (reader == null || !reader.canReadNow(mode)) {
+                            recognition = RecognitionResult(
+                                emptyList(),
+                                false,
+                                preparing = false,
+                            )
+                            return@launch
+                        }
+                        val result = reader.recognize(
+                            ink.strokes.toList(),
+                            mode,
+                            entry.character,
                         )
-                        recognizing = false
-                        return@launch
+                        if (generation == recognizeGeneration) recognition = result
+                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        if (generation == recognizeGeneration) {
+                            recognition = RecognitionResult(emptyList(), false)
+                        }
+                    } finally {
+                        if (generation == recognizeGeneration) {
+                            recognizing = false
+                            recognizeJob = null
+                        }
                     }
-                    recognition = reader.recognize(
-                        ink.strokes.toList(),
-                        mode,
-                        entry.character,
-                    )
-                    recognizing = false
                 }
             },
             enabled = ink.strokes.isNotEmpty() && !recognizing,
@@ -271,11 +301,15 @@ fun DrillScreen(
         PrimaryAction(
             text = if (index + 1 >= order.size) "Finish" else "Next character",
             onClick = {
+                // One character per deliberate tap, like the quest's Walk on.
+                val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                if (now - lastAdvanceAt < 350L) return@PrimaryAction
+                lastAdvanceAt = now
+                cancelRecognition()
                 if (index + 1 >= order.size) {
                     onClose()
                 } else {
                     index++
-                    recognition = null
                 }
             },
             accent = Mint.copy(alpha = 0.85f),

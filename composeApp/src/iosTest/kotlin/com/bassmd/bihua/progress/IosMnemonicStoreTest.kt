@@ -90,7 +90,7 @@ class IosMnemonicStoreTest {
         assertEquals(listOf("m", "n"), anchors.map { it.label })
         assertEquals(listOf(0, 1), anchors.map { it.order })
         assertEquals("Mum glides", store.mnemonic("SIMPLIFIED", "妈")?.story)
-        assertTrue(store.exportJson().contains("\"version\":2"))
+        assertTrue(store.exportJson().contains("\"version\":3"))
         assertEquals(2, IosProgressStore(files).palacePegs("SIMPLIFIED").size)
     }
 

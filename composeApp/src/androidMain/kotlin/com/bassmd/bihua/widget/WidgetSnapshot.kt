@@ -3,7 +3,6 @@ package com.bassmd.bihua.widget
 import android.content.Context
 import com.bassmd.bihua.content.SqliteContentRepository
 import com.bassmd.bihua.content.StudyMode
-import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.content.WordContext
 import com.bassmd.bihua.progress.ProgressStore
 import com.bassmd.bihua.progress.HourLoad
@@ -15,6 +14,17 @@ import com.bassmd.bihua.settings.SettingsStore
 import com.bassmd.bihua.settings.Vacation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/**
+ * Characters that are still new lessons for this course. The raw content rows
+ * always say NEW, so the widget must consult the same card map Home decorates
+ * with; otherwise it keeps advertising a full lesson queue forever.
+ */
+internal fun remainingNewCount(
+    characters: List<com.bassmd.bihua.content.CharacterEntry>,
+    settings: AppSettings,
+    cards: Map<String, com.bassmd.bihua.progress.CardSnapshot>,
+): Int = characters.count { ProgressStore.cardFor(it, settings, cards) == null }
 
 data class WidgetSnapshot(
     val mode: StudyMode,
@@ -55,7 +65,11 @@ data class WidgetSnapshot(
                         dayStartHour = settings.dayStartHour,
                         includeSharedGlyphs = settings.shareIdenticalGlyphs,
                     )
-                    val remainingNew = visible.count { it.status == StudyStatus.NEW }
+                    val remainingNew = remainingNewCount(
+                        visible,
+                        settings,
+                        progress.allCards(),
+                    )
                     val onVacation = Vacation.isActive(settings.vacationStartedAtMs)
                     // Paused means paused: keep today's finished count, but do
                     // not offer reviews or lessons while the desk is resting.

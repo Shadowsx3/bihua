@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package com.bassmd.bihua.practice
 
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +72,7 @@ fun PaperDrillScreen(
     var index by remember(entries) { mutableIntStateOf(0) }
     var revealed by remember(entries, index) { mutableStateOf(false) }
     var showStrokes by remember(entries, index) { mutableStateOf(false) }
+    var lastAdvanceAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val entry = order.getOrNull(index) ?: order.first()
     val player = rememberStrokeOrderPlayer(if (revealed && showStrokes) entry.glyphGroupId else null)
 
@@ -159,15 +162,20 @@ fun PaperDrillScreen(
                 verticalArrangement = Arrangement.Center,
             ) {
                 if (revealed) {
+                    val hasGuide = player.strokeCount > 0
                     Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) {
-                        if (!showStrokes) {
+                        // A guide-less character keeps its answer visible; the
+                        // canvas used to go blank when "Strokes" was tapped.
+                        if (!showStrokes || !hasGuide) {
                             Text(
                                 entry.character,
-                                fontSize = 132.sp,
+                                fontSize = with(
+                                    androidx.compose.ui.platform.LocalDensity.current,
+                                ) { 132.dp.toSp() },
                                 color = InkDark,
                             )
                         }
-                        if (showStrokes) {
+                        if (showStrokes && hasGuide) {
                             StrokeGuideLayer(
                                 player = player,
                                 modifier = Modifier.fillMaxSize(),
@@ -193,19 +201,21 @@ fun PaperDrillScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = showStrokes,
-                            onClick = { showStrokes = !showStrokes },
-                            label = { Text("Strokes") },
-                            shape = CircleShape,
-                        )
-                        if (showStrokes) {
-                            IconButton(onClick = { player.play() }) {
-                                Icon(
-                                    Icons.Rounded.PlayArrow,
-                                    contentDescription = "Play stroke order",
-                                    tint = InkDark,
-                                )
+                        if (hasGuide) {
+                            FilterChip(
+                                selected = showStrokes,
+                                onClick = { showStrokes = !showStrokes },
+                                label = { Text("Strokes") },
+                                shape = CircleShape,
+                            )
+                            if (showStrokes) {
+                                IconButton(onClick = { player.play() }) {
+                                    Icon(
+                                        Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play stroke order",
+                                        tint = InkDark,
+                                    )
+                                }
                             }
                         }
                     }
@@ -239,6 +249,9 @@ fun PaperDrillScreen(
             PrimaryAction(
                 text = if (index == order.lastIndex) "Done" else "Next",
                 onClick = {
+                    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                    if (now - lastAdvanceAt < 350L) return@PrimaryAction
+                    lastAdvanceAt = now
                     if (index < order.lastIndex) {
                         index++
                         revealed = false

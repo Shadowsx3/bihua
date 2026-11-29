@@ -1000,14 +1000,18 @@ private fun SpellTile(
     ) {
         Text(
             spell.character,
-            fontSize = (size.value * 0.52f).sp,
+            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) {
+                (size * 0.52f).toSp()
+            },
             fontWeight = FontWeight.Medium,
             color = ink.ink,
         )
         if (met) {
             Text(
                 "✦",
-                fontSize = (size.value * 0.18f).sp,
+                fontSize = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    (size * 0.18f).toSp()
+                },
                 color = chapterColor(spell.category),
                 modifier = Modifier
                     .align(Alignment.TopEnd)

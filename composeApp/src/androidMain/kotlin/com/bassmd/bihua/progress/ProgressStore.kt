@@ -159,8 +159,53 @@ data class ReviewUndo(
 private const val REVIEW_MODE =
     "substr(rl.character_id, 1, instr(rl.character_id, ':') - 1)"
 
+private const val DB_NAME = "bihua_progress.db"
+private val IMPORT_SWAP_LOCK = Any()
+
 class ProgressStore(private val context: Context) :
-    SQLiteOpenHelper(context, "bihua_progress.db", null, SCHEMA_VERSION), QuestProgressStore {
+    SQLiteOpenHelper(context, DB_NAME, null, SCHEMA_VERSION), QuestProgressStore {
+
+    init {
+        // A process kill between the two renames in importFrom() can leave the
+        // live file missing with the previous database in .pre-import. Repair
+        // that before SQLiteOpenHelper creates an empty database.
+        synchronized(IMPORT_SWAP_LOCK) { recoverInterruptedImport() }
+    }
+
+    private fun recoverInterruptedImport() {
+        val target = context.getDatabasePath(DB_NAME)
+        val previous = java.io.File(target.path + ".pre-import")
+        val temp = java.io.File(target.path + ".importing")
+        if (!target.exists() && !previous.exists() && !temp.exists()) return
+        if (isHealthyDatabase(target)) {
+            // Import completed; the old copy and any partial are obsolete.
+            previous.delete()
+            temp.delete()
+            return
+        }
+        val restore = when {
+            isHealthyDatabase(previous) -> previous
+            isHealthyDatabase(temp) -> temp
+            else -> null
+        } ?: return
+        listOf("", "-journal", "-wal", "-shm").forEach { suffix ->
+            java.io.File(target.path + suffix).delete()
+        }
+        if (!restore.renameTo(target)) restore.copyTo(target, overwrite = true)
+        previous.delete()
+        temp.delete()
+    }
+
+    private fun isHealthyDatabase(file: java.io.File): Boolean {
+        if (!file.isFile || file.length() <= 0L) return false
+        return runCatching {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0) == "ok"
+                }
+            }
+        }.getOrDefault(false)
+    }
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
@@ -253,8 +298,9 @@ class ProgressStore(private val context: Context) :
      */
     suspend fun importFrom(source: java.io.File) = withContext(Dispatchers.IO) {
         validateProgressDatabase(source)
+        synchronized(IMPORT_SWAP_LOCK) {
         close()
-        val target = context.getDatabasePath("bihua_progress.db")
+        val target = context.getDatabasePath(DB_NAME)
         target.parentFile?.mkdirs()
         val temp = java.io.File(target.path + ".importing")
         val previous = java.io.File(target.path + ".pre-import")
@@ -297,6 +343,7 @@ class ProgressStore(private val context: Context) :
             throw java.io.IOException("The restored progress database could not be read.")
         }
         previous.delete()
+        }
     }
 
     /**
@@ -1519,7 +1566,18 @@ class ProgressStore(private val context: Context) :
     ) = withContext(Dispatchers.IO) {
         val key = cardKey(character, settings)
         if (level == null) {
-            writableDatabase.delete("card", "id=?", arrayOf(key))
+            // A sharing toggle can leave both a character row and a glyph row
+            // for the same character; clearing the level must remove both.
+            val keys = setOf(
+                key,
+                "char:${character.id}",
+                "glyph:${character.glyphGroupId}",
+            )
+            writableDatabase.delete(
+                "card",
+                keys.joinToString(",") { "id=?" },
+                keys.toTypedArray(),
+            )
             return@withContext
         }
         val stability = level.stabilityDays
@@ -2456,20 +2514,13 @@ class ProgressStore(private val context: Context) :
     suspend fun recordConfusion(seenId: String, wroteId: String, nowMs: Long = System.currentTimeMillis()) =
         withContext(Dispatchers.IO) {
             if (seenId == wroteId) return@withContext
-            val existing = readableDatabase.rawQuery(
-                "SELECT count FROM confusion WHERE seen_id=? AND wrote_id=?",
-                arrayOf(seenId, wroteId),
-            ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
-            writableDatabase.insertWithOnConflict(
-                "confusion",
-                null,
-                ContentValues().apply {
-                    put("seen_id", seenId)
-                    put("wrote_id", wroteId)
-                    put("count", existing + 1)
-                    put("last_at", nowMs)
-                },
-                SQLiteDatabase.CONFLICT_REPLACE,
+            // Atomic upsert: two recognitions for the same pair must not both
+            // read the old count and overwrite each other.
+            writableDatabase.execSQL(
+                "INSERT INTO confusion(seen_id, wrote_id, count, last_at) VALUES(?,?,1,?) " +
+                    "ON CONFLICT(seen_id, wrote_id) DO UPDATE SET " +
+                    "count=count+1, last_at=excluded.last_at",
+                arrayOf(seenId, wroteId, nowMs),
             )
         }
 

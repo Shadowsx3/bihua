@@ -92,6 +92,24 @@ class ProgressStoreImportTest {
         }
     }
 
+    @Test
+    fun aCrashBetweenImportRenamesIsRecoveredOnNextOpen() = runBlocking {
+        val word = WordContext(word = "一", reading = "yī", meaning = "one")
+        store.recordWordPractice(StudyMode.SIMPLIFIED, word)
+        val target = context.getDatabasePath(DB_NAME)
+        val previous = File(target.path + ".pre-import")
+        previous.delete()
+        store.close()
+
+        // A kill after target -> .pre-import but before .importing -> target.
+        target.renameTo(previous)
+        assertEquals(false, target.exists())
+        store = ProgressStore(context)
+
+        assertEquals(1, store.recentWordPractice(StudyMode.SIMPLIFIED).size)
+        assertEquals(false, previous.exists())
+    }
+
     private companion object {
         const val DB_NAME = "bihua_progress.db"
     }

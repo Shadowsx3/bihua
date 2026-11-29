@@ -97,7 +97,7 @@ internal data class IosProgressFile(
     val confusions: Map<String, IosConfusion> = emptyMap(),
 ) {
     companion object {
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
     }
 }
 

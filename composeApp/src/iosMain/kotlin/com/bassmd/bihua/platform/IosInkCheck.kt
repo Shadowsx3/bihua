@@ -13,6 +13,7 @@ data class InkCheckPoint(val x: Float, val y: Float)
 
 @Serializable
 data class InkCheckRequest(
+    val id: Int,
     val mode: String,
     val expected: String,
     val strokes: List<List<InkCheckPoint>>,
@@ -20,10 +21,14 @@ data class InkCheckRequest(
 
 @Serializable
 data class InkCheckResponse(
+    val id: Int? = null,
     val available: Boolean = true,
     val candidates: List<String> = emptyList(),
     val error: String? = null,
 )
+
+/** One in-flight request. A late callback for an older id is ignored. */
+data class PendingInkCheck(val id: Int, val complete: (InkCheckResponse) -> Unit)
 
 /**
  * The ML Kit bridge. Swift writes the recognition result back through
@@ -32,12 +37,18 @@ data class InkCheckResponse(
  */
 object IosInkCheck {
     var available by mutableStateOf(false)
-    var pending: ((InkCheckResponse) -> Unit)? = null
+    var pending: PendingInkCheck? = null
 
-    fun requestJson(mode: StudyMode, expected: String, strokes: List<List<Offset>>): String =
+    fun requestJson(
+        id: Int,
+        mode: StudyMode,
+        expected: String,
+        strokes: List<List<Offset>>,
+    ): String =
         Json.encodeToString(
             InkCheckRequest.serializer(),
             InkCheckRequest(
+                id = id,
                 mode = mode.name,
                 expected = expected,
                 strokes = strokes.map { stroke -> stroke.map { InkCheckPoint(it.x, it.y) } },
@@ -54,6 +65,7 @@ fun deliverInkCheckResult(json: String) {
         Json.decodeFromString(InkCheckResponse.serializer(), json)
     }.getOrElse { InkCheckResponse(available = false, error = it.message) }
     val pending = IosInkCheck.pending
+    if (pending == null || response.id != pending.id) return
     IosInkCheck.pending = null
-    pending?.invoke(response)
+    pending.complete(response)
 }

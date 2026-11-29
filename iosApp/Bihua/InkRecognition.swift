@@ -17,12 +17,14 @@ final class InkRecognitionService {
     }
 
     private struct Request: Decodable {
+        let id: Int?
         let mode: String
         let expected: String
         let strokes: [[Point]]
     }
 
     private struct Response: Encodable {
+        var id: Int? = nil
         let available: Bool
         let candidates: [String]
         let error: String?
@@ -105,22 +107,41 @@ final class InkRecognitionService {
     }
 
     func handle(path: String) {
-        guard !busy else { return }
+        let requestId = (try? JSONDecoder().decode(
+            Request.self,
+            from: Data(contentsOf: URL(fileURLWithPath: path))
+        ))?.id
+        guard !busy else {
+            // Answer the newer request immediately instead of dropping it and
+            // letting the previous drawing's callback complete it.
+            deliver(Response(
+                id: requestId,
+                available: true,
+                candidates: [],
+                error: "busy"
+            ))
+            return
+        }
         busy = true
         Task.detached(priority: .userInitiated) { [weak self] in
-            let response = await self?.recognize(path: path)
-                ?? Response(available: true, candidates: [], error: "busy")
+            var response = await self?.recognize(path: path)
+                ?? Response(id: requestId, available: true, candidates: [], error: "busy")
+            response.id = requestId
             await MainActor.run {
-                if let data = try? JSONEncoder().encode(response),
-                   let text = String(data: data, encoding: .utf8) {
-                    IosInkCheckKt.deliverInkCheckResult(json: text)
-                } else {
-                    IosInkCheckKt.deliverInkCheckResult(
-                        json: #"{"available":true,"candidates":[],"error":"encode"}"#
-                    )
-                }
+                self?.deliver(response)
                 self?.busy = false
             }
+        }
+    }
+
+    private func deliver(_ response: Response) {
+        if let data = try? JSONEncoder().encode(response),
+           let text = String(data: data, encoding: .utf8) {
+            IosInkCheckKt.deliverInkCheckResult(json: text)
+        } else {
+            IosInkCheckKt.deliverInkCheckResult(
+                json: #"{"available":true,"candidates":[],"error":"encode"}"#
+            )
         }
     }
 

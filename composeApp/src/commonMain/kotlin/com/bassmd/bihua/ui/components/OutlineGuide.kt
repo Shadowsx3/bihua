@@ -26,7 +26,9 @@ fun OutlineGuide(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
             text = character,
-            fontSize = (side.value * 0.72f).sp,
+            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) {
+                (side * 0.72f).toSp()
+            },
             fontWeight = FontWeight.Medium,
             color = GuideGreen.copy(alpha = alpha),
             textAlign = TextAlign.Center,

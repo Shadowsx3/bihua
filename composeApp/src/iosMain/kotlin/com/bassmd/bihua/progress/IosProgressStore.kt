@@ -45,7 +45,11 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 
 private sealed interface SaveWork {
-    data class Write(val file: IosProgressFile) : SaveWork
+    data class Write(
+        val file: IosProgressFile,
+        /** Session-only saves skip rotating the whole backup copy. */
+        val rotateBackup: Boolean = true,
+    ) : SaveWork
     data object Delete : SaveWork
 }
 
@@ -81,8 +85,12 @@ class IosProgressStore(
     private val files: AppFiles = Services.current.files,
 ) : QuestProgressStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private var file by mutableStateOf(load())
 
+    /**
+     * The load flags must be initialized before [file]: load() writes them,
+     * and touching a not-yet-initialized Compose state crashes on Kotlin/
+     * Native.
+     */
     /** Bumped when a background write fails, so the session can report it. */
     var saveFailures by mutableStateOf(0)
         private set
@@ -94,6 +102,8 @@ class IosProgressStore(
      */
     private var loadFailed = false
     private var skipNextBackupRotation = false
+
+    private var file by mutableStateOf(load())
 
     /**
      * Progress is written off the main thread. Bursts of grades and notes are
@@ -555,6 +565,10 @@ class IosProgressStore(
 
     /** Deletes the local progress document. Settings stay untouched. */
     fun clear() {
+        // A corrupt file must not keep the store read-only after an explicit
+        // reset: drop both the primary and the rotation.
+        loadFailed = false
+        skipNextBackupRotation = false
         file = IosProgressFile()
         revision += 1
         enqueue(SaveWork.Delete)
@@ -566,6 +580,12 @@ class IosProgressStore(
      * is cleared with the schedule.
      */
     fun resetLearning() {
+        // Start over must not rotate the old history into the backup where a
+        // later bad write could resurrect it.
+        runCatching { files.delete(FILE_NAME) }
+        runCatching { files.delete(BACKUP_NAME) }
+        loadFailed = false
+        skipNextBackupRotation = true
         val notes = file.notes + file.cards.mapValues { it.value.note }
             .filterValues { it.isNotBlank() }
         file = IosProgressFile(
@@ -671,6 +691,14 @@ class IosProgressStore(
             )
         } else {
             decoded
+        }
+        if (loadFailed) {
+            // Import is an explicit replacement; quarantine the unreadable
+            // files so the new document can be written.
+            runCatching { files.delete(FILE_NAME) }
+            runCatching { files.delete(BACKUP_NAME) }
+            loadFailed = false
+            skipNextBackupRotation = false
         }
         file = normalizeModes(shape)
         revision += 1
@@ -1336,7 +1364,9 @@ class IosProgressStore(
             sessions = file.sessions + (state.mode.name to state),
             session = null,
         )
-        save()
+        // A lesson step changes only the session; the card/history document
+        // is already on disk. Do not duplicate it into the backup each step.
+        save(rotateBackup = false)
     }
 
     /** Clears one course's paused lesson, or every course when mode is null. */
@@ -1393,10 +1423,11 @@ class IosProgressStore(
         val backupBytes = if (primaryBytes == null) null else {
             runCatching { files.readBytes(BACKUP_NAME) }.getOrNull()
         }
-        val decoded = primaryBytes?.let(::decodeDocument)
-            ?: backupBytes?.let(::decodeDocument)
+        val primary = primaryBytes?.let(::decodeDocument)
+        val decoded = primary ?: backupBytes?.let(::decodeDocument)
         if (decoded == null) {
-            // Keep the unreadable file untouched; persist() refuses to write.
+            // Keep the unreadable file untouched; persist() refuses to write
+            // until an import or reset explicitly replaces it.
             loadFailed = primaryBytes != null || backupBytes != null
             if (loadFailed) saveFailures += 1
             return IosProgressFile()
@@ -1404,7 +1435,7 @@ class IosProgressStore(
         // If the primary was unreadable, the decoded copy came from the
         // backup. Do not rotate that corrupt primary over the good backup on
         // the next save.
-        if (primaryBytes != null && decodeDocument(primaryBytes) == null) {
+        if (primaryBytes != null && primary == null) {
             skipNextBackupRotation = true
         }
         val shaped = if (decoded.version >= IosProgressFile.CURRENT_VERSION) {
@@ -1463,8 +1494,8 @@ class IosProgressStore(
                 .mapIndexed { index, peg -> peg.copy(order = index) }
         }
 
-    private fun save() {
-        enqueue(SaveWork.Write(file))
+    private fun save(rotateBackup: Boolean = true) {
+        enqueue(SaveWork.Write(file, rotateBackup))
     }
 
     /**
@@ -1479,18 +1510,17 @@ class IosProgressStore(
             saveMutex.withLock {
                 if (generation < saveGeneration) return@withLock
                 when (work) {
-                    is SaveWork.Write -> persist(work.file)
+                    is SaveWork.Write -> persist(work.file, work.rotateBackup)
                     SaveWork.Delete -> {
-                        if (!runCatching { files.delete(FILE_NAME) }.getOrDefault(false)) {
-                            // A missing file is already the requested state.
-                        }
+                        runCatching { files.delete(FILE_NAME) }
+                        runCatching { files.delete(BACKUP_NAME) }
                     }
                 }
             }
         }
     }
 
-    private fun persist(snapshot: IosProgressFile) {
+    private fun persist(snapshot: IosProgressFile, rotateBackup: Boolean = true) {
         if (loadFailed) {
             saveFailures += 1
             return
@@ -1503,15 +1533,21 @@ class IosProgressStore(
         }
         // Rotate the current document first. A bad write or a later decode
         // failure can then fall back to the last complete file.
-        if (skipNextBackupRotation) {
-            skipNextBackupRotation = false
-        } else {
-            runCatching { files.readBytes(FILE_NAME) }.getOrNull()?.let { previous ->
-                runCatching { files.writeBytes(BACKUP_NAME, previous) }
+        if (rotateBackup) {
+            if (skipNextBackupRotation) {
+                skipNextBackupRotation = false
+            } else {
+                runCatching { files.readBytes(FILE_NAME) }.getOrNull()?.let { previous ->
+                    runCatching { files.writeBytes(BACKUP_NAME, previous) }
+                }
             }
         }
         val written = runCatching { files.writeBytes(FILE_NAME, bytes) }.getOrDefault(false)
-        if (!written) saveFailures += 1
+        if (written) {
+            saveFailures = 0
+        } else {
+            saveFailures += 1
+        }
     }
 
     @OptIn(ExperimentalTime::class)

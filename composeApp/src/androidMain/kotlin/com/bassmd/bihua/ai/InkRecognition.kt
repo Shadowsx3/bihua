@@ -170,10 +170,14 @@ class InkRecognitionService : InkReader {
                 // connection is fine. Wi-Fi is not a prerequisite.
                 beginDownload()
                 try {
-                    manager.download(
-                        model,
-                        com.google.mlkit.common.model.DownloadConditions.Builder().build(),
-                    ).await()
+                    val finished = kotlinx.coroutines.withTimeoutOrNull(MODEL_WAIT_MS) {
+                        manager.download(
+                            model,
+                            com.google.mlkit.common.model.DownloadConditions.Builder().build(),
+                        ).await()
+                        true
+                    } ?: false
+                    if (!finished) return false
                 } finally {
                     endDownload()
                 }
@@ -251,7 +255,12 @@ class InkRecognitionService : InkReader {
                 preparing = wasPreparing || ModelDownloads.activeModes.isNotEmpty(),
             )
         }
-        ModelDownloads.recordReady(mode, true)
+        // A check may have prepared only the one tag this glyph needed. A
+        // multi-tag mode (Korean needs Hangul + Han) is not ready until all of
+        // them are; the background prepare records that.
+        if (requiredModelTags(mode).size <= 1) {
+            ModelDownloads.recordReady(mode, true)
+        }
 
         val recognizer = recognizers.computeIfAbsent(tag) {
             DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())

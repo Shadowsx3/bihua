@@ -1279,6 +1279,9 @@ final class RootNavigationController: UINavigationController,
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard viewControllers.count > 1, transitionCoordinator == nil else { return false }
+        // The quest has its own one-step back (book, cast, then road). Letting
+        // the native edge gesture pop the whole route threw away the chapter.
+        if currentRoute == "quest" { return false }
         // The interactive pop must start at the screen edge. Otherwise a
         // horizontal finger stroke on the writing canvas is stolen by the
         // navigation gesture and the learner is thrown back a screen.
