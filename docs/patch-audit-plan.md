@@ -126,6 +126,34 @@ no "polish churn", and no new feature surface.
   families declarations, no account deletion requirement.
 - Play listing claims and screenshots match the build; no production rollout.
 
+## Day 1 / day 400 matrix (priority)
+
+The patch must be trustworthy on the first day of use and after more than a
+year. Every review/lesson change is checked against both ends.
+
+**Day 1 — fresh install**
+- Onboarding -> first lesson; no cards/reviews/XP/streak.
+- First grade, first undo, first XP/level, NEW -> LEARNING/REVIEW, first known,
+  first due-tomorrow, first streak day, first reminder.
+- Resume after the first grade; empty Progress/forecast/memory; empty widgets;
+  empty PDF and empty backup.
+
+**Day 400 — long history**
+- ~400 study days and tens of thousands of reviews; year-plus intervals,
+  lapses/leeches, cleared/manual levels, shared glyphs.
+- Queue composition, due counts, undo of an old card, day rollover, XP replay,
+  streak scan, activity windows (all-time/30d/400d), forecast beyond a year,
+  memory buckets.
+- Max-interval clamps, epoch/day/Int arithmetic, session caps, backup
+  size/flush, metric performance, vacation/ease-back after a long absence.
+- Import/export of a long history and the same backup on both platforms.
+
+**Test fixtures to add**
+- A synthetic fresh-install progress document.
+- A synthetic 400-day / 20k-review history generated deterministically.
+- A large backup round-trip (Android -> iOS -> Android) timed and compared.
+- Widget snapshots at day 1, day 400, and the day boundary.
+
 ## Test-gap backlog
 
 Add coverage where the layer allows, in priority order:
@@ -148,7 +176,8 @@ Add coverage where the layer allows, in priority order:
   APK verification.
 - iOS unit tests, simulator build, iPhone and iPad UI suites.
 - Android phone/tablet/fold journeys plus widget/sync/notification smoke.
-- Backup round-trip Android→iOS→Android with the real fixture.
+- Backup round-trip Android→iOS→Android with the real fixture and a synthetic
+  400-day history (size, time, totals).
 - Screenshots for every changed surface, default + AX5, light + dark.
 - Docs updated: `night-status.md`, store checklists, version/build notes.
 - One final "no new findings" audit pass on the exact patch commit before
