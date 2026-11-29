@@ -70,6 +70,7 @@ internal object IosBackupCodec {
         "reasons",
         "notes",
         "session",
+        "sessions",
         "wordPractice",
         "confusions",
     )

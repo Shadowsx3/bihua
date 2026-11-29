@@ -21,6 +21,9 @@ object Pinyin {
         val cleaned = text.trim().lowercase()
             .replace("u:", "ü")
             .replace("v", "ü")
+            // `xue2 xi2` and `ni3 hao3` are the same query as their unspaced
+            // forms; the space is a syllable boundary, not a character.
+            .replace(" ", "")
         val syllables = Regex("([a-zü]+)([1-5]?)").findAll(cleaned).toList()
         if (syllables.isEmpty() || syllables.joinToString("") { it.value } != cleaned) {
             return cleaned

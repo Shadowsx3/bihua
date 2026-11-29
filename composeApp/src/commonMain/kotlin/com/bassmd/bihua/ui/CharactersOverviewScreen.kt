@@ -508,9 +508,12 @@ private fun CharactersListPane(
                     searchField(Modifier.weight(1f))
                     filterButton()
                 }
+                // Six chips no longer fit one phone row. Wrapping from the
+                // left keeps the last filter readable instead of clipping it
+                // at the screen edge; AX sizes wrap the same way.
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     chips()
@@ -1275,6 +1278,7 @@ internal enum class CharacterStatusFilter(val label: String, val status: StudySt
     LEARNING("Learning", StudyStatus.LEARNING),
     REVIEW("Review", StudyStatus.REVIEW),
     KNOWN("Known", StudyStatus.KNOWN),
+    LEECH("Tricky", StudyStatus.LEECH),
 }
 
 private val ideographicDescriptionChars = setOf(

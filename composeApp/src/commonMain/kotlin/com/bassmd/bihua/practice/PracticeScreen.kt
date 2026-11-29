@@ -154,6 +154,7 @@ fun PracticeScreen(
     var recognition by remember { mutableStateOf<RecognitionResult?>(null) }
     var recognizing by remember { mutableStateOf(false) }
     var recognitionJob by remember { mutableStateOf<Job?>(null) }
+    var checkingGeneration by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var orderCheck by remember { mutableStateOf<OrderAssessment?>(null) }
     var evidence by remember { mutableStateOf<StrokeEvidence?>(null) }
     var showFeedback by remember { mutableStateOf(false) }
@@ -176,10 +177,13 @@ fun PracticeScreen(
 
     fun checkWriting(entry: CharacterEntry?, strokes: List<InkStroke>) {
         if (recognizing || strokes.isEmpty()) return
+        checkingGeneration += 1
+        val generation = checkingGeneration
+        recognizing = true
         recognitionJob?.cancel()
         recognitionJob = scope.launch {
-            recognizing = false
             try {
+                if (generation != checkingGeneration) return@launch
                 // If the reader is not ready right now, show the local shape
                 // and order feedback instead of spending a long wait on it.
                 if (reader == null || !reader.canReadNow(mode)) {
@@ -190,7 +194,6 @@ fun PracticeScreen(
                     )
                     return@launch
                 }
-                recognizing = true
                 val result = reader.recognize(
                     strokes,
                     mode,
@@ -208,13 +211,16 @@ fun PracticeScreen(
             } catch (_: Exception) {
                 recognition = RecognitionResult(emptyList(), false)
             } finally {
-                recognizing = false
-                recognitionJob = null
+                if (generation == checkingGeneration) {
+                    recognizing = false
+                    recognitionJob = null
+                }
             }
         }
     }
 
     fun cancelCheck() {
+        checkingGeneration += 1
         recognitionJob?.cancel()
         recognitionJob = null
         recognizing = false
@@ -245,7 +251,8 @@ fun PracticeScreen(
     val player = rememberStrokeOrderPlayer(selected?.glyphGroupId)
 
     fun checkAll() {
-        val strokes = visibleInk()
+        // Grade the whole drawing, even if a replay is paused part-way.
+        val strokes = ink.strokes.toList()
         if (strokes.isEmpty()) return
         val guide = player.guide?.centerlines().orEmpty()
         val drawn = strokes.map { stroke -> stroke.points.map { Offset(it.x, it.y) } }

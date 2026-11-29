@@ -8,6 +8,8 @@ import kotlinx.datetime.TimeZone
 data class XpReview(
     val atMs: Long,
     val grade: Int,
+    /** The award the store actually paid, when the row records it. */
+    val xp: Int? = null,
 )
 
 /**
@@ -109,15 +111,19 @@ object XpLedger {
                 knownDots = XpRules.nextKnownDots(knownDots, review.grade)
                 val becomesKnown = !knownBefore && XpRules.isKnown(knownDots)
                 val day = DayBoundary.date(review.atMs, dayStartHour, zone)
-                if (day != lastRewardedDay) {
-                    awards += Award(
-                        day = day,
-                        xp = XpRules.award(
-                            grade = review.grade,
-                            firstReview = firstReview,
-                            becomesKnown = becomesKnown,
-                        ),
+                // A stored award is authoritative: manual memory levels and a
+                // changed day-start hour move the rules, not the XP already paid.
+                val xp = review.xp ?: if (day != lastRewardedDay) {
+                    XpRules.award(
+                        grade = review.grade,
+                        firstReview = firstReview,
+                        becomesKnown = becomesKnown,
                     )
+                } else {
+                    0
+                }
+                if (xp > 0) {
+                    awards += Award(day = day, xp = xp)
                     lastRewardedDay = day
                 }
                 // The first-review bonus is once per card, not once per day.

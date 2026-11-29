@@ -5,8 +5,6 @@ package com.bassmd.bihua.platform
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.bassmd.bihua.content.CharacterEntry
-import com.bassmd.bihua.progress.IosProgressStore
 import com.bassmd.bihua.settings.AppSettings
 import platform.Foundation.NSDateComponents
 import platform.UserNotifications.UNAuthorizationOptionAlert
@@ -35,6 +33,18 @@ enum class IosReminderPermission {
 }
 
 /**
+ * The app stores weekdays as ISO (Monday = 1 … Sunday = 7). Foundation's
+ * NSDateComponents uses Sunday = 1 … Saturday = 7, so Monday must become 2
+ * and Sunday must wrap to 1. Kept top-level so a unit test can call it without
+ * building UNUserNotificationCenter.
+ */
+internal fun isoToFoundationWeekday(isoDay: Int): Int =
+    ((isoDay.coerceIn(1, 7) % 7) + 1)
+
+/** The text of one repeating reminder. */
+internal data class IosReminderMessage(val title: String, val body: String)
+
+/**
  * One local notification per selected weekday. Nothing is sent to a server and
  * there is no background worker: the system owns the schedule. Authorization is
  * requested only when the learner turns reminders on or asks for a test.
@@ -44,17 +54,20 @@ object IosReminders {
     private const val PREFIX = "bihua.reminder."
     private const val TEST_ID = "bihua.reminder.test"
 
+    /**
+     * Bumped whenever the schedule is replaced. An authorization callback that
+     * arrives after a newer apply() must not schedule the old days.
+     */
+    private var generation = 0
+
     /** Read by Settings so a denied permission is visible, not silent. */
     var permission by mutableStateOf(IosReminderPermission.UNKNOWN)
         private set
 
-    fun apply(
-        settings: AppSettings,
-        progress: IosProgressStore,
-        characters: List<CharacterEntry>,
-    ) {
+    fun apply(settings: AppSettings) {
         cancelAll()
         if (!settings.remindersEnabled || settings.reminderDays.isEmpty()) return
+        val token = generation
         center.requestAuthorizationWithOptions(
             options = UNAuthorizationOptionAlert or UNAuthorizationOptionSound or
                 UNAuthorizationOptionBadge,
@@ -62,14 +75,19 @@ object IosReminders {
             dispatch_async(dispatch_get_main_queue()) {
                 refreshPermission()
                 if (!granted) return@dispatch_async
-                val due = progress.dueCount(characters, settings)
-                val hasNew = progress.sessionItems(characters, settings, limit = 1).isNotEmpty()
-                val message = IosReminderCopy.message(
-                    due = due,
-                    hasNew = hasNew,
-                    vacation = settings.vacationStartedAtMs != 0L,
-                ) ?: return@dispatch_async
-                schedule(settings, message)
+                if (token != generation) return@dispatch_async
+                // iOS cannot evaluate the queue at fire time. A stored count
+                // became a lie within a week, and skipping the schedule when
+                // nothing was due that instant meant no reminder at all. A
+                // repeating, count-free message stays truthful.
+                if (settings.vacationStartedAtMs != 0L) return@dispatch_async
+                schedule(
+                    settings,
+                    IosReminderMessage(
+                        title = "A few minutes with Bihua",
+                        body = "Write a character or two; the schedule will take care of the rest.",
+                    ),
+                )
             }
         }
     }
@@ -135,7 +153,7 @@ object IosReminders {
     private fun schedule(settings: AppSettings, message: IosReminderMessage) {
         settings.reminderDays.sorted().forEach { day ->
             val components = NSDateComponents().apply {
-                weekday = day.toLong()
+                weekday = isoToFoundationWeekday(day).toLong()
                 hour = settings.reminderHour.toLong()
                 minute = settings.reminderMinute.toLong()
             }
@@ -157,6 +175,7 @@ object IosReminders {
     }
 
     fun cancelAll() {
+        generation += 1
         val ids = (1..7).map { "$PREFIX$it" } + TEST_ID
         center.removePendingNotificationRequestsWithIdentifiers(ids)
         center.removeDeliveredNotificationsWithIdentifiers(ids)

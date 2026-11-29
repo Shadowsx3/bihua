@@ -111,6 +111,7 @@ fun PaperDrillScreen(
                         order = if (shuffled) entries.shuffled(Random(kotlin.random.Random.nextInt())) else entries
                         index = 0
                         revealed = false
+                        showStrokes = false
                     },
                     label = { Text(if (shuffled) "Shuffled" else "List order") },
                     shape = CircleShape,

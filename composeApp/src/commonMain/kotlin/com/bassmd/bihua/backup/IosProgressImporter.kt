@@ -59,7 +59,7 @@ internal object IosProgressImporter {
                 unsupported = imported.unsupported,
             )
         val unsupported = imported.unsupported.toMutableList()
-        if (progress.session != null) {
+        if (progress.session != null || progress.sessions.isNotEmpty()) {
             unsupported += "progress.session (Android does not restore an in-progress lesson)"
         }
 
@@ -84,7 +84,11 @@ internal object IosProgressImporter {
                     characterId
                 }
                 val mode = card.mode.ifBlank { characterId.substringBefore(':') }
-                cards += AndroidCardRow(
+                if (card.cleared) {
+                    // A cleared placement is no card row on Android either; the
+                    // reviews below still import, so XP and history survive.
+                    unsupported += "progress.cards.$iosId.cleared (no Android card row)"
+                } else cards += AndroidCardRow(
                     id = cardId,
                     characterId = characterId,
                     glyphGroupId = glyphGroupId,
@@ -145,7 +149,13 @@ internal object IosProgressImporter {
                     card.firstAtMs > 0L &&
                     card.firstAtMs < firstEvent.atMs
                 xpInputs += cardId to XpCard(
-                    reviews = history.map { XpReview(atMs = it.atMs, grade = it.grade.coerceIn(1, 4)) },
+                    reviews = history.map {
+                        XpReview(
+                            atMs = it.atMs,
+                            grade = it.grade.coerceIn(1, 4),
+                            xp = it.xp,
+                        )
+                    },
                     existedBeforeHistory = existedBefore,
                     knownDotsBefore = if (existedBefore) card.knownProgress.coerceIn(0, 2) else 0,
                 )

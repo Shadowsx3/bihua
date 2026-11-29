@@ -502,6 +502,10 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Characters"].waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "Search characters").waitForExistence(timeout: 5))
 
+        let tricky = element(app, "Tricky")
+        XCTAssertTrue(tricky.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.frame.contains(tricky.frame), "the Tricky chip stays on screen")
+
         let dictionary = element(app, "Dictionary")
         XCTAssertTrue(dictionary.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(
@@ -540,6 +544,9 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "New").exists)
         XCTAssertTrue(element(app, "Review").exists)
         XCTAssertTrue(element(app, "Known").exists)
+        let tricky = element(app, "Tricky")
+        XCTAssertTrue(tricky.exists)
+        XCTAssertTrue(app.frame.contains(tricky.frame), "the full Tricky chip stays on screen")
 
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "characters-ax5-chips"
@@ -1566,7 +1573,9 @@ final class BihuaUITests: XCTestCase {
         for _ in 0..<8 where !manage.isHittable {
             app.swipeUp()
         }
-        usleep(600_000)
+        // Compose keeps a little scroll momentum after the last swipe; tapping
+        // the stale frame lands beside the button and leaves the sheet closed.
+        usleep(1_200_000)
         manage.tap()
         XCTAssertTrue(app.staticTexts["Study tools"].waitForExistence(timeout: 10))
         usleep(800_000)

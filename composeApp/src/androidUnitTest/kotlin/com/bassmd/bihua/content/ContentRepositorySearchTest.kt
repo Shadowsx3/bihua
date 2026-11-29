@@ -20,7 +20,7 @@ class ContentRepositorySearchTest {
     fun tonelessMultiSyllablePinyinFindsTheWord() = runBlocking {
         val repository = SqliteContentRepository(ApplicationProvider.getApplicationContext())
         try {
-            listOf("xuexi", "xue2xi2", "xué xí", "xuéxí").forEach { query ->
+            listOf("xuexi", "xue2xi2", "xue2 xi2", "xué xí", "xuéxí").forEach { query ->
                 val words = repository.searchWords(StudyMode.SIMPLIFIED, query).map { it.word }
                 assertTrue("$query did not find 学习: $words", "学习" in words)
             }

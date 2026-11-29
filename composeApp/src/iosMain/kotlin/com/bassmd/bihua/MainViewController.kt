@@ -76,6 +76,20 @@ fun flushProgress() {
 }
 
 /**
+ * Called when iOS activates the app: granting notifications in the system
+ * Settings app must take effect without a cold start or a settings change.
+ */
+fun refreshReminders() {
+    val settings = IosDesk.store.settings
+    if (settings.remindersEnabled) {
+        com.bassmd.bihua.platform.IosReminders.apply(settings)
+    } else {
+        com.bassmd.bihua.platform.IosReminders.cancelAll()
+        com.bassmd.bihua.platform.IosReminders.refreshPermission()
+    }
+}
+
+/**
  * The guided tour is a transparent Compose scene presented over the native tab
  * shell. It reads the real window-space anchors and survives tab changes, so
  * one overlay can walk Home, Characters, Practice, and Settings without the

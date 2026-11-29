@@ -76,6 +76,7 @@ struct RootTabsView: UIViewControllerRepresentable {
     /// including changes made while the app is in the foreground.
     final class Coordinator {
         private var observer: NSObjectProtocol?
+        private var activationObserver: NSObjectProtocol?
 
         init() {
             apply()
@@ -86,11 +87,23 @@ struct RootTabsView: UIViewControllerRepresentable {
             ) { [weak self] _ in
                 self?.apply()
             }
+            // Returning from the system Settings app must pick up a newly
+            // granted notification permission.
+            activationObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { _ in
+                MainViewControllerKt.refreshReminders()
+            }
         }
 
         deinit {
             if let observer {
                 NotificationCenter.default.removeObserver(observer)
+            }
+            if let activationObserver {
+                NotificationCenter.default.removeObserver(activationObserver)
             }
         }
 

@@ -152,6 +152,13 @@ data class ReviewUndo(
  * character when the learner keeps a glyph separate. This database is separate
  * from read-only content, so content updates never touch progress.
  */
+/**
+ * SQL for the course a review was graded in. Shared-glyph cards keep the
+ * owner's mode, so review metrics must read the review row's character id.
+ */
+private const val REVIEW_MODE =
+    "substr(rl.character_id, 1, instr(rl.character_id, ':') - 1)"
+
 class ProgressStore(private val context: Context) :
     SQLiteOpenHelper(context, "bihua_progress.db", null, SCHEMA_VERSION), QuestProgressStore {
 
@@ -1289,11 +1296,14 @@ class ProgressStore(private val context: Context) :
     ): Int = withContext(Dispatchers.IO) {
         val start = DayBoundaryJava.startMs(DayBoundaryJava.date(nowMs, dayStartHour), dayStartHour)
         val query = when {
-            mode == null -> "SELECT COUNT(*) FROM card WHERE introduced_at>=?"
+            // Distinct character ids: a shared glyph copy of the same character
+            // must not consume the daily allowance twice.
+            mode == null -> "SELECT COUNT(DISTINCT character_id) FROM card WHERE introduced_at>=?"
             includeSharedGlyphs ->
-                "SELECT COUNT(*) FROM card WHERE introduced_at>=? AND " +
+                "SELECT COUNT(DISTINCT character_id) FROM card WHERE introduced_at>=? AND " +
                     "(mode=? OR id LIKE 'glyph:%')"
-            else -> "SELECT COUNT(*) FROM card WHERE introduced_at>=? AND mode=?"
+            else ->
+                "SELECT COUNT(DISTINCT character_id) FROM card WHERE introduced_at>=? AND mode=?"
         }
         val args = if (mode == null) {
             arrayOf(start.toString())
@@ -1617,14 +1627,14 @@ class ProgressStore(private val context: Context) :
             ?: if (days <= 0) Long.MIN_VALUE else System.currentTimeMillis() - days * 86_400_000L
         val end = toMs ?: Long.MAX_VALUE
         val counts = IntArray(5)
-        val modeClause = if (mode == null) "" else " AND c.mode=?"
+        val modeClause = if (mode == null) "" else " AND $REVIEW_MODE=?"
         val args = if (mode == null) {
             arrayOf(start.toString(), end.toString())
         } else {
             arrayOf(start.toString(), end.toString(), mode)
         }
         readableDatabase.rawQuery(
-            "SELECT rl.grade, COUNT(*) FROM review_log rl JOIN card c ON c.id=rl.card_id " +
+            "SELECT rl.grade, COUNT(*) FROM review_log rl " +
                 "WHERE rl.reviewed_at>=? AND rl.reviewed_at<? AND rl.reverted=0$modeClause GROUP BY rl.grade",
             args,
         ).use { cursor ->
@@ -1699,7 +1709,7 @@ class ProgressStore(private val context: Context) :
         val allTime = days <= 0 && fromMs == null
         val end = toMs ?: if (allTime) now else now - offsetDays * day
         val start = fromMs ?: if (allTime) Long.MIN_VALUE else end - days * day
-        val modeClause = if (mode == null) "" else " AND c.mode=?"
+        val modeClause = if (mode == null) "" else " AND $REVIEW_MODE=?"
         val args = if (mode == null) {
             arrayOf(start.toString(), end.toString())
         } else {
@@ -1707,7 +1717,7 @@ class ProgressStore(private val context: Context) :
         }
         readableDatabase.rawQuery(
             "SELECT COALESCE(SUM(rl.strokes), 0), COALESCE(SUM(rl.elapsed_ms), 0) " +
-                "FROM review_log rl JOIN card c ON c.id=rl.card_id " +
+                "FROM review_log rl " +
                 "WHERE rl.task='WRITE' AND rl.strokes>0 AND rl.elapsed_ms>0 " +
                 "AND rl.reverted=0 AND rl.reviewed_at>=? AND rl.reviewed_at<?$modeClause",
             args,
@@ -1785,7 +1795,7 @@ class ProgressStore(private val context: Context) :
             val start = fromMs
                 ?: if (days <= 0) Long.MIN_VALUE else System.currentTimeMillis() - days * 86_400_000L
             val end = toMs ?: Long.MAX_VALUE
-            val modeClause = if (mode == null) "" else " AND c.mode=?"
+            val modeClause = if (mode == null) "" else " AND $REVIEW_MODE=?"
             val args = if (mode == null) {
                 arrayOf(start.toString(), end.toString())
             } else {
@@ -1793,7 +1803,6 @@ class ProgressStore(private val context: Context) :
             }
             readableDatabase.rawQuery(
                 "SELECT COALESCE(SUM(rl.elapsed_ms), 0) FROM review_log rl " +
-                    "JOIN card c ON c.id=rl.card_id " +
                     "WHERE rl.reviewed_at>=? AND rl.reviewed_at<? AND rl.reverted=0$modeClause",
                 args,
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
@@ -1835,7 +1844,7 @@ class ProgressStore(private val context: Context) :
             ?: if (days <= 0) Long.MIN_VALUE else System.currentTimeMillis() - days * 86_400_000L
         val end = toMs ?: Long.MAX_VALUE
         val result = LinkedHashMap<String, TaskStat>()
-        val modeClause = if (mode == null) "" else " AND c.mode=?"
+        val modeClause = if (mode == null) "" else " AND $REVIEW_MODE=?"
         val args = if (mode == null) {
             arrayOf(start.toString(), end.toString())
         } else {
@@ -1843,7 +1852,7 @@ class ProgressStore(private val context: Context) :
         }
         readableDatabase.rawQuery(
             "SELECT rl.task, COUNT(*), SUM(CASE WHEN rl.grade>1 THEN 1 ELSE 0 END), AVG(rl.grade) " +
-                "FROM review_log rl JOIN card c ON c.id=rl.card_id " +
+                "FROM review_log rl " +
                 "WHERE rl.reviewed_at>=? AND rl.reviewed_at<? AND rl.reverted=0$modeClause GROUP BY rl.task",
             args,
         ).use { cursor ->
@@ -1939,7 +1948,7 @@ class ProgressStore(private val context: Context) :
         val endMs = DayBoundaryJava.startMs(end.plusDays(1), dayStartHour, zone)
         val reviews = HashMap<LocalDate, Int>()
         val learned = HashMap<LocalDate, Int>()
-        val reviewMode = if (mode == null) "" else " AND c.mode=?"
+        val reviewMode = if (mode == null) "" else " AND $REVIEW_MODE=?"
         val reviewArgs = if (mode == null) {
             if (allTime) arrayOf(endMs.toString()) else arrayOf(startMs.toString(), endMs.toString())
         } else {
@@ -1952,7 +1961,7 @@ class ProgressStore(private val context: Context) :
             "WHERE rl.reviewed_at>=? AND rl.reviewed_at<? AND rl.reverted=0$reviewMode"
         }
         readableDatabase.rawQuery(
-            "SELECT rl.reviewed_at FROM review_log rl JOIN card c ON c.id=rl.card_id $reviewWhere",
+            "SELECT rl.reviewed_at FROM review_log rl $reviewWhere",
             reviewArgs,
         ).use { cursor ->
             while (cursor.moveToNext()) {

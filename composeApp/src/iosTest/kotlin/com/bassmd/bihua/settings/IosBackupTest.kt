@@ -107,7 +107,12 @@ class IosBackupTest {
         assertEquals("Love is under the same roof.", love.note)
         // A shared glyph card is copied to the traditional character that
         // actually reviewed it, keeping that review history separate.
-        assertEquals(1, assertNotNull(progress.stateFor("TRADITIONAL:U+5B78")).history.size)
+        val traditional = assertNotNull(progress.stateFor("TRADITIONAL:U+5B78"))
+        assertEquals(1, traditional.history.size)
+        // The copy and its review belong to the script they name, not to the
+        // shared card's owner.
+        assertEquals("TRADITIONAL", traditional.mode)
+        assertEquals("TRADITIONAL", traditional.history.single().mode)
         assertEquals(1, assertNotNull(progress.stateFor("JAPANESE:U+732B")).history.size)
         runBlocking {
             assertEquals(3, progress.spellQuestChapter("SIMPLIFIED"))

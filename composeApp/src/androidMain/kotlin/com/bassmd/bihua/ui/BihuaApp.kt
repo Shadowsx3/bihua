@@ -1920,7 +1920,16 @@ fun BihuaApp(
                     }
                 },
                 onRemove = { entry ->
-                    compareEntries = compareEntries.filterNot { it.id == entry.id }
+                    val remaining = compareEntries.filterNot { it.id == entry.id }
+                    if (remaining.isEmpty()) {
+                        // Removing the last pane returns to the character that
+                        // opened the comparison instead of dropping the overlay
+                        // onto whatever tab was underneath.
+                        characterId = compareEntries.firstOrNull()?.id ?: entry.id
+                        compareEntries = emptyList()
+                    } else {
+                        compareEntries = remaining
+                    }
                 },
                 onBackToCharacter = { entry ->
                     compareEntries = emptyList()

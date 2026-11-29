@@ -126,7 +126,7 @@ class IosProgressStore(
                         card.firstAtMs > 0L &&
                         card.firstAtMs < firstEvent.atMs
                     XpCard(
-                        reviews = card.history.map { XpReview(it.atMs, it.grade) },
+                        reviews = card.history.map { XpReview(it.atMs, it.grade, it.xp) },
                         existedBeforeHistory = existedBefore,
                         knownDotsBefore = if (existedBefore) card.knownProgress else 0,
                     )
@@ -151,11 +151,11 @@ class IosProgressStore(
         runBlocking { flush() }
     }
 
-    fun stateFor(id: String): IosCardState? = file.cards[id]
+    fun stateFor(id: String): IosCardState? = file.cards[id]?.takeIf { !it.cleared }
 
     /** Applies the saved scheduling state to the read-only content list. */
     fun decorate(characters: List<CharacterEntry>): List<CharacterEntry> = characters.map { entry ->
-        val state = file.cards[entry.id]
+        val state = file.cards[entry.id]?.takeIf { !it.cleared }
         if (state == null) {
             entry
         } else {
@@ -219,9 +219,9 @@ class IosProgressStore(
      */
     private fun cardFor(entry: CharacterEntry, settings: AppSettings): IosCardState? {
         val preferred = CardKey.preferred(entry, settings)
-        file.cards[preferred]?.let { return it }
-        file.cards[entry.id]?.let { return it }
-        return file.cards["glyph:${entry.glyphGroupId}"]
+        file.cards[preferred]?.takeIf { !it.cleared }?.let { return it }
+        file.cards[entry.id]?.takeIf { !it.cleared }?.let { return it }
+        return file.cards["glyph:${entry.glyphGroupId}"]?.takeIf { !it.cleared }
     }
 
     /** Course of a stored card, falling back to the mode prefix of its id. */
@@ -302,11 +302,10 @@ class IosProgressStore(
         return characters.count { entry ->
             if (!scriptIncluded(entry, settings)) return@count false
             if (entry.id in skipped) return@count false
-            val state = file.cards[entry.id]
-            state != null &&
-                state.status != StudyStatus.KNOWN &&
-                state.status != StudyStatus.LEECH &&
-                state.dueAtMs <= now
+            val state = file.cards[entry.id]?.takeIf { !it.cleared }
+            // A known or leech card that has come due is still offered by the
+            // session planner, so the badge and the reminder must count it.
+            state != null && state.dueAtMs <= now
         }
     }
 
@@ -332,12 +331,18 @@ class IosProgressStore(
         nowMs: Long = Clock.System.now().toEpochMilliseconds(),
     ): IosGradeOutcome {
         val now = nowMs
-        val current = file.cards[entry.id]
-        val firstReview = current == null || current.reps == 0
+        val stored = file.cards[entry.id]
+        // A cleared card keeps its history but is a new lesson: scheduling,
+        // known dots, and the first-review bonus start from scratch.
+        val current = stored?.takeIf { !it.cleared }
+        // A card created by a known-list import or a manual memory level has
+        // no review yet but already carries a schedule. Treating reps == 0 as a
+        // first review would throw that schedule away.
+        val firstReview = current == null
         val today = DayBoundary.date(now, settings.dayStartHour)
         // Android's xp_log keeps one row per card and study day. A second grade
         // after the first today is practice and earns no XP.
-        val rewardedToday = current?.history?.any { event ->
+        val rewardedToday = stored?.history?.any { event ->
             DayBoundary.date(event.atMs, settings.dayStartHour) == today
         } == true
         val xpAwarded = XpLedger.nextAward(
@@ -412,8 +417,9 @@ class IosProgressStore(
         }
         val knownProgress = when {
             grade == 1 -> 0
-            grade >= 3 -> ((current?.knownProgress ?: 0) + 1).coerceAtMost(2)
-            else -> current?.knownProgress ?: 0
+            // Android advances a known dot on every non-Again grade, including
+            // Hard. The XP ledger uses the same rule, so they must agree.
+            else -> ((current?.knownProgress ?: 0) + 1).coerceAtMost(2)
         }
         val status = when {
             grade == 1 && (current?.lapses ?: 0) >= 3 -> StudyStatus.LEECH
@@ -428,6 +434,7 @@ class IosProgressStore(
             intervalDays = intervalDays,
             elapsedMs = elapsedMs.coerceAtLeast(0L),
             strokes = strokes.coerceAtLeast(0),
+            xp = xpAwarded,
             mode = entry.mode.name,
         )
         val next = (current ?: IosCardState(
@@ -454,7 +461,8 @@ class IosProgressStore(
             lastAtMs = now,
             firstAtMs = current?.firstAtMs?.takeIf { it > 0 } ?: now,
             knownProgress = knownProgress,
-            history = current?.history.orEmpty() + event,
+            cleared = false,
+            history = stored?.history.orEmpty() + event,
         )
         file = file.copy(cards = file.cards + (entry.id to next))
         revision += 1
@@ -652,14 +660,35 @@ class IosProgressStore(
 
     fun setStatus(id: String, status: StudyStatus) {
         val current = file.cards[id] ?: IosCardState(id = id, mode = modeFromId(id)?.name.orEmpty())
-        file = file.copy(cards = file.cards + (id to current.copy(status = status)))
+        val now = nowMs()
+        val known = status == StudyStatus.KNOWN
+        val placed = if (known) {
+            current.copy(
+                cleared = false,
+                status = StudyStatus.KNOWN,
+                knownProgress = 2,
+                dueAtMs = maxOf(current.dueAtMs, now + 30L * 86_400_000L),
+                lastAtMs = current.lastAtMs.takeIf { it > 0L } ?: now,
+                firstAtMs = current.firstAtMs.takeIf { it > 0L } ?: now,
+                sLong = current.sLong.takeIf { it > 0f } ?: 30f,
+                sShort = current.sShort.takeIf { it > 0f } ?: 24f,
+                difficulty = current.difficulty.takeIf { it > 0f } ?: 5f,
+            )
+        } else {
+            current.copy(
+                status = status,
+                knownProgress = if (status == StudyStatus.LEARNING) 0 else current.knownProgress,
+                dueAtMs = if (status == StudyStatus.LEARNING) 0L else current.dueAtMs,
+            )
+        }
+        file = file.copy(cards = file.cards + (id to placed))
         revision += 1
         save()
     }
 
     /** The manual level implied by a card's stability, like Android's bucket. */
     fun memoryLevel(id: String): MemoryLevel? {
-        val stability = file.cards[id]?.sLong ?: return null
+        val stability = file.cards[id]?.takeIf { !it.cleared }?.sLong ?: return null
         return when {
             stability < 5f -> MemoryLevel.SHAKY
             stability < 20f -> MemoryLevel.FAIR
@@ -674,34 +703,50 @@ class IosProgressStore(
     /**
      * Places a card at a representative stability for the level the learner
      * picked. It writes no review event and awards no XP, exactly like Android.
-     * Clearing the level removes the card so the character is new again.
+     * Clearing the level removes the placement; the paid reviews stay, so the
+     * character becomes a new lesson without losing its XP.
      */
     fun setMemoryLevel(entry: CharacterEntry, level: MemoryLevel?) {
-        if (level == null) {
-            file = file.copy(cards = file.cards - entry.id)
+        val current = file.cards[entry.id]
+        val next = if (level == null) {
+            current ?: return
         } else {
             val now = nowMs()
             val stability = level.stabilityDays
-            val current = file.cards[entry.id]
-            file = file.copy(
-                cards = file.cards + (
-                    entry.id to (current ?: IosCardState(
-                        id = entry.id,
-                        mode = entry.mode.name,
-                    )).copy(
-                        mode = current?.mode?.takeIf { it.isNotBlank() } ?: entry.mode.name,
-                        status = current?.status ?: StudyStatus.REVIEW,
-                        sLong = stability,
-                        sShort = stability * 0.8f,
-                        difficulty = 5f,
-                        dueAtMs = now + (stability * 86_400_000f).toLong(),
-                        lastAtMs = now,
-                        firstAtMs = current?.firstAtMs?.takeIf { it > 0L } ?: now,
-                        knownProgress = level.knownDots,
-                    )
-                    ),
+            (current ?: IosCardState(id = entry.id, mode = entry.mode.name)).copy(
+                mode = current?.mode?.takeIf { it.isNotBlank() } ?: entry.mode.name,
+                cleared = false,
+                status = current?.status ?: StudyStatus.REVIEW,
+                sLong = stability,
+                sShort = stability * 0.8f,
+                difficulty = 5f,
+                dueAtMs = now + (stability * 86_400_000f).toLong(),
+                lastAtMs = now,
+                firstAtMs = current?.firstAtMs?.takeIf { it > 0L } ?: now,
+                knownProgress = level.knownDots,
             )
         }
+        val placed = if (level == null) {
+            next.copy(
+                cleared = true,
+                status = StudyStatus.NEW,
+                reps = 0,
+                sLong = 0f,
+                sShort = 0f,
+                difficulty = 0f,
+                sbdActive = false,
+                sbdLogS = 0f,
+                sbdGradeIndex = 0f,
+                sbdN = 0f,
+                dueAtMs = 0L,
+                lastAtMs = 0L,
+                firstAtMs = 0L,
+                knownProgress = 0,
+            )
+        } else {
+            next
+        }
+        file = file.copy(cards = file.cards + (entry.id to placed))
         revision += 1
         save()
     }
@@ -732,6 +777,7 @@ class IosProgressStore(
             )).copy(
                 mode = cards[character.id]?.mode?.takeIf { it.isNotBlank() }
                     ?: character.mode.name,
+                cleared = false,
                 status = StudyStatus.KNOWN,
                 reps = 0,
                 lapses = 0,
@@ -756,11 +802,19 @@ class IosProgressStore(
 
     fun saveNote(id: String, note: String) {
         val clean = note.take(2_000)
-        val current = file.cards[id] ?: IosCardState(id = id, mode = modeFromId(id)?.name.orEmpty())
-        file = file.copy(
-            cards = file.cards + (id to current.copy(note = clean)),
-            notes = if (clean.isBlank()) file.notes - id else file.notes + (id to clean),
-        )
+        val current = file.cards[id]
+        // A note must not create a card. A phantom card with no review became a
+        // permanently due character that could never arrive as a new lesson.
+        file = if (current == null) {
+            file.copy(
+                notes = if (clean.isBlank()) file.notes - id else file.notes + (id to clean),
+            )
+        } else {
+            file.copy(
+                cards = file.cards + (id to current.copy(note = clean)),
+                notes = if (clean.isBlank()) file.notes - id else file.notes + (id to clean),
+            )
+        }
         revision += 1
         save()
     }
@@ -985,7 +1039,10 @@ class IosProgressStore(
     ): List<ForecastDay> {
         val counts = mutableMapOf<LocalDate, Int>()
         characters.forEach { character ->
-            val state = file.cards[character.id] ?: return@forEach
+            // The forecast must show the queue the session would build, so the
+            // course's script filters apply here too.
+            if (!scriptIncluded(character, settings)) return@forEach
+            val state = file.cards[character.id]?.takeIf { !it.cleared } ?: return@forEach
             if (state.dueAtMs <= 0L) return@forEach
             val date = DayBoundary.date(state.dueAtMs, dayStartHour)
             if (settings.isSkipped(character.id, date)) return@forEach
@@ -1004,7 +1061,7 @@ class IosProgressStore(
         characters: List<CharacterEntry>,
         nowMs: Long = nowMs(),
     ): List<MemoryBucket> = MemoryLevel.entries.map { level ->
-        val states = characters.mapNotNull { file.cards[it.id] }
+        val states = characters.mapNotNull { file.cards[it.id]?.takeIf { !it.cleared } }
             .filter { state ->
                 val stability = state.sLong
                 when (level) {
@@ -1221,16 +1278,50 @@ class IosProgressStore(
     }
 
 
-    fun session(): LearnSessionState? = file.session?.takeIf { it.isValid }
+    /**
+     * A paused lesson dies at the study-day boundary, like Android's
+     * LearnSessionStore, and each course keeps its own queue.
+     */
+    fun session(
+        mode: StudyMode? = null,
+        dayStartHour: Int = DayBoundary.DEFAULT_HOUR,
+        nowMs: Long = nowMs(),
+    ): LearnSessionState? {
+        val all = if (file.sessions.isNotEmpty()) {
+            file.sessions
+        } else {
+            file.session?.let { mapOf(it.mode.name to it) }.orEmpty()
+        }
+        val candidate = if (mode == null) {
+            all.values.maxByOrNull { it.savedAtMs }
+        } else {
+            all[mode.name]
+        } ?: return null
+        val today = DayBoundary.date(nowMs, dayStartHour)
+        return candidate.takeIf {
+            it.isValid && it.mode == (mode ?: it.mode) &&
+                DayBoundary.date(it.savedAtMs, dayStartHour) == today
+        }
+    }
 
     fun saveSession(state: LearnSessionState) {
-        file = file.copy(session = state)
+        if (!state.isValid) {
+            clearSession(state.mode)
+            return
+        }
+        file = file.copy(
+            sessions = file.sessions + (state.mode.name to state),
+            session = null,
+        )
         save()
     }
 
-    fun clearSession() {
-        if (file.session == null) return
-        file = file.copy(session = null)
+    /** Clears one course's paused lesson, or every course when mode is null. */
+    fun clearSession(mode: StudyMode? = null) {
+        val sessions = if (mode == null) emptyMap() else file.sessions - mode.name
+        val legacy = file.session?.takeIf { mode == null || it.mode != mode }
+        if (sessions == file.sessions && legacy == file.session) return
+        file = file.copy(sessions = sessions, session = legacy)
         save()
     }
 

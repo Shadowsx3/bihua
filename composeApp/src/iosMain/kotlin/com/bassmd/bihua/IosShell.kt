@@ -411,10 +411,7 @@ fun IosRouteScreen(
         settings.vacationStartedAtMs,
     ) {
         if (settings.remindersEnabled) {
-            val characters = runCatching {
-                IosDesk.content.characters(settings.studyMode)
-            }.getOrDefault(emptyList())
-            IosReminders.apply(settings, IosDesk.progress, characters)
+            IosReminders.apply(settings)
         } else {
             IosReminders.cancelAll()
             IosReminders.refreshPermission()
@@ -975,9 +972,10 @@ fun IosRouteScreen(
                     IosInkReader(onRequestInkCheck, onRequestInkModel)
                 }
                 val chars = remember(word, loaded) {
-                    loaded
-                        .filter { word.word.contains(it.character) }
-                        .sortedBy { word.word.indexOf(it.character) }
+                    // One entry per position, so 谢谢 keeps both 谢 characters.
+                    word.word.mapNotNull { char ->
+                        loaded.firstOrNull { it.character == char.toString() }
+                    }
                 }
                 val closeWord = {
                     IosDesk.pendingWord = null
@@ -985,7 +983,25 @@ fun IosRouteScreen(
                     IosDesk.pendingWordIndex = 0
                     onPop()
                 }
-                PracticeWordScreen(
+                if (chars.size != word.word.length) {
+                    // Android refuses an incomplete word; never open a drill
+                    // that is missing one of its characters.
+                    Box(
+                        Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "This word is not fully available in the current script.",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = closeWord, shape = CircleShape) {
+                                Text("Back")
+                            }
+                        }
+                    }
+                } else PracticeWordScreen(
                     word = word,
                     characters = chars,
                     mode = mode,
@@ -1084,7 +1100,9 @@ fun IosRouteScreen(
                 val pending = IosDesk.pendingReviewIds
                 // Capture the resume state once. Later saves from LearnScreen
                 // must not rebuild the item list (and reset the session).
-                val saved = remember { IosDesk.progress.session()?.takeIf { it.mode == mode } }
+                val saved = remember(mode, settings.dayStartHour) {
+                    IosDesk.progress.session(mode, settings.dayStartHour)
+                }
                 val resumeItems = remember(loaded, saved) {
                     saved?.itemIds.orEmpty().mapNotNull { id ->
                         loaded.firstOrNull { it.id == id }?.toLearnItem(
@@ -1122,7 +1140,7 @@ fun IosRouteScreen(
                 // clear happens before LearnScreen saves its own first state.
                 LaunchedEffect(Unit) {
                     IosDesk.pendingReviewIds = null
-                    if (!resumeOk) IosDesk.progress.clearSession()
+                    if (!resumeOk) IosDesk.progress.clearSession(mode)
                 }
                 var sessionXp by remember {
                     mutableIntStateOf(if (resumeOk) saved?.xpEarned ?: 0 else 0)
@@ -1242,14 +1260,14 @@ fun IosRouteScreen(
                         resume = if (resumeOk) saved else null,
                         onSessionChanged = { state ->
                             if (state.pending.isEmpty()) {
-                                IosDesk.progress.clearSession()
+                                IosDesk.progress.clearSession(mode)
                             } else {
                                 IosDesk.progress.saveSession(state)
                             }
                         },
                         onClose = { complete ->
                             if (complete) {
-                                IosDesk.progress.clearSession()
+                                IosDesk.progress.clearSession(mode)
                                 onPop()
                             } else {
                                 showLeaveSession = true
@@ -1542,7 +1560,7 @@ fun IosRouteScreen(
                 IosDesk.progress.xpTotal(settings.dayStartHour),
             )
         }
-        val resumeSession = IosDesk.progress.session()?.takeIf { it.mode == mode }
+        val resumeSession = IosDesk.progress.session(mode, settings.dayStartHour)
         val endVacation: () -> Unit = {
             val nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
             val elapsed = com.bassmd.bihua.settings.Vacation.elapsedMs(
@@ -1583,7 +1601,9 @@ fun IosRouteScreen(
                         IosDesk.requestResumeReview()
                         onPush("review")
                     },
-                    onDiscardSession = { IosDesk.progress.clearSession() },
+                    onDiscardSession = {
+                        resumeSession?.let { IosDesk.progress.clearSession(it.mode) }
+                    },
                     vacationStartedAtMs = settings.vacationStartedAtMs,
                     easeBackUntilMs = settings.easeBackUntilMs,
                     onEndVacation = endVacation,
@@ -2181,11 +2201,11 @@ private fun importBackupFile(path: String): String? {
         return "That backup's progress could not be read. Nothing was changed."
     }
     if (imported.settings != null && imported.profile != null) {
-        IosDesk.store.applyImported(imported.settings, imported.profile)
-        IosDesk.studyLists.replaceAll(
-            imported.settings.studyLists,
-            imported.settings.activeStudyListId,
-        )
+        // Sanitize before the list store sees it: an older backup carries the
+        // flat studyList and migrates it to a named list only in sanitized().
+        val settings = imported.settings.sanitized()
+        IosDesk.store.applyImported(settings, imported.profile)
+        IosDesk.studyLists.replaceAll(settings.studyLists, settings.activeStudyListId)
     }
     val parts = buildList {
         if (imported.settings != null) add("settings and profile")
@@ -2444,7 +2464,7 @@ private fun IosCharacterDetailPage(
         meta = meta,
         mnemonic = mnemonic,
         palacePegs = IosDesk.progress.palacePegs(mode.name),
-        inStudyList = IosDesk.studyLists.contains(entry.id),
+        inStudyList = IosDesk.studyLists.containsInActive(entry.id),
         pinned = entry.id in settings.priorityIds,
         skipped = settings.isSkipped(entry.id),
         suspended = entry.id in settings.suspendedIds,

@@ -133,6 +133,7 @@ fun DrillScreen(
                     order = if (shuffled) entries.shuffled(Random(kotlin.random.Random.nextInt())) else entries
                     index = 0
                     ink.clear()
+                    recognition = null
                 },
                 label = { Text(if (shuffled) "Shuffled" else "List order") },
                 shape = CircleShape,
@@ -217,7 +218,7 @@ fun DrillScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TonalAction(
                 text = "Undo",
-                onClick = { ink.undo() },
+                onClick = { ink.undo(); recognition = null },
                 enabled = ink.canUndo,
                 icon = Icons.AutoMirrored.Rounded.Undo,
                 modifier = Modifier.weight(1f),

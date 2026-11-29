@@ -7,7 +7,11 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import com.bassmd.bihua.settings.SettingsStore
 import java.time.LocalDateTime
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
@@ -64,5 +68,21 @@ object WidgetRefresh {
 class WidgetRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         WidgetUpdater.updateAll(context)
+        // WorkManager's initial delay is an absolute instant. A new timezone
+        // or a manual clock change must move the next reminder to the chosen
+        // local hour instead of waiting for the app to open.
+        when (intent?.action) {
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        val settings = SettingsStore(context).currentSettings()
+                        com.bassmd.bihua.reminder.ReminderScheduler.schedule(context, settings)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+        }
     }
 }

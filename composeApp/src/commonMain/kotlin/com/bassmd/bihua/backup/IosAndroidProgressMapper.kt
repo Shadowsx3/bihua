@@ -20,6 +20,11 @@ import kotlinx.serialization.json.Json
  * history is kept per character.
  */
 internal object IosAndroidProgressMapper {
+    private fun modeOf(characterId: String): String =
+        characterId.substringBefore(':').takeIf {
+            it in setOf("SIMPLIFIED", "TRADITIONAL", "JAPANESE", "KOREAN")
+        }.orEmpty()
+
 
     private val json = Json { encodeDefaults = true }
 
@@ -57,6 +62,10 @@ internal object IosAndroidProgressMapper {
         val cards = linkedMapOf<String, IosCardState>()
         cardsByCharacter.forEach { (characterId, rows) ->
             val state = rows.maxByOrNull { it.lastReviewAtMs } ?: return@forEach
+            // A shared-glyph card keeps the owner's mode, but a review can
+            // name another script's character. The copy and its history belong
+            // to the script in the character id, not the owner.
+            val mode = modeOf(characterId).ifBlank { state.mode }
             val cardIds = rows.map { it.id }.toSet()
             val history = reviewsByCharacter[characterId].orEmpty()
                 .filter { it.cardId in cardIds }
@@ -69,7 +78,7 @@ internal object IosAndroidProgressMapper {
                         intervalDays = review.intervalDays.toFloat(),
                         elapsedMs = review.elapsedMs,
                         strokes = review.strokes,
-                        mode = state.mode,
+                        mode = mode,
                     )
                 }
             val lastAt = state.lastReviewAtMs.takeIf { it > 0 }
@@ -80,7 +89,7 @@ internal object IosAndroidProgressMapper {
                 ?: 0L
             cards[characterId] = IosCardState(
                 id = characterId,
-                mode = state.mode,
+                mode = mode,
                 status = status(state, nowMs),
                 reps = state.reps,
                 lapses = state.lapses,

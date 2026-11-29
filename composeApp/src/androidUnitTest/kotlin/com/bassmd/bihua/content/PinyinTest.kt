@@ -86,6 +86,7 @@ class PinyinTest {
         assertTrue(Pinyin.readingContains("xué xí", "xuexi"))
         assertTrue(Pinyin.readingContains("xuéxí", "xuexi"))
         assertTrue(Pinyin.readingContains("xué xí", "xue2xi2"))
+        assertTrue(Pinyin.readingContains("xué xí", "xue2 xi2"))
         assertTrue(Pinyin.readingContains("xué xí", "xuéxí"))
         assertTrue(Pinyin.readingContains("xué xí", "xué xí"))
         assertFalse(Pinyin.readingContains("xué xí", "xuexiang"))

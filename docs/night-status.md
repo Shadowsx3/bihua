@@ -198,3 +198,102 @@ update, not a new submission:
   trait, verified with app-light/system-dark and app-dark/system-light.
 - Audited other async actions: word-practice check, quest Walk on, and lesson
   grades already had guards; Android bottom bar icons were verified in dark.
+
+## Post-review logic audit — 28 Nov, night
+
+Two read-only audits of the shipped logic (scheduling/XP/backup and
+quest/practice/lists/reminders) found real defects behind behaviour that the
+screen tests never exercised. Fixed here for 1.0.1; the submitted build 5 is
+untouched.
+
+### Reminders
+
+- **Weekday mapping was shifted one day.** `reminderDays` is ISO (Monday = 1),
+  but `NSDateComponents.weekday` is Sunday = 1, so every iOS reminder fired on
+  the wrong day. `isoToFoundationWeekday` now converts and
+  `ReminderWeekdayTest` pins all seven values.
+- A late authorization callback could schedule days from a superseded apply();
+  a generation token now drops it.
+- The weekly notification text froze the due count from schedule time and
+  skipped scheduling entirely when nothing was due that instant. iOS cannot
+  evaluate the queue at fire time, so the repeating reminder now uses
+  count-free copy that stays true; the unused count-based copy and its test
+  were removed.
+- Returning from the system Settings app now re-applies reminders
+  (`refreshReminders` on `didBecomeActive`), so a newly granted permission
+  takes effect without a cold start.
+
+### iOS progress, XP, and backup
+
+- **Saving a note on an unstudied character created a phantom due card** that
+  could never arrive as a new lesson. Notes now live in the notes map until the
+  character is actually studied.
+- **Hard grades never advanced the known dots**, while the XP ledger already
+  paid the known bonus. Every non-Again grade now adds a dot, matching Android.
+- **Known-list imports and manual levels were thrown away on the first stored
+  review** because `reps == 0` was treated as a first review. Schedule state is
+  now preserved; a placed card reviews its real stability.
+- **XP replay used the card's current known dots**, so a later manual level
+  changed XP already paid, and Home disagreed with the session. Each review
+  event now stores the XP it actually paid; the replay trusts it. Manual
+  levels, a changed day-start hour, or a timezone change no longer move paid XP.
+- **Mark known only set the status**, leaving the card due with 0/2 dots. It now
+  places the card 30 days ahead with two dots, and unmarking clears the
+  placement.
+- `dueCount` excluded KNOWN/LEECH cards that `sessionItems` still scheduled;
+  both now use the same rule.
+- **Clearing a manual memory level deleted its review history and XP.** The
+  card row is now kept as history-only (cleared), which mirrors Android's
+  deleted card row plus surviving `review_log`; the character is a new lesson
+  again and re-earns the first-review bonus.
+- The due forecast now honours the course's script filters instead of counting
+  hidden kana/Hangul.
+- Paused lessons are **per course and expire at the study-day boundary**, like
+  Android's `LearnSessionStore`, instead of one slot that another course could
+  overwrite.
+- Study-list restore now sanitizes the imported settings first, so a legacy
+  flat `studyList` migrates into a named list instead of being dropped;
+  duplicate ids from external files are deduped.
+- The Android→iOS mapper used the card owner's mode for shared-glyph reviews;
+  the review now keeps the script named by its character id.
+- A cleared placement exports to Android as reviews/XP without a card row.
+
+### Practice and quest
+
+- **iOS word practice dropped repeated characters** (谢谢, 妈妈, 爸爸). One
+  entry per position is kept, and an incomplete word shows a clear message
+  instead of a drill missing a character.
+- **Leaving a quest cast while recognition ran still cast and marked the page
+  met.** Back, Go back, and a grimoire gift now cancel the recognition job and
+  the pending resolve; a reduce-motion toggle can no longer resolve the same
+  scene twice.
+- Drill Undo/shuffle and whole-word Undo now invalidate the previous check
+  result; the word clue resumes after Pause instead of restarting; Practice
+  grades the whole drawing and allows one check at a time.
+- iOS dictionary pinyin search is now substring like Android, and a numbered
+  query with a syllable space (`xue2 xi2`) is normalised.
+- The iOS Characters filter gained the Android “Tricky” (leech) chip; six chips
+  wrap from the left rather than clipping at the phone edge (screenshots at
+  default, AX5 dark, and iPad).
+- Removing the last Compare pane on Android returns to the originating
+  character instead of dropping the overlay onto the tab underneath.
+
+### Android
+
+- Daily-new count is `DISTINCT character_id`, so a shared-glyph copy no longer
+  consumes the allowance twice.
+- Course-scoped review metrics read the review row's character id instead of
+  the shared card's owner course.
+- A timezone or manual clock change re-schedules the reminder to the chosen
+  local hour (`WidgetRefreshReceiver`).
+
+### Evidence
+
+- Android unit tests: 695 passed; `scripts/check.sh --lint` and
+  `scripts/compliance.sh` green; debug APK verified.
+- iOS unit tests: 232 passed (includes new XP, session, forecast, cleared-level,
+  note, hard-grade, LEECH-mode, and weekday tests).
+- iPhone 17 Pro UI suite: 81 tests, 5 skipped, 0 failures. iPad Pro 13-inch:
+  81 tests, 2 skipped, 0 failures.
+- Re-ran the Characters, known-mark, study-tools, and word-practice journeys
+  after the chip layout change; all green.

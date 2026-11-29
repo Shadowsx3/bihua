@@ -136,6 +136,7 @@ import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.PaperWarm
 import com.bassmd.bihua.ui.theme.Peach
 import com.bassmd.bihua.ui.theme.Sky
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -295,6 +296,7 @@ private fun SpellQuestContent(
     var showIntro by remember { mutableStateOf(true) }
     var grimoireOpen by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
+    var castJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var castCharacter by remember { mutableStateOf("") }
     var modelReady by remember { mutableStateOf<Boolean?>(null) }
     var modelDownloading by remember { mutableStateOf(false) }
@@ -360,6 +362,13 @@ private fun SpellQuestContent(
     // The grimoire, opened from the quest. Choosing a spell here starts the gift.
     var showBook by remember { mutableStateOf(false) }
 
+    fun cancelCast() {
+        castJob?.cancel()
+        castJob = null
+        reading = false
+        preview = null
+    }
+
     // One step back at a time: close the book, leave the drawing, then leave
     // the road. The outer shell only closes the quest when nothing is open.
     PlatformBackHandler {
@@ -367,6 +376,7 @@ private fun SpellQuestContent(
             showBook -> showBook = false
             grimoireOpen -> grimoireOpen = false
             phase == QuestPhase.CAST -> {
+                cancelCast()
                 bookPick = null
                 giftTraced = false
                 castStrokes = emptyList()
@@ -552,6 +562,7 @@ private fun SpellQuestContent(
             recognition?.recognize(strokes, mode, target = hanTarget)
         }.getOrNull()
         reading = false
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
         if (QUEST_DEBUG) questLog(QUEST_LOG, "cast candidates=${recognized?.candidates}")
         val detected: String? = recognized?.candidates
             ?.firstOrNull { candidate: String -> spells.any { it.character == candidate } }
@@ -632,12 +643,17 @@ private fun SpellQuestContent(
 
     LaunchedEffect(castStrokes, reduceMotion) {
         if (castStrokes.isEmpty()) return@LaunchedEffect
+        // Toggling reduce motion during the result must not cast a second
+        // time; the scene has already been resolved.
+        if (phase != QuestPhase.CAST) return@LaunchedEffect
         castTraced = false
         // No animation means no playback wait. The ink is already on the
         // circle, so the result is ready immediately.
         if (!reduceMotion) {
             kotlinx.coroutines.delay(castPlaybackMs(castStrokes.size))
         }
+        // Back or the grimoire may have left the cast while it played.
+        if (phase != QuestPhase.CAST) return@LaunchedEffect
         castTraced = true
         if (bookPick == null) resolve(scene, castFamily)
     }
@@ -690,6 +706,8 @@ private fun SpellQuestContent(
         // A solved result is final. An unsolved gift may be replaced: after a
         // wrong page, the learner can open the book again and try another one.
         if (phase == QuestPhase.RESULT) return
+        // A recognition still running must not land after the gift resolves.
+        cancelCast()
         sound(QuestSound.GIFT)
         giftToken++
         badgeCharacter = pick.character
@@ -1416,7 +1434,18 @@ private fun SpellQuestContent(
                         // is disabled and says "Reading" on the very next frame,
                         // so a second tap cannot start a second recognition.
                         reading = true
-                        scope.launch { doCast(scene, ink.strokes.toList()) }
+                        castJob?.cancel()
+                        castJob = scope.launch {
+                            try {
+                                doCast(scene, ink.strokes.toList())
+                            } finally {
+                                reading = false
+                                castJob = null
+                                // A cancelled cast must not leave the read
+                                // preview floating on the drawing circle.
+                                preview = null
+                            }
+                        }
                     }
                 },
                 gifting = bookPick != null,
@@ -1446,6 +1475,9 @@ private fun SpellQuestContent(
                     else -> ""
                 },
                 onClose = {
+                    // Leaving the overlay must cancel the recognition; otherwise
+                    // it lands a cast the learner walked away from.
+                    cancelCast()
                     bookPick = null
                     giftTraced = false
                     castStrokes = emptyList()

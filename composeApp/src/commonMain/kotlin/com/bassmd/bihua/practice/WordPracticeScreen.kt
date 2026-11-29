@@ -213,8 +213,9 @@ fun WordPracticeScreen(
     }
     LaunchedEffect(cluePlaying) {
         if (!cluePlaying) return@LaunchedEffect
-        clueProgress = 0
         val total = totalClueStrokes
+        // Resume from the stroke already shown; a finished clue starts over.
+        val startProgress = if (clueProgress >= total) 0 else clueProgress
         if (total <= 0) {
             cluePlaying = false
             return@LaunchedEffect
@@ -224,7 +225,7 @@ fun WordPracticeScreen(
         while (cluePlaying) {
             val frame = withFrameNanos { it }
             val elapsed = (frame - start) / 1_000_000L
-            val next = (elapsed / perStrokeMs).toInt().coerceIn(0, total)
+            val next = (startProgress + (elapsed / perStrokeMs).toInt()).coerceIn(0, total)
             if (next != clueProgress) clueProgress = next
             if (next >= total) {
                 cluePlaying = false
@@ -639,7 +640,15 @@ fun WordPracticeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(
-                            onClick = { activeInk.undo() },
+                            onClick = {
+                                activeInk.undo()
+                                if (wholeWord) {
+                                    wordResult = null
+                                    wordRevealed = false
+                                    wordChecking = false
+                                    showCheckDialog = false
+                                }
+                            },
                             enabled = activeInk.canUndo,
                         ) {
                             Icon(

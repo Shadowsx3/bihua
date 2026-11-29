@@ -22,6 +22,11 @@ data class IosReviewEvent(
     /** Strokes written during a WRITE review; zero for spoken or meaning reviews. */
     val strokes: Int = 0,
     /**
+     * XP this review paid when it was graded. Rows written before this field
+     * existed are null and are replayed from the rules instead.
+     */
+    val xp: Int? = null,
+    /**
      * The course this review belongs to. Older documents leave it blank; the
      * store fills it from the card and the card id when it loads them.
      */
@@ -49,6 +54,12 @@ data class IosCardState(
     val firstAtMs: Long = 0L,
     val knownProgress: Int = 0,
     val note: String = "",
+    /**
+     * A cleared manual memory level keeps the review history (and the XP it
+     * paid) but removes the placement, like Android deleting the card row
+     * while its review_log rows stay. The character is a new lesson again.
+     */
+    val cleared: Boolean = false,
     val history: List<IosReviewEvent> = emptyList(),
 ) {
     fun fsrsMemory(): FsrsMemory = FsrsMemory(sLong, sShort, difficulty)
@@ -72,7 +83,10 @@ internal data class IosProgressFile(
     val reasons: Map<String, String> = emptyMap(),
     /** Notes survive a progress reset even though the card row does not. */
     val notes: Map<String, String> = emptyMap(),
+    /** The single paused lesson written by older builds. Read, never written. */
     val session: LearnSessionState? = null,
+    /** One paused lesson per course, so switching scripts keeps both. */
+    val sessions: Map<String, LearnSessionState> = emptyMap(),
     /** Free word practice is not a card, so it lives beside the schedule. */
     val wordPractice: Map<String, IosWordPractice> = emptyMap(),
     /**

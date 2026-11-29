@@ -4,6 +4,7 @@ package com.bassmd.bihua.progress
 
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.platform.IosPlatformServices
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.settings.AppSettings
@@ -14,6 +15,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -320,7 +323,7 @@ class IosProgressMetricsTest {
         store.grade(sim, grade = 3, settings = settings, nowMs = now)
         store.grade(jp, grade = 4, settings = settings, nowMs = now)
 
-        val allXp = runBlocking { store.xpTotal(settings.dayStartHour) }
+        val allXp = runBlocking { runBlocking { store.xpTotal(settings.dayStartHour) } }
 
         assertEquals(22, allXp)
         assertEquals(1, PlayerStats.forXp(allXp).level)
@@ -420,6 +423,85 @@ class IosProgressMetricsTest {
         return LocalDateTime(date, LocalTime(12, 0))
             .toInstant(TimeZone.currentSystemDefault())
             .toEpochMilliseconds()
+    }
+
+    @Test
+    fun hardAdvancesTheKnownDotAndANoteNeverCreatesACard() {
+        val settings = AppSettings()
+        val han = entry(id = "SIMPLIFIED:U+6C49", glyph = "汉")
+        val base = Clock.System.now().toEpochMilliseconds()
+        store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = base)
+        store.grade(han, grade = 2, settings = settings, task = "WRITE", nowMs = base + 1_000)
+
+        val graded = assertNotNull(store.stateFor(han.id))
+        assertEquals(2, graded.knownProgress, "Hard advances a known dot like Android")
+        assertEquals(StudyStatus.KNOWN, graded.status)
+
+        val fresh = entry(id = "SIMPLIFIED:U+5B66", glyph = "学")
+        store.saveNote(fresh.id, "A note before the first lesson.")
+        assertNull(store.stateFor(fresh.id), "a note must not create a phantom card")
+        assertEquals("A note before the first lesson.", store.note(fresh.id))
+        assertEquals(0, store.dueCount(listOf(fresh), settings))
+    }
+
+    @Test
+    fun markKnownPlacesTheCardAheadAndNotDue() {
+        val settings = AppSettings()
+        val fresh = entry(id = "SIMPLIFIED:U+5B66", glyph = "学")
+        store.setStatus(fresh.id, StudyStatus.KNOWN)
+
+        val placed = assertNotNull(store.stateFor(fresh.id))
+        assertEquals(2, placed.knownProgress)
+        assertEquals(StudyStatus.KNOWN, placed.status)
+        assertTrue(placed.dueAtMs > Clock.System.now().toEpochMilliseconds())
+        assertEquals(0, store.dueCount(listOf(fresh), settings))
+
+        store.setStatus(fresh.id, StudyStatus.LEARNING)
+        val unmarked = assertNotNull(store.stateFor(fresh.id))
+        assertEquals(0, unmarked.knownProgress)
+        assertFalse(unmarked.dueAtMs > 0L)
+    }
+
+    @Test
+    fun clearingAMemoryLevelKeepsHistoryAndXp() {
+        val settings = AppSettings(dayStartHour = 4)
+        val han = entry(id = "SIMPLIFIED:U+6C49", glyph = "汉")
+        val now = Clock.System.now().toEpochMilliseconds()
+        store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = now)
+        assertEquals(10, runBlocking { store.xpTotal(settings.dayStartHour) })
+
+        store.setMemoryLevel(han, MemoryLevel.SOLID)
+        store.setMemoryLevel(han, null)
+
+        assertNull(store.stateFor(han.id), "a cleared card is a new lesson again")
+        assertEquals(1, store.totalReviewCount(), "the review history stays, like Android's review_log")
+        assertEquals(10, runBlocking { store.xpTotal(settings.dayStartHour) }, "paid XP is not deleted with the placement")
+        assertEquals(0, store.dueCount(listOf(han), settings))
+
+        // Re-learning earns the first-review bonus again, as Android does after
+        // its card row is deleted.
+        val nextDay = now + 86_400_000L
+        val relearned = store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = nextDay)
+        assertEquals(10, relearned.xpAwarded)
+        assertEquals(20, runBlocking { store.xpTotal(settings.dayStartHour) })
+        assertNotNull(store.stateFor(han.id))
+    }
+
+    @Test
+    fun theForecastHonoursTheScriptFilters() {
+        val kana = entry(id = "JAPANESE:U+3042", glyph = "あ", mode = StudyMode.JAPANESE)
+        val kanji = entry(id = "JAPANESE:U+6F22", glyph = "漢", mode = StudyMode.JAPANESE)
+        store.setMemoryLevel(kana, MemoryLevel.SHAKY)
+        store.setMemoryLevel(kanji, MemoryLevel.SHAKY)
+
+        val all = AppSettings(includeHiragana = true)
+        val noKana = AppSettings(includeHiragana = false)
+        val today = DayBoundary.date(Clock.System.now().toEpochMilliseconds(), all.dayStartHour)
+
+        val withKana = store.dueForecast(listOf(kana, kanji), all, 14, today, all.dayStartHour)
+        val withoutKana = store.dueForecast(listOf(kana, kanji), noKana, 14, today, noKana.dayStartHour)
+        assertEquals(2, withKana.sumOf { it.due })
+        assertEquals(1, withoutKana.sumOf { it.due })
     }
 
     private fun entry(

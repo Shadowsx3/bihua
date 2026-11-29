@@ -80,8 +80,18 @@ class IosStudyListStore(
 
     /** Replaces every list after a backup import. */
     fun replaceAll(next: List<StudyList>, active: String?) {
-        lists = next
-        activeId = active?.takeIf { id -> next.any { it.id == id } }
+        // Backup files are external data: duplicate list ids or member ids
+        // would collide with Compose lazy keys.
+        val clean = next
+            .distinctBy { it.id }
+            .map { list ->
+                list.copy(
+                    characterIds = list.characterIds.distinct(),
+                    words = list.words.distinct(),
+                )
+            }
+        lists = clean
+        activeId = active?.takeIf { id -> clean.any { it.id == id } }
         save()
     }
 
@@ -120,6 +130,10 @@ class IosStudyListStore(
     fun find(id: String): StudyList? = lists.firstOrNull { it.id == id }
 
     fun contains(characterId: String): Boolean = lists.any { characterId in it.characterIds }
+
+    /** The character page's toggle edits the active list, so the row must too. */
+    fun containsInActive(characterId: String): Boolean =
+        active?.characterIds?.contains(characterId) == true
 
     /** Quick add from a character page; uses the active list like Android. */
     fun toggle(characterId: String): Boolean {

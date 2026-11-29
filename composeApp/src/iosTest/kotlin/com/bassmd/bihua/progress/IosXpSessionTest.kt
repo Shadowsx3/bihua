@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -84,6 +85,61 @@ class IosXpSessionTest {
     }
 
     @Test
+    fun manualMemoryLevelsDoNotRewriteXpAlreadyPaid() {
+        val entry = entry()
+        val settings = AppSettings(dayStartHour = 4)
+
+        // Good on day 0, then the learner marks the card Solid, then grades it
+        // again. The paid ledger stays put; the second grade is not a bonus.
+        assertEquals(10, store.grade(entry, grade = 3, settings = settings, nowMs = day(0)).xpAwarded)
+        store.setMemoryLevel(entry, MemoryLevel.SOLID)
+        val afterLevel = store.grade(entry, grade = 3, settings = settings, nowMs = day(1))
+        assertEquals(6, afterLevel.xpAwarded)
+        assertEquals(16, xpTotal())
+
+        // A level placed before the first review is part of the baseline: the
+        // already-known card earns no +20 when its first review arrives.
+        val fair = entry(id = "han-3", glyph = "字")
+        store.setMemoryLevel(fair, MemoryLevel.FAIR)
+        val placedAt = maxOf(day(4), Clock.System.now().toEpochMilliseconds() + 1_000L)
+        val fairReview = store.grade(fair, grade = 3, settings = settings, nowMs = placedAt)
+        assertEquals(26, fairReview.xpAwarded)
+        assertEquals(42, xpTotal())
+    }
+
+    @Test
+    fun aPlacedCardReviewsItsExistingScheduleInsteadOfResetting() {
+        val entry = entry()
+        val settings = AppSettings(dayStartHour = 4)
+        store.setMemoryLevel(entry, MemoryLevel.SOLID)
+        val reviewAt = maxOf(day(0), Clock.System.now().toEpochMilliseconds() + 1_000L)
+        store.grade(entry, grade = 3, settings = settings, nowMs = reviewAt)
+
+        val reviewed = assertNotNull(store.stateFor(entry.id))
+        assertTrue(
+            reviewed.dueAtMs - reviewAt > 10L * 86_400_000L,
+            "a 30-day stability must survive the first stored review",
+        )
+    }
+
+    @Test
+    fun aDueKnownCardIsCountedAndScheduled() {
+        val settings = AppSettings(dayStartHour = 4)
+        val known = entry(id = "SIMPLIFIED:U+5B66", glyph = "学")
+        val past = Clock.System.now().toEpochMilliseconds() - 86_400_000L
+        assertTrue(
+            store.importJson(
+                """{"version":2,"cards":{"${known.id}":{"id":"${known.id}",""" +
+                    """"mode":"SIMPLIFIED","status":"KNOWN","knownProgress":2,""" +
+                    """"dueAtMs":$past,"firstAtMs":$past,"sLong":20.0,""" +
+                    """"sShort":16.0,"difficulty":5.0}}}""",
+            ),
+        )
+        assertEquals(1, store.dueCount(listOf(known), settings))
+        assertEquals(listOf(known.id), store.sessionItems(listOf(known), settings, limit = 5).map { it.id })
+    }
+
+    @Test
     fun undoTakesBackTheGradeAndItsXp() {
         val entry = entry()
         val settings = AppSettings(dayStartHour = 4)
@@ -102,27 +158,45 @@ class IosXpSessionTest {
 
     @Test
     fun aResumedLessonSurvivesAReloadAndDiscardClearsIt() {
-        val state = LearnSessionState(
-            mode = StudyMode.SIMPLIFIED,
-            itemIds = listOf("han-1", "han-2"),
-            pending = listOf(0, 1),
-            position = 0,
-            attempts = listOf(1, 0),
-            stepOrdinal = 2,
-            learned = 1,
-            xpEarned = 26,
-            leveledUp = true,
-            savedAtMs = 1234L,
-        )
+        val state = session(mode = StudyMode.SIMPLIFIED, savedAtMs = day(0))
         store.saveSession(state)
         store.flushBlocking()
 
         val reloaded = IosProgressStore(files)
-        assertEquals(state, reloaded.session())
+        assertEquals(state, reloaded.session(StudyMode.SIMPLIFIED, nowMs = day(0) + 60_000))
 
-        reloaded.clearSession()
+        reloaded.clearSession(StudyMode.SIMPLIFIED)
         reloaded.flushBlocking()
-        assertNull(IosProgressStore(files).session())
+        assertNull(IosProgressStore(files).session(StudyMode.SIMPLIFIED, nowMs = day(0)))
+    }
+
+    @Test
+    fun eachCourseKeepsItsOwnPausedLesson() {
+        val chinese = session(mode = StudyMode.SIMPLIFIED, savedAtMs = day(0))
+        val japanese = session(mode = StudyMode.JAPANESE, savedAtMs = day(0) + 1_000L)
+        store.saveSession(chinese)
+        store.saveSession(japanese)
+        store.flushBlocking()
+
+        val reloaded = IosProgressStore(files)
+        assertEquals(chinese, reloaded.session(StudyMode.SIMPLIFIED, nowMs = day(0) + 60_000))
+        assertEquals(japanese, reloaded.session(StudyMode.JAPANESE, nowMs = day(0) + 60_000))
+
+        reloaded.clearSession(StudyMode.SIMPLIFIED)
+        assertNull(reloaded.session(StudyMode.SIMPLIFIED, nowMs = day(0) + 60_000))
+        assertEquals(japanese, reloaded.session(StudyMode.JAPANESE, nowMs = day(0) + 60_000))
+    }
+
+    @Test
+    fun aSessionFromAnotherStudyDayIsNotResumed() {
+        val state = session(mode = StudyMode.SIMPLIFIED, savedAtMs = day(0))
+        store.saveSession(state)
+        store.flushBlocking()
+
+        val reloaded = IosProgressStore(files)
+        assertNull(reloaded.session(StudyMode.SIMPLIFIED, dayStartHour = 4, nowMs = day(2)))
+        // The single-course view still reports it, but Home filters by day.
+        assertEquals(state, reloaded.session(StudyMode.SIMPLIFIED, dayStartHour = 4, nowMs = day(0)))
     }
 
     @Test
@@ -142,6 +216,19 @@ class IosXpSessionTest {
         assertEquals(2, PlayerStats.forXp(total).level)
         assertEquals(8, PlayerStats.forXp(total).xpIntoLevel)
     }
+
+    private fun session(mode: StudyMode, savedAtMs: Long) = LearnSessionState(
+        mode = mode,
+        itemIds = listOf("han-1", "han-2"),
+        pending = listOf(0, 1),
+        position = 0,
+        attempts = listOf(1, 0),
+        stepOrdinal = 2,
+        learned = 1,
+        xpEarned = 26,
+        leveledUp = true,
+        savedAtMs = savedAtMs,
+    )
 
     private fun entry(
         id: String = "han-1",

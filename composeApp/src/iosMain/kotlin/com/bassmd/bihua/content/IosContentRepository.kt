@@ -81,6 +81,7 @@ class IosContentRepository {
                 it.word.contains(needle, ignoreCase = true) ||
                     it.meaning.contains(needle, ignoreCase = true) ||
                     Pinyin.matches(it.reading, needle) ||
+                    Pinyin.readingContains(it.reading, needle) ||
                     (mode == StudyMode.JAPANESE &&
                         Romaji.normalise(Romaji.toHiragana(needle)).let { kana ->
                             kana.isNotEmpty() && Romaji.normalise(it.reading).contains(kana)
