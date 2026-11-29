@@ -588,3 +588,12 @@ sidecar storage, and shared-glyph XP ledger equivalence.
   startup failure is still saved for the in-app report composer.
 - Next: confirm install source and versionCode, then obtain the stack trace or
   a logcat capture before changing code for this report.
+
+## Landscape Practice crash — confirmed fixed
+
+- The owner confirmed the 1.1.1 phone-landscape Practice crash is already fixed.
+  A signed 1.1.2 release build was installed on an API 35 phone emulator in
+  landscape: Practice rendered the canvas and controls normally, MainActivity
+  stayed focused, and `logcat -b crash` was empty.
+- 1.1.3 release notes now include the landscape crash as fixed.
+- The crash audit is continuing on other Android risks; this lead is closed.
