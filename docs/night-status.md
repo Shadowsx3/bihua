@@ -353,3 +353,59 @@ was checked against the code before fixing; one was a false positive.
 
 - Android `writingPace` already reads `SUM(elapsed_ms)` with `getLong`; there is
   no `Int` overflow. No change made.
+
+## First-patch audit — batch 2 (29 Nov)
+
+The content/backup/settings audit confirmed the shipped content DB and iOS
+exports are byte-identical to a fresh export, and found gaps in migration and
+platform parity.
+
+### Fixed and tested
+
+- **iOS can select the Android `.zip` backup** in Files. The decoder already
+  supported it; only the picker's content types were wrong.
+- **A corrupt Android archive keeps its valid settings** on iOS, matching the
+  Android guard from `5866a24`.
+- **Android→iOS backups keep orphan review history** (an Android cleared level
+  deletes the card row but keeps `review_log`); those become history-only
+  cleared iOS cards.
+- **Japanese and Korean have a Word of the day again.** iOS required an HSK
+  level, but those courses have none; it now uses the same curated/fallback
+  rules as Android.
+- **Japanese/Korean example words no longer say “HSK 1”.** Missing levels stay
+  null and the pill is hidden.
+- **iOS recognition variants split the multi-value traditional/simplified
+  fields** instead of treating `"裡 裏 里"` as one glyph, and the recognition
+  result uses the real variant source.
+- **iOS rejects a progress document from a newer build** and waits for a
+  restored file to reach disk before reporting success.
+- **iOS clears paused sessions on import** like Android, and the review CSV
+  resolves names across all courses.
+- **iOS Home uses `dayStartHour`** for activity and the featured word; the
+  voice-unavailable copy names the actual iOS voice language.
+- **Android imports a sync package atomically**: copy to a sibling, quick-check
+  the new file, roll back to the previous one on failure.
+- **Android dedupes external study-list ids/members** in the shared sanitizer,
+  not just in the iOS store.
+- **Android Recently learned and Characters you mix up** filter by course
+  before the limit, so another course cannot starve the section.
+- **Android Compare picker** uses the shared search (romaji/Hangul) and no
+  longer hides characters after the first 300.
+- **Android dictionary search** understands Korean romanisation and treats `%`
+  and `_` as literal text.
+- Tests: Korean romanisation, wildcard queries, duplicate list ids, orphan
+  review migration, Japanese Home word of the day.
+
+### Deferred to the persistence/performance batch
+
+- Android live-database corruption handler and pre-import backup retention.
+- iOS export files accumulate in Application Support (no pruning).
+- iOS study-list writes ignore a failed disk write when reporting success.
+- Import caps bound compressed bytes but not decoded object memory.
+- Study-list/worksheet imports read the whole file with no size cap.
+- Android worksheet “All” can build ~500 pages in one `PdfDocument`.
+- Explicit-word classifier misses plain “sex”/“homosexual”; needs a content
+  rebuild.
+- 11 writing/Hanja characters lack drawable guides; needs content data.
+- iOS has no `char_variant` export (kyūjitai/Japanese-Korean variants).
+- Corrupt settings/list blobs still reset to defaults and are overwritten.
