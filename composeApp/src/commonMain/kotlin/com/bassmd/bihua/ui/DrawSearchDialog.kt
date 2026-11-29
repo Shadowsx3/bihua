@@ -144,12 +144,23 @@ fun DrawSearchDialog(
                             if (ink.strokes.isEmpty() || busy) return@TextButton
                             busy = true
                             scope.launch {
-                                result = if (recognizer != null && recognizer.canReadNow(mode)) {
-                                    recognizer.recognize(ink.strokes.toList(), mode)
-                                } else {
-                                    RecognitionResult(emptyList(), false)
+                                try {
+                                    result = if (recognizer != null && recognizer.canReadNow(mode)) {
+                                        recognizer.recognize(ink.strokes.toList(), mode)
+                                    } else {
+                                        RecognitionResult(emptyList(), false)
+                                    }
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (fatal: OutOfMemoryError) {
+                                    throw fatal
+                                } catch (_: Throwable) {
+                                    // An ML Kit/native failure must close the
+                                    // dialog with a message, not crash the app.
+                                    result = RecognitionResult(emptyList(), false)
+                                } finally {
+                                    busy = false
                                 }
-                                busy = false
                             }
                         },
                         enabled = !busy,

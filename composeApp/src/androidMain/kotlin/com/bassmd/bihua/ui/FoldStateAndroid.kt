@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import kotlinx.coroutines.flow.catch
 
 /**
  * Watches the window for a separating fold. A flat vertical fold is a book:
@@ -26,6 +27,7 @@ fun rememberFoldState(): FoldState {
         if (activity == null) return@LaunchedEffect
         WindowInfoTracker.getOrCreate(activity)
             .windowLayoutInfo(activity)
+            .catch { /* a broken OEM fold provider must not crash the app */ }
             .collect { info ->
                 val fold = info.displayFeatures
                     .filterIsInstance<FoldingFeature>()

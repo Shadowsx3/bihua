@@ -30,7 +30,8 @@ object SyncUndoStore {
         val dir = File(context.filesDir, DIR)
         val meta = File(dir, META)
         if (!meta.isFile) return null
-        val at = meta.readText().trim().toLongOrNull() ?: return null
+        val at = runCatching { meta.readText().trim().toLongOrNull() }
+            .getOrNull() ?: return null
         return SyncUndoInfo(
             atMs = at,
             hasProgress = File(dir, PROGRESS).isFile,

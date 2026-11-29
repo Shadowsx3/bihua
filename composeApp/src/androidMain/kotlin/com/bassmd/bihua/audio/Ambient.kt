@@ -89,10 +89,17 @@ object Ambient {
                     runCatching { built.release() }
                     return@launch
                 }
-                built.write(samples, 0, samples.size)
-                built.setLoopPoints(0, samples.size, -1)
-                built.setVolume(VOLUME)
-                built.play()
+                // A broken audio HAL must not crash the quest.
+                runCatching {
+                    built.write(samples, 0, samples.size)
+                    built.setLoopPoints(0, samples.size, -1)
+                    built.setVolume(VOLUME)
+                    built.play()
+                }.onFailure {
+                    runCatching { built.release() }
+                    starting = false
+                    return@launch
+                }
                 track = built
                 starting = false
             }

@@ -19,6 +19,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                runCatching {
                 val snapshot = WidgetSnapshot.load(context) ?: WidgetSnapshot.placeholder()
                 val hour = LocalTime.now().hour
                 appWidgetIds.forEach { id ->
@@ -27,6 +28,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
                     appWidgetManager.updateAppWidget(id, views)
                 }
                 WidgetRefresh.schedule(context, snapshot.dayStartHour)
+                }
             } finally {
                 pending.finish()
             }

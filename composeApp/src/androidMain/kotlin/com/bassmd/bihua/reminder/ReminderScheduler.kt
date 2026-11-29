@@ -16,25 +16,29 @@ object ReminderScheduler {
     const val WORK_NAME = "bihua-study-reminder"
 
     fun schedule(context: Context, settings: AppSettings) {
-        val appContext = context.applicationContext
-        val workManager = WorkManager.getInstance(appContext)
-        if (!settings.remindersEnabled || settings.reminderDays.isEmpty()) {
-            workManager.cancelUniqueWork(WORK_NAME)
-            return
+        runCatching {
+            val appContext = context.applicationContext
+            val workManager = WorkManager.getInstance(appContext)
+            if (!settings.remindersEnabled || settings.reminderDays.isEmpty()) {
+                workManager.cancelUniqueWork(WORK_NAME)
+                return@runCatching
+            }
+            val delay = ReminderTime.nextDelayMs(
+                hour = settings.reminderHour,
+                minute = settings.reminderMinute,
+                days = settings.reminderDays,
+            )
+            val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .addTag(WORK_NAME)
+                .build()
+            workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
         }
-        val delay = ReminderTime.nextDelayMs(
-            hour = settings.reminderHour,
-            minute = settings.reminderMinute,
-            days = settings.reminderDays,
-        )
-        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-            .addTag(WORK_NAME)
-            .build()
-        workManager.enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
     fun cancel(context: Context) {
-        WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME)
+        runCatching {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME)
+        }
     }
 }

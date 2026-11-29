@@ -2,20 +2,28 @@ package com.bassmd.bihua.settings
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.bassmd.bihua.backup.BackupBundle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
-private val Context.preferences: DataStore<Preferences> by preferencesDataStore(name = "bihua_prefs")
+private val Context.preferences: DataStore<Preferences> by preferencesDataStore(
+    name = "bihua_prefs",
+    // A corrupted preferences file must not crash every launch. The learner
+    // loses settings in that rare case, not access to the app.
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 /** A restored avatar is capped before Base64 decoding, so a bad file cannot exhaust memory. */
 
@@ -36,13 +44,15 @@ class SettingsStore(private val context: Context) {
     // Decode off the collector's thread. Compose collects these flows on the
     // main thread, and a first JSON parse can take long enough to ANR a fold
     // under load.
-    val settings: Flow<AppSettings> = context.preferences.data.map { prefs ->
-        decodeOr(prefs[settingsKey], AppSettings())
-    }.flowOn(Dispatchers.IO)
+    val settings: Flow<AppSettings> = context.preferences.data
+        .catch { emit(emptyPreferences()) }
+        .map { prefs -> decodeOr(prefs[settingsKey], AppSettings()) }
+        .flowOn(Dispatchers.IO)
 
-    val profile: Flow<UserProfile> = context.preferences.data.map { prefs ->
-        decodeOr(prefs[profileKey], UserProfile())
-    }.flowOn(Dispatchers.IO)
+    val profile: Flow<UserProfile> = context.preferences.data
+        .catch { emit(emptyPreferences()) }
+        .map { prefs -> decodeOr(prefs[profileKey], UserProfile()) }
+        .flowOn(Dispatchers.IO)
 
     /** The settings value. The language is English until the picker exists. */
     suspend fun currentSettings(): AppSettings = settings.first()
@@ -51,22 +61,28 @@ class SettingsStore(private val context: Context) {
 
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) =
         withContext(Dispatchers.IO) {
-            context.preferences.edit { prefs ->
-                val current = decodeOr(prefs[settingsKey], AppSettings())
-                val next = transform(current).sanitized()
-                if (next != current) {
-                    prefs[settingsKey] = json.encodeToString(AppSettings.serializer(), next)
+            // A full disk must not crash the UI; the value simply stays at its
+            // previous state and the next successful write retries it.
+            runCatching {
+                context.preferences.edit { prefs ->
+                    val current = decodeOr(prefs[settingsKey], AppSettings())
+                    val next = transform(current).sanitized()
+                    if (next != current) {
+                        prefs[settingsKey] = json.encodeToString(AppSettings.serializer(), next)
+                    }
                 }
             }
         }
 
     suspend fun updateProfile(transform: (UserProfile) -> UserProfile) =
         withContext(Dispatchers.IO) {
-            context.preferences.edit { prefs ->
-                val current = decodeOr(prefs[profileKey], UserProfile())
-                val next = transform(current).sanitized()
-                if (next != current) {
-                    prefs[profileKey] = json.encodeToString(UserProfile.serializer(), next)
+            runCatching {
+                context.preferences.edit { prefs ->
+                    val current = decodeOr(prefs[profileKey], UserProfile())
+                    val next = transform(current).sanitized()
+                    if (next != current) {
+                        prefs[profileKey] = json.encodeToString(UserProfile.serializer(), next)
+                    }
                 }
             }
         }

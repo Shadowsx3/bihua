@@ -224,6 +224,20 @@ internal class TabResetState(initial: Map<Tab, Int> = emptyMap()) {
  * bottom bar. Study is a full-screen route so the canvas is never squeezed by
  * navigation chrome.
  */
+/**
+ * A read that must never take the composition down. A corrupt or full database
+ * shows an empty/default surface; the content retry banner still explains the
+ * problem, and a failed progress read cannot crash the launch.
+ */
+private suspend fun <T> safeRead(fallback: T, block: suspend () -> T): T =
+    try {
+        block()
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        fallback
+    }
+
 @Composable
 fun BihuaApp(
     store: SettingsStore,
@@ -305,7 +319,9 @@ fun BihuaApp(
         settings.reminderMinute,
         settings.reminderDays,
     ) {
-        if (bootChecked) ReminderScheduler.schedule(context, settings)
+        if (bootChecked && settings.remindersEnabled) {
+            ReminderScheduler.schedule(context, settings)
+        }
     }
     var onboardingRestoring by remember { mutableStateOf(false) }
     var onboardingRestoreMessage by remember { mutableStateOf<String?>(null) }
@@ -318,7 +334,7 @@ fun BihuaApp(
         else -> null
     }
     val speech = remember { Speech(context.applicationContext) }
-    val handwriting = remember { InkRecognitionService() }
+    val handwriting = remember { InkRecognitionService.instance() }
     val modelDownloading = com.bassmd.bihua.ai.ModelDownloads.active
     var activeModeReady by remember(mode) {
         mutableStateOf(com.bassmd.bihua.ai.ModelDownloads.cachedReady(mode))
@@ -466,7 +482,8 @@ fun BihuaApp(
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             speech.close()
-            handwriting.close()
+            // The ink service is process-scoped: closing it during an Activity
+            // recreation could race an in-flight native recognition.
         }
     }
     val progressStore = remember { ProgressStore(context.applicationContext) }
@@ -801,7 +818,9 @@ fun BihuaApp(
         // Grade interval labels are the only in-session consumer. Skip the
         // full-card read on every grade unless that option is on.
         if (inSession && !settings.showGradeIntervals) return@produceState
-        value = withContext(Dispatchers.IO) { progressStore.allCards() }
+        value = withContext(Dispatchers.IO) {
+            safeRead(emptyMap()) { progressStore.allCards() }
+        }
     }
     val now = remember(progressVersion, clockTick) { System.currentTimeMillis() }
     val today = remember(now, settings.dayStartHour) { settings.today(now) }
@@ -874,7 +893,9 @@ fun BihuaApp(
     }
     var customStartIso by rememberSaveable { mutableStateOf<String?>(null) }
     var customEndIso by rememberSaveable { mutableStateOf<String?>(null) }
-    val progressRange = com.bassmd.bihua.progress.ProgressRange.valueOf(progressRangeName)
+    val progressRange = runCatching {
+        com.bassmd.bihua.progress.ProgressRange.valueOf(progressRangeName)
+    }.getOrDefault(com.bassmd.bihua.progress.ProgressRange.MONTH)
     val customStart = customStartIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val customEnd = customEndIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val progressWindowState = remember(
@@ -896,24 +917,30 @@ fun BihuaApp(
         reportVisible,
     ) {
         if (!reportVisible) return@produceState
-        value = withContext(Dispatchers.IO) { progressStore.playerStats() }
+        value = withContext(Dispatchers.IO) {
+            safeRead(PlayerStats.forXp(0)) { progressStore.playerStats() }
+        }
     }
     val studyDays by produceState(0, progressVersion, today, settings.dayStartHour,
         reportVisible,
     ) {
         if (!reportVisible) return@produceState
-        value = withContext(Dispatchers.IO) { progressStore.studyDays(settings.dayStartHour) }
+        value = withContext(Dispatchers.IO) {
+            safeRead(0) { progressStore.studyDays(settings.dayStartHour) }
+        }
     }
     val newLearnedToday by produceState(0, progressVersion, mode, today, settings.dayStartHour,
         homeVisible,
     ) {
         if (!homeVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.newLearnedToday(
-                mode = mode,
-                dayStartHour = settings.dayStartHour,
-                includeSharedGlyphs = settings.shareIdenticalGlyphs,
-            )
+            safeRead(0) {
+                progressStore.newLearnedToday(
+                    mode = mode,
+                    dayStartHour = settings.dayStartHour,
+                    includeSharedGlyphs = settings.shareIdenticalGlyphs,
+                )
+            }
         }
     }
     val activityDays by produceState<List<DayActivity>>(
@@ -941,13 +968,15 @@ fun BihuaApp(
             }
         }
         value = withContext(Dispatchers.IO) {
-            val days = progressStore.activity(
-                calendarWindow,
-                settings.dayStartHour,
-                mode.name,
-                endDaysAgo = progressWindowState.endDaysAgo,
-            )
-            if (calendarWindow == 0) days.takeLast(366) else days
+            safeRead(emptyList()) {
+                val days = progressStore.activity(
+                    calendarWindow,
+                    settings.dayStartHour,
+                    mode.name,
+                    endDaysAgo = progressWindowState.endDaysAgo,
+                )
+                if (calendarWindow == 0) days.takeLast(366) else days
+            }
         }
     }
     val streakActivity by produceState<List<DayActivity>>(
@@ -960,7 +989,11 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         // All time: a 400-day streak must not stop at the calendar's 366.
-        value = withContext(Dispatchers.IO) { progressStore.activity(0, settings.dayStartHour, mode.name) }
+        value = withContext(Dispatchers.IO) {
+            safeRead(emptyList()) {
+                progressStore.activity(0, settings.dayStartHour, mode.name)
+            }
+        }
     }
     val streakDays = remember(streakActivity) {
         com.bassmd.bihua.progress.studyStreak(streakActivity)
@@ -976,14 +1009,16 @@ fun BihuaApp(
     ) {
         if (!reportVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.dueForecast(
-                visibleCharacters.orEmpty(),
-                settings,
-                14,
-                today = today.toJavaLocalDate(),
-                dayStartHour = settings.dayStartHour,
-                cards = cards,
-            )
+            safeRead(emptyList()) {
+                progressStore.dueForecast(
+                    visibleCharacters.orEmpty(),
+                    settings,
+                    14,
+                    today = today.toJavaLocalDate(),
+                    dayStartHour = settings.dayStartHour,
+                    cards = cards,
+                )
+            }
         }
     }
     val featuredWord by produceState<com.bassmd.bihua.content.WordContext?>(
@@ -995,11 +1030,13 @@ fun BihuaApp(
     ) {
         if (!homeVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            repository.featuredWord(
-                mode,
-                settings.includeMatureContent,
-                today.toEpochDays().toInt(),
-            )
+            safeRead(null) {
+                repository.featuredWord(
+                    mode,
+                    settings.includeMatureContent,
+                    today.toEpochDays().toInt(),
+                )
+            }
         }
     }
     val progressActivity by produceState<List<DayActivity>>(
@@ -1013,12 +1050,14 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.activity(
-                progressWindowState.days,
-                settings.dayStartHour,
-                mode.name,
-                endDaysAgo = progressWindowState.endDaysAgo,
-            )
+            safeRead(emptyList()) {
+                progressStore.activity(
+                    progressWindowState.days,
+                    settings.dayStartHour,
+                    mode.name,
+                    endDaysAgo = progressWindowState.endDaysAgo,
+                )
+            }
         }
     }
     val progressHistory by produceState<List<DayActivity>>(
@@ -1032,12 +1071,14 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.learnedHistory(
-                progressWindowState.days,
-                settings.dayStartHour,
-                mode.name,
-                endDaysAgo = progressWindowState.endDaysAgo,
-            )
+            safeRead(emptyList()) {
+                progressStore.learnedHistory(
+                    progressWindowState.days,
+                    settings.dayStartHour,
+                    mode.name,
+                    endDaysAgo = progressWindowState.endDaysAgo,
+                )
+            }
         }
     }
     val recentMistakes by produceState<List<CharacterEntry>>(
@@ -1050,14 +1091,16 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.recentMistakes(
-                characters = visibleCharacters.orEmpty(),
-                limit = 12,
-                days = progressWindowState.days,
-                dayStartHour = settings.dayStartHour,
-                endDaysAgo = progressWindowState.endDaysAgo,
-                mode = mode,
-            )
+            safeRead(emptyList()) {
+                progressStore.recentMistakes(
+                    characters = visibleCharacters.orEmpty(),
+                    limit = 12,
+                    days = progressWindowState.days,
+                    dayStartHour = settings.dayStartHour,
+                    endDaysAgo = progressWindowState.endDaysAgo,
+                    mode = mode,
+                )
+            }
         }
     }
     val recentlyLearned by produceState<List<CharacterEntry>>(
@@ -1070,14 +1113,16 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.recentlyLearned(
-                characters = visibleCharacters.orEmpty(),
-                limit = 12,
-                days = progressWindowState.days,
-                dayStartHour = settings.dayStartHour,
-                endDaysAgo = progressWindowState.endDaysAgo,
-                mode = mode,
-            )
+            safeRead(emptyList()) {
+                progressStore.recentlyLearned(
+                    characters = visibleCharacters.orEmpty(),
+                    limit = 12,
+                    days = progressWindowState.days,
+                    dayStartHour = settings.dayStartHour,
+                    endDaysAgo = progressWindowState.endDaysAgo,
+                    mode = mode,
+                )
+            }
         }
     }
     val reviewedInRange by produceState<List<CharacterEntry>>(
@@ -1091,13 +1136,15 @@ fun BihuaApp(
     ) {
         if (!progressVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.reviewedCharacters(
-                characters = visibleCharacters.orEmpty(),
-                days = progressWindowState.days,
-                dayStartHour = settings.dayStartHour,
-                mode = mode.name,
-                endDaysAgo = progressWindowState.endDaysAgo,
-            )
+            safeRead(emptyList()) {
+                progressStore.reviewedCharacters(
+                    characters = visibleCharacters.orEmpty(),
+                    days = progressWindowState.days,
+                    dayStartHour = settings.dayStartHour,
+                    mode = mode.name,
+                    endDaysAgo = progressWindowState.endDaysAgo,
+                )
+            }
         }
     }
     val palacePegs by produceState<List<com.bassmd.bihua.progress.PalacePeg>>(
@@ -1107,14 +1154,18 @@ fun BihuaApp(
         settings.memoryHooksEnabled,
     ) {
         if (!settings.memoryHooksEnabled) return@produceState
-        value = withContext(Dispatchers.IO) { progressStore.palacePegs(mode.name) }
+        value = withContext(Dispatchers.IO) {
+            safeRead(emptyList()) { progressStore.palacePegs(mode.name) }
+        }
     }
     val confusions by produceState<List<CharacterEntry>>(emptyList(), progressVersion, visibleCharacters,
         reportVisible,
     ) {
         if (!reportVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.topConfusions(visibleCharacters.orEmpty(), 12, mode)
+            safeRead(emptyList()) {
+                progressStore.topConfusions(visibleCharacters.orEmpty(), 12, mode)
+            }
         }
     }
 
@@ -2610,7 +2661,9 @@ fun BihuaApp(
             mode,
             studioRevision,
         ) {
-            value = withContext(Dispatchers.IO) { progressStore.palacePegs(mode.name) }
+            value = withContext(Dispatchers.IO) {
+            safeRead(emptyList()) { progressStore.palacePegs(mode.name) }
+        }
         }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showMnemonicStudio = false },
@@ -2726,9 +2779,13 @@ fun BihuaApp(
         // app around it is dark, so every card, circle, and page reads the same.
         val questCharacters = characters.orEmpty()
         val questSpells = remember(mode) {
-            Spellbook.forScript(Spellbook.load(context), mode.name)
+            runCatching {
+                Spellbook.forScript(Spellbook.load(context), mode.name)
+            }.getOrDefault(emptyList())
         }
-        val questParts = remember { PuzzleParts.load(context) }
+        val questParts = remember {
+            runCatching { PuzzleParts.load(context) }.getOrNull()
+        }
         val questData = remember(questCharacters, questSpells, questParts) {
             QuestData(
                 parts = questParts,

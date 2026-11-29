@@ -21,6 +21,7 @@ class WordWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                runCatching {
                 val snapshot = WidgetSnapshot.load(context) ?: WidgetSnapshot.placeholder()
                 val hour = LocalTime.now().hour
                 val copy = WidgetCopy.word(hour)
@@ -138,6 +139,7 @@ class WordWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.widget_root, open)
                 appWidgetIds.forEach { appWidgetManager.updateAppWidget(it, views) }
                 WidgetRefresh.schedule(context, snapshot.dayStartHour)
+                }
             } finally {
                 pending.finish()
             }

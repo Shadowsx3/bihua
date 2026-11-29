@@ -262,18 +262,26 @@ class InkRecognitionService : InkReader {
             ModelDownloads.recordReady(mode, true)
         }
 
-        val recognizer = recognizers.computeIfAbsent(tag) {
-            DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())
-        }
-        val ink = Ink.builder().apply {
-            strokes.forEach { stroke ->
-                val builder = Ink.Stroke.builder()
-                stroke.points.forEach { point ->
-                    builder.addPoint(Ink.Point.create(point.x * 1000f, point.y * 1000f, point.timeMs))
-                }
-                addStroke(builder.build())
+        // Client/ink construction can fail on a broken ML Kit install or a
+        // native load error; that must not escape as a crash.
+        val recognizer = runCatching {
+            recognizers.computeIfAbsent(tag) {
+                DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build())
             }
-        }.build()
+        }.getOrElse { return RecognitionResult(emptyList(), false) }
+        val ink = runCatching {
+            Ink.builder().apply {
+                strokes.forEach { stroke ->
+                    val builder = Ink.Stroke.builder()
+                    stroke.points.forEach { point ->
+                        builder.addPoint(
+                            Ink.Point.create(point.x * 1000f, point.y * 1000f, point.timeMs),
+                        )
+                    }
+                    addStroke(builder.build())
+                }
+            }.build()
+        }.getOrElse { return RecognitionResult(emptyList(), false) }
         return runCatching {
             // A wedged Play Services call must not leave the check spinning.
             val result = kotlinx.coroutines.withTimeoutOrNull(RECOGNIZE_WAIT_MS) {
@@ -386,7 +394,20 @@ class InkRecognitionService : InkReader {
             codePoint in 0x31F0..0x31FF ||
             codePoint in 0xFF66..0xFF9D
 
-    private companion object {
+    companion object {
+        /**
+         * One service for the process. Closing it when an Activity is
+         * recreated (font/display/locale change) could close ML Kit clients
+         * underneath an in-flight recognition.
+         */
+        @Volatile
+        private var shared: InkRecognitionService? = null
+
+        fun instance(): InkRecognitionService =
+            shared ?: synchronized(this) {
+                shared ?: InkRecognitionService().also { shared = it }
+            }
+
         /** Longest wait for Play Services to answer a readiness check. */
         const val READY_WAIT_MS = 4_000L
 

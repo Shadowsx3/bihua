@@ -558,7 +558,7 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 
 - Signed AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
   (24 MB), SHA-256
-  `f12ca0c17cb8fbc57d37a075cbc6d07754179b952cbafa5c4dd04d27fa1f1ea6`.
+  `e5fa18b556f6048bf7690f1018a6f303ad0155aa36a2d537cfc9333c0af135e2`.
 - `scripts/play-audit.sh` passes: versionCode 24, versionName 1.1.3, target 37,
   minSdk 29, arm64-only, expected permissions (including
   `ACCESS_LOCAL_NETWORK`), non-debug, upload-key signed.
@@ -586,6 +586,10 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 - Startup smoke is green on API 35 and API 37 with 1.1.3.
 - The crash logger now installs before platform-service initialisation, so a
   startup failure is still saved for the in-app report composer.
+- Crash-hardening batch: guarded the stroke-number empty range, atomic import
+  rollback, full-schema import validation, DataStore corruption fallback,
+  safe Home/Progress reads, draw-search/model error boundaries, process-scoped
+  ink service, widget/WorkManager guards, and puzzle/CSV load failures.
 - Next: confirm install source and versionCode, then obtain the stack trace or
   a logcat capture before changing code for this report.
 

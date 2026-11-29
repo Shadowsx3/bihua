@@ -18,11 +18,16 @@ fun PuzzleParts.Companion.load(context: Context): PuzzleParts? {
         }
     }
     if (!file.exists()) return null
-    val db = SQLiteDatabase.openDatabase(
-        file.absolutePath,
-        null,
-        SQLiteDatabase.OPEN_READONLY,
-    )
+    val db = runCatching {
+        SQLiteDatabase.openDatabase(
+            file.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READONLY,
+        )
+    }.getOrElse {
+        file.delete()
+        return null
+    }
     val loaded = try {
         runCatching { puzzlePartsFromDatabase(db) }.getOrNull()
     } finally {

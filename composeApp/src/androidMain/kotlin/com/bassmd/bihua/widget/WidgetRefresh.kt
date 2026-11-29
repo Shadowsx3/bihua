@@ -76,8 +76,10 @@ class WidgetRefreshReceiver : BroadcastReceiver() {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        val settings = SettingsStore(context).currentSettings()
-                        com.bassmd.bihua.reminder.ReminderScheduler.schedule(context, settings)
+                        runCatching {
+                            val settings = SettingsStore(context).currentSettings()
+                            com.bassmd.bihua.reminder.ReminderScheduler.schedule(context, settings)
+                        }
                     } finally {
                         pending.finish()
                     }

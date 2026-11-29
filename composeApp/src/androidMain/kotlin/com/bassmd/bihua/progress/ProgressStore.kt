@@ -169,14 +169,18 @@ class ProgressStore(private val context: Context) :
         // A process kill between the two renames in importFrom() can leave the
         // live file missing with the previous database in .pre-import. Repair
         // that before SQLiteOpenHelper creates an empty database.
-        synchronized(IMPORT_SWAP_LOCK) { recoverInterruptedImport() }
+        // Recovery must never prevent the app from starting; a failed repair
+        // leaves the files for the next attempt.
+        runCatching { synchronized(IMPORT_SWAP_LOCK) { recoverInterruptedImport() } }
     }
 
     private fun recoverInterruptedImport() {
         val target = context.getDatabasePath(DB_NAME)
         val previous = java.io.File(target.path + ".pre-import")
         val temp = java.io.File(target.path + ".importing")
-        if (!target.exists() && !previous.exists() && !temp.exists()) return
+        // Normal launch: no interrupted swap to inspect. Do not run
+        // PRAGMA quick_check on every ProgressStore construction.
+        if (!previous.exists() && !temp.exists()) return
         if (isHealthyDatabase(target)) {
             // Import completed; the old copy and any partial are obsolete.
             previous.delete()
@@ -312,37 +316,53 @@ class ProgressStore(private val context: Context) :
             throw java.io.IOException("The backup copy was incomplete.")
         }
         val hadTarget = target.exists()
-        if (hadTarget && !target.renameTo(previous)) {
-            // Some file systems refuse a rename across a mount, but the cache
-            // and databases directories are normally on the same volume.
-            target.copyTo(previous, overwrite = true)
-            target.delete()
-        }
-        val moved = temp.renameTo(target)
-        if (!moved) {
-            temp.copyTo(target, overwrite = true)
-            temp.delete()
-        }
-        listOf("-journal", "-wal", "-shm").forEach { suffix ->
-            java.io.File(target.path + suffix).delete()
-        }
-        val healthy = runCatching {
-            SQLiteDatabase.openDatabase(
-                target.path,
-                null,
-                SQLiteDatabase.OPEN_READONLY,
-            ).use { db ->
-                db.rawQuery("PRAGMA quick_check", null).use { cursor ->
-                    cursor.moveToFirst() && cursor.getString(0) == "ok"
+        try {
+            if (hadTarget && !target.renameTo(previous)) {
+                // Some file systems refuse a rename across a mount, but the
+                // cache and databases directories are normally on the same
+                // volume.
+                target.copyTo(previous, overwrite = true)
+                target.delete()
+            }
+            val moved = temp.renameTo(target)
+            if (!moved) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+            listOf("-journal", "-wal", "-shm").forEach { suffix ->
+                java.io.File(target.path + suffix).delete()
+            }
+            val healthy = runCatching {
+                SQLiteDatabase.openDatabase(
+                    target.path,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY,
+                ).use { db ->
+                    db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                        cursor.moveToFirst() && cursor.getString(0) == "ok"
+                    }
+                }
+            }.getOrDefault(false)
+            if (!healthy) {
+                throw java.io.IOException("The restored progress database could not be read.")
+            }
+            previous.delete()
+        } catch (error: Throwable) {
+            // Put the previous database back before surfacing the failure; a
+            // disk-full kill here must not leave the live path empty.
+            runCatching {
+                if (previous.exists() && !isHealthyDatabase(target)) {
+                    target.delete()
+                    listOf("-journal", "-wal", "-shm").forEach { suffix ->
+                        java.io.File(target.path + suffix).delete()
+                    }
+                    if (!previous.renameTo(target)) {
+                        previous.copyTo(target, overwrite = true)
+                    }
                 }
             }
-        }.getOrDefault(false)
-        if (!healthy) {
-            target.delete()
-            if (hadTarget && previous.exists()) previous.renameTo(target)
-            throw java.io.IOException("The restored progress database could not be read.")
+            throw error
         }
-        previous.delete()
         }
     }
 
@@ -1631,6 +1651,18 @@ class ProgressStore(private val context: Context) :
             }
             require("card" in tables && "review_log" in tables) {
                 "This file is not a Bihua progress database."
+            }
+            if (db.version >= SCHEMA_VERSION) {
+                // A current-version file must have the complete schema; a
+                // missing store would crash the first read after import.
+                val required = setOf(
+                    "player", "xp_log", "note", "mnemonic", "palace_peg",
+                    "word_practice", "confusion", "spell_quest_met",
+                    "spell_quest_road",
+                )
+                require(required.all { it in tables }) {
+                    "This progress file is missing part of its data."
+                }
             }
             val cardColumns = db.rawQuery("PRAGMA table_info(card)", null).use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }

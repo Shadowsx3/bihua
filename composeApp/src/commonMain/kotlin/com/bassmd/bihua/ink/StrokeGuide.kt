@@ -559,10 +559,19 @@ private fun DrawScope.drawStrokeNumber(
     badgeColor: Color,
 ) {
     val position = start.scaleTo(size)
-    val radius = (size.minDimension * 0.017f).coerceIn(4.8.dp.toPx(), 7.6.dp.toPx())
+    // A collapsed canvas (short landscape, split screen, huge text) can be
+    // narrower than twice the badge radius. coerceIn throws when max < min,
+    // which used to crash Practice in landscape.
+    val limit = size.minDimension / 2.2f
+    if (limit <= 0f) return
+    val radius = (size.minDimension * 0.017f)
+        .coerceIn(4.8.dp.toPx(), 7.6.dp.toPx())
+        .coerceAtMost(limit)
+    val maxX = (size.width - radius).coerceAtLeast(radius)
+    val maxY = (size.height - radius).coerceAtLeast(radius)
     val center = Offset(
-        x = (position.x + radius * 1.1f).coerceIn(radius, size.width - radius),
-        y = (position.y - radius * 1.1f).coerceIn(radius, size.height - radius),
+        x = (position.x + radius * 1.1f).coerceIn(radius, maxX),
+        y = (position.y - radius * 1.1f).coerceIn(radius, maxY),
     )
     drawCircle(badgeColor.copy(alpha = 0.94f), radius, center)
     drawCircle(

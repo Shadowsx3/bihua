@@ -244,7 +244,7 @@ fun SettingsScreen(
     var message by rememberSaveable { mutableStateOf<String?>(null) }
     val hasStylus = remember { com.bassmd.bihua.ink.hasStylus(context) }
     // Share the app reader so Settings' downloads and labels match every screen.
-    val inkRecognition = recognitionService ?: remember { InkRecognitionService() }
+    val inkRecognition = recognitionService ?: remember { InkRecognitionService.instance() }
     var preparingHandwriting by remember { mutableStateOf(false) }
     var prepareAllJob by remember { mutableStateOf<Job?>(null) }
     var pendingKnownImport by remember { mutableStateOf<KnownImportPreview?>(null) }
@@ -3122,7 +3122,7 @@ fun SettingsScreen(
                                         shape = RoundedCornerShape(14.dp),
                                     ) {
                                         Text(
-                                            SyncCode.format(hostCode!!),
+                                            SyncCode.format(hostCode.orEmpty()),
                                             style = MaterialTheme.typography.titleLarge,
                                             color = InkDark,
                                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
@@ -3186,20 +3186,23 @@ fun SettingsScreen(
                                         scope.launch {
                                             val client = SyncClient(context.applicationContext)
                                             val localProgress = withContext(Dispatchers.IO) {
-                                                progress?.let { storeRef ->
-                                                    val temp = java.io.File(
-                                                        context.cacheDir,
-                                                        "sync-outgoing.db",
-                                                    )
-                                                    try {
-                                                        storeRef.exportTo(temp)
-                                                        temp.readBytes()
-                                                    } finally {
-                                                        temp.delete()
-                                                    }
-                                                } ?: ByteArray(0)
+                                                runCatching {
+                                                    progress?.let { storeRef ->
+                                                        val temp = java.io.File(
+                                                            context.cacheDir,
+                                                            "sync-outgoing.db",
+                                                        )
+                                                        try {
+                                                            storeRef.exportTo(temp)
+                                                            temp.readBytes()
+                                                        } finally {
+                                                            temp.delete()
+                                                        }
+                                                    } ?: ByteArray(0)
+                                                }.getOrDefault(ByteArray(0))
                                             }
-                                            val hosts = client.discover()
+                                            val hosts = runCatching { client.discover() }
+                                                .getOrDefault(emptyList())
                                             var packageToApply: SyncPackage? = null
                                             var lastError: String? = null
                                             for (host in hosts) {
