@@ -50,10 +50,19 @@ object IosBackupFiles {
         if (progressBytes != null && progressBytes.isEmpty()) {
             throw BackupException("This backup has an empty progress database.")
         }
-        val snapshot = progressBytes?.let { AndroidProgressDatabase.read(it) }
+        // A damaged progress database must not discard valid settings, the
+        // same split Android's importer makes.
+        val snapshot = progressBytes?.let {
+            runCatching { AndroidProgressDatabase.read(it) }.getOrNull()
+        }
+        val unreadableProgress = progressBytes != null && snapshot == null
         val extras = (entries.keys - setOf("backup.json", "progress.db"))
             .sorted()
             .map { "archive.$it" }
+            .toMutableList()
+        if (unreadableProgress) {
+            extras += "progress.db (unreadable; settings kept)"
+        }
         return IosBackupImport(
             source = IosBackupSource.ANDROID_ARCHIVE,
             settings = decoded?.bundle?.settings,

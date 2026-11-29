@@ -438,11 +438,10 @@ private fun ComparePicker(
 ) {
     var query by remember { mutableStateOf("") }
     val ids = chosen.map { it.id }.toSet()
+    // The shared search understands pinyin, Japanese romaji, and Korean
+    // romanisation, so the picker matches what the character grid does.
     val matches = pool.filter { entry ->
-        query.isBlank() ||
-            entry.character.contains(query) ||
-            com.bassmd.bihua.content.Pinyin.matches(entry.reading, query) ||
-            entry.meaning.contains(query, ignoreCase = true)
+        com.bassmd.bihua.content.CharacterSearch.matches(entry, query.trim())
     }
     Dialog(
         onDismissRequest = onDismiss,
@@ -487,7 +486,7 @@ private fun ComparePicker(
                     }
                 } else {
                 LazyColumn(Modifier.height(380.dp)) {
-                    items(matches.take(300), key = { it.id }) { entry ->
+                    items(matches, key = { it.id }) { entry ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

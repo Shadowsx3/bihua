@@ -22,6 +22,25 @@ class StudyListsTest {
     }
 
     @Test
+    fun sanitizeDedupesExternalListIdsAndMembers() {
+        val list = StudyList(
+            id = "list-dup",
+            name = "A",
+            characterIds = listOf("x", "x", "y"),
+            words = listOf("w", "w"),
+        )
+        val clean = settings().copy(
+            studyLists = listOf(list, list.copy(name = "B")),
+            activeStudyListId = "list-dup",
+        ).sanitized()
+
+        assertEquals(1, clean.studyLists.size)
+        assertEquals(listOf("x", "y"), clean.studyLists.single().characterIds)
+        assertEquals(listOf("w"), clean.studyLists.single().words)
+        assertEquals("list-dup", clean.activeStudyListId)
+    }
+
+    @Test
     fun migrationIsStable() {
         val once = StudyLists.ensureMigrated(settings().copy(studyList = listOf("a")))
         val twice = StudyLists.ensureMigrated(once)

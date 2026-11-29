@@ -159,9 +159,9 @@ fun WorksheetScreen(
         withContext(Dispatchers.IO) {
             tricky = runCatching { progressStore?.recentMistakes(characters, 16, mode = mode).orEmpty() }
                 .getOrDefault(emptyList())
-            recent = runCatching { progressStore?.recentlyLearned(characters, 16).orEmpty() }
+            recent = runCatching { progressStore?.recentlyLearned(characters, 16, mode = mode).orEmpty() }
                 .getOrDefault(emptyList())
-            confusions = runCatching { progressStore?.topConfusions(characters, 16).orEmpty() }
+            confusions = runCatching { progressStore?.topConfusions(characters, 16, mode = mode).orEmpty() }
                 .getOrDefault(emptyList())
         }
     }

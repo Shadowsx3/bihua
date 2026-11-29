@@ -340,9 +340,12 @@ class SqliteContentRepository(
         if (needle.isEmpty()) return@withContext emptyList()
         val marked = Pinyin.numberedToMarked(needle)
         val kana = if (mode == StudyMode.JAPANESE) Romaji.toHiragana(needle) else needle
-        val like = "%$needle%"
-        val likeMarked = "%$marked%"
-        val likeKana = "%$kana%"
+        // A typed % or _ is a literal, not a wildcard that matches the course.
+        fun likePattern(text: String): String =
+            "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        val like = likePattern(needle)
+        val likeMarked = likePattern(marked)
+        val likeKana = likePattern(kana)
         val results = database.rawQuery(
             """
             SELECT w.word, w.reading, w.meaning,
@@ -350,7 +353,9 @@ class SqliteContentRepository(
               w.mature
             FROM word_context w
             WHERE w.mode=? AND (w.mature=0 OR w.mature=?) AND (
-                w.word LIKE ? OR w.meaning LIKE ? OR w.reading LIKE ? OR w.reading LIKE ? OR w.reading LIKE ?
+                w.word LIKE ? ESCAPE '\' OR w.meaning LIKE ? ESCAPE '\'
+                OR w.reading LIKE ? ESCAPE '\' OR w.reading LIKE ? ESCAPE '\'
+                OR w.reading LIKE ? ESCAPE '\'
             )
             ORDER BY w.common DESC,
                      w.frequency IS NULL,
@@ -383,9 +388,46 @@ class SqliteContentRepository(
         // If the marked query found nothing, compare plain readings too so a
         // toneless multi-syllable query ("xuexi") reaches "xué xí" / "xuéxí".
         val plainNeedle = Pinyin.plain(Pinyin.numberedToMarked(needle))
-        if (results.isNotEmpty() || plainNeedle.isEmpty() ||
-            plainNeedle.any { it !in 'a'..'z' }
-        ) {
+        if (results.isNotEmpty()) return@withContext results
+
+        // Korean romanisation lives in the reading column as Hangul, so the
+        // SQL cannot match "sarang". Fall back to the same scan iOS uses.
+        if (mode == StudyMode.KOREAN && needle.any { it in 'a'..'z' || it in 'A'..'Z' }) {
+            val roman = needle.lowercase().replace(" ", "")
+            return@withContext database.rawQuery(
+                """
+                SELECT w.word, w.reading, w.meaning,
+                  (SELECT wc.character_id FROM word_character wc WHERE wc.word_id=w.id LIMIT 1) AS character_id,
+                  w.mature
+                FROM word_context w
+                WHERE w.mode=? AND (w.mature=0 OR w.mature=?)
+                ORDER BY w.common DESC,
+                         w.frequency IS NULL,
+                         w.frequency,
+                         length(w.word), w.id
+                """.trimIndent(),
+                arrayOf(mode.name, if (includeMature) "1" else "0"),
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) {
+                        val reading = cursor.getString(1)
+                        if (Hangul.romanise(reading).replace(" ", "").contains(roman)) {
+                            add(
+                                WordResult(
+                                    word = cursor.getString(0),
+                                    reading = reading,
+                                    meaning = cursor.getString(2),
+                                    characterId = cursor.getStringOrNull(3),
+                                    mature = cursor.getInt(4) != 0,
+                                )
+                            )
+                        }
+                    }
+                }
+            }.take(limit)
+        }
+
+        if (plainNeedle.isEmpty() || plainNeedle.any { it !in 'a'..'z' }) {
             return@withContext results
         }
         database.rawQuery(

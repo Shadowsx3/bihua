@@ -41,9 +41,31 @@ object StudyLists {
     fun active(settings: AppSettings): StudyList? =
         settings.studyLists.firstOrNull { it.id == settings.activeStudyListId }
 
+    /**
+     * External files can repeat a list id or a member. Compose lazy keys use
+     * both, and the active list would edit every duplicate at once.
+     */
+    fun normalized(lists: List<StudyList>): List<StudyList> = lists
+        .distinctBy { it.id }
+        .map { list ->
+            list.copy(
+                characterIds = list.characterIds.distinct(),
+                words = list.words.distinct(),
+            )
+        }
+
     /** Turn a pre-1.0.8 flat list into the first named list, once. */
     fun ensureMigrated(settings: AppSettings): AppSettings {
         var next = settings
+        val cleanLists = normalized(next.studyLists)
+        if (cleanLists != next.studyLists) {
+            next = next.copy(
+                studyLists = cleanLists,
+                activeStudyListId = next.activeStudyListId?.takeIf { id ->
+                    cleanLists.any { it.id == id }
+                },
+            )
+        }
         if (next.studyLists.isEmpty() && next.studyList.isNotEmpty()) {
             val list = StudyList(
                 id = LEGACY_ID,

@@ -655,12 +655,15 @@ class IosProgressStore(
     fun exportJson(): String = json.encodeToString(IosProgressFile.serializer(), file)
 
     fun validateJson(text: String): Boolean = runCatching {
-        json.decodeFromString(IosProgressFile.serializer(), text)
-        true
+        val decoded = json.decodeFromString(IosProgressFile.serializer(), text)
+        decoded.version <= IosProgressFile.CURRENT_VERSION
     }.getOrDefault(false)
 
     fun importJson(text: String): Boolean = runCatching {
         val decoded = json.decodeFromString(IosProgressFile.serializer(), text)
+        // A document from a newer build may contain fields this one would
+        // drop on the next save; refuse it instead of downgrading silently.
+        if (decoded.version > IosProgressFile.CURRENT_VERSION) return false
         val shape = if (decoded.version < IosProgressFile.CURRENT_VERSION) {
             decoded.copy(
                 version = IosProgressFile.CURRENT_VERSION,
@@ -1383,7 +1386,7 @@ class IosProgressStore(
     private fun decodeDocument(bytes: ByteArray): IosProgressFile? =
         runCatching {
             json.decodeFromString(IosProgressFile.serializer(), bytes.decodeToString())
-        }.getOrNull()
+        }.getOrNull()?.takeIf { it.version <= IosProgressFile.CURRENT_VERSION }
 
     private fun load(): IosProgressFile {
         val primaryBytes = runCatching { files.readBytes(FILE_NAME) }.getOrNull()

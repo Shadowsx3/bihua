@@ -243,16 +243,60 @@ class ProgressStore(private val context: Context) :
         writableDatabase.execSQL("VACUUM INTO '$path'")
     }
 
-    /** Replaces the local database with a verified sync package. */
+    /**
+     * Replaces the local database with a verified sync package.
+     *
+     * The swap goes through sibling files instead of copyTo(overwrite): a
+     * process kill or full disk during the copy used to leave the live DB
+     * missing. The previous file is kept until the new one passes a quick
+     * check, then removed.
+     */
     suspend fun importFrom(source: java.io.File) = withContext(Dispatchers.IO) {
         validateProgressDatabase(source)
         close()
         val target = context.getDatabasePath("bihua_progress.db")
         target.parentFile?.mkdirs()
-        source.copyTo(target, overwrite = true)
+        val temp = java.io.File(target.path + ".importing")
+        val previous = java.io.File(target.path + ".pre-import")
+        temp.delete()
+        previous.delete()
+        source.copyTo(temp, overwrite = true)
+        if (temp.length() != source.length()) {
+            temp.delete()
+            throw java.io.IOException("The backup copy was incomplete.")
+        }
+        val hadTarget = target.exists()
+        if (hadTarget && !target.renameTo(previous)) {
+            // Some file systems refuse a rename across a mount, but the cache
+            // and databases directories are normally on the same volume.
+            target.copyTo(previous, overwrite = true)
+            target.delete()
+        }
+        val moved = temp.renameTo(target)
+        if (!moved) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
+        }
         listOf("-journal", "-wal", "-shm").forEach { suffix ->
             java.io.File(target.path + suffix).delete()
         }
+        val healthy = runCatching {
+            SQLiteDatabase.openDatabase(
+                target.path,
+                null,
+                SQLiteDatabase.OPEN_READONLY,
+            ).use { db ->
+                db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0) == "ok"
+                }
+            }
+        }.getOrDefault(false)
+        if (!healthy) {
+            target.delete()
+            if (hadTarget && previous.exists()) previous.renameTo(target)
+            throw java.io.IOException("The restored progress database could not be read.")
+        }
+        previous.delete()
     }
 
     /**
@@ -2174,22 +2218,25 @@ class ProgressStore(private val context: Context) :
         dayStartHour: Int = DayBoundaryJava.DEFAULT_HOUR,
         nowMs: Long = System.currentTimeMillis(),
         endDaysAgo: Int = 0,
+        mode: com.bassmd.bihua.content.StudyMode? = null,
     ): List<CharacterEntry> =
         withContext(Dispatchers.IO) {
             // A shared-glyph card is stored under "glyph:...", not a character id.
             // Keep both keys so the row still fills when identical glyphs share
             // one memory, and so a legacy character card still resolves.
             val bounds = rangeBounds(days, dayStartHour, nowMs, endDaysAgo)
+            val modeWhere = if (mode == null) "" else " AND mode=?"
             val since = if (bounds.startMs == null) {
-                "WHERE introduced_at<?"
+                "WHERE introduced_at<?$modeWhere"
             } else {
-                "WHERE introduced_at>=? AND introduced_at<?"
+                "WHERE introduced_at>=? AND introduced_at<?$modeWhere"
             }
-            val args = if (bounds.startMs == null) {
-                arrayOf(bounds.endMs.toString(), limit.toString())
-            } else {
-                arrayOf(bounds.startMs.toString(), bounds.endMs.toString(), limit.toString())
-            }
+            val args = buildList {
+                bounds.startMs?.let { add(it.toString()) }
+                add(bounds.endMs.toString())
+                mode?.let { add(it.name) }
+                add(limit.toString())
+            }.toTypedArray()
             val cards = ArrayList<Pair<String, String>>()
             readableDatabase.rawQuery(
                 "SELECT character_id, glyph_group_id FROM card $since ORDER BY introduced_at DESC LIMIT ?",
@@ -2427,12 +2474,24 @@ class ProgressStore(private val context: Context) :
         }
 
     /** The characters the learner most often confuses, newest evidence first. */
-    suspend fun topConfusions(characters: List<CharacterEntry>, limit: Int = 12): List<CharacterEntry> =
+    suspend fun topConfusions(
+        characters: List<CharacterEntry>,
+        limit: Int = 12,
+        mode: com.bassmd.bihua.content.StudyMode? = null,
+    ): List<CharacterEntry> =
         withContext(Dispatchers.IO) {
             val ids = ArrayList<String>()
+            val modeWhere = if (mode == null) "" else {
+                " WHERE substr(seen_id, 1, instr(seen_id, ':') - 1)=?"
+            }
+            val args = if (mode == null) {
+                arrayOf(limit.toString())
+            } else {
+                arrayOf(mode.name, limit.toString())
+            }
             readableDatabase.rawQuery(
-                "SELECT seen_id FROM confusion ORDER BY count DESC, last_at DESC LIMIT ?",
-                arrayOf(limit.toString()),
+                "SELECT seen_id FROM confusion$modeWhere ORDER BY count DESC, last_at DESC LIMIT ?",
+                args,
             ).use { cursor ->
                 while (cursor.moveToNext()) ids.add(cursor.getString(0))
             }

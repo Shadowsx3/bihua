@@ -378,6 +378,18 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(element(app, "Japanese").waitForExistence(timeout: 10))
     }
 
+    func testJapaneseHomeKeepsAWordOfTheDay() {
+        let app = launch()
+        tabButton(app, "Settings").tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+        openSettingsSection(app, "Course")
+        let japanese = element(app, "Japanese")
+        XCTAssertTrue(japanese.waitForExistence(timeout: 5))
+        japanese.tap()
+        tabButton(app, "Home").tap()
+        XCTAssertTrue(app.staticTexts["Word of the day"].waitForExistence(timeout: 15))
+    }
+
     func testCharactersPushADetailAndReturn() {
         let app = launch()
         let characters = tabButton(app, "Characters")

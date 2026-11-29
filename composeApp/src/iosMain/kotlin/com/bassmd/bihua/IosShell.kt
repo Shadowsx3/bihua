@@ -109,7 +109,6 @@ import com.bassmd.bihua.settings.StudyListImportResult
 import com.bassmd.bihua.settings.StudyListPresets
 import com.bassmd.bihua.settings.StudyTools
 import com.bassmd.bihua.settings.ThemeMode
-import com.bassmd.bihua.settings.currentLocalDate
 import com.bassmd.bihua.ui.StudyListDetailScreen
 import com.bassmd.bihua.ui.StudyListImportDialog
 import com.bassmd.bihua.ui.StudyListsOverviewScreen
@@ -270,7 +269,8 @@ internal object IosDesk {
         override suspend fun guide(characterId: String) = guides.guide(characterId)
     }
     val variantSource: VariantSource = object : VariantSource {
-        override suspend fun variants(character: String): Set<String> = emptySet()
+        override suspend fun variants(character: String): Set<String> =
+            content.variants(store.settings.studyMode, character)
     }
     var pendingWord: WordContext? = null
     var pendingWords: List<WordContext>? = null
@@ -390,7 +390,7 @@ fun IosRouteScreen(
         }
     }
     val clockTick = minuteTick + foregroundTick
-    val today = remember(clockTick) { currentLocalDate() }
+    val today = remember(clockTick, settings.dayStartHour) { settings.today() }
     val systemDark = isSystemInDarkTheme()
     var progressRangeName by rememberSaveable {
         mutableStateOf(com.bassmd.bihua.progress.ProgressRange.MONTH.name)
@@ -469,15 +469,15 @@ fun IosRouteScreen(
     val decorated = remember(characters, revision, clockTick) {
         characters?.let { IosDesk.progress.decorate(it) }
     }
-    val activity = remember(revision, today, mode) {
-        IosDesk.progress.activity(35, mode = mode)
+    val activity = remember(revision, today, mode, settings.dayStartHour) {
+        IosDesk.progress.activity(35, mode = mode, dayStartHour = settings.dayStartHour)
     }
     // All-time, not the 35-day activity window: Android's study-days tile is
     // a lifetime count and must not stop at 35.
     val studyDays by produceState(0, revision, settings.dayStartHour) {
         value = IosDesk.progress.studyDays(settings.dayStartHour)
     }
-    val featured by produceState<WordContext?>(null, mode, today, characters) {
+    val featured by produceState<WordContext?>(null, mode, today, characters, settings.dayStartHour) {
         if (characters == null) return@produceState
         value = try {
             IosDesk.content.featuredWord(
@@ -491,10 +491,17 @@ fun IosRouteScreen(
         }
     }
     val scope = rememberCoroutineScope()
+    // The system Settings app lists language names, not course names.
+    val voiceLabel = when (mode) {
+        StudyMode.SIMPLIFIED -> "Chinese (China)"
+        StudyMode.TRADITIONAL -> "Chinese (Taiwan)"
+        StudyMode.JAPANESE -> "Japanese"
+        StudyMode.KOREAN -> "Korean"
+    }
     val speak: (String) -> Unit = { text ->
         if (!IosDesk.speech.speak(text, mode)) {
             onSpeechUnavailable(
-                "No ${mode.label} voice is installed. Add one in iOS Settings > " +
+                "No $voiceLabel voice is installed. Add one in iOS Settings > " +
                     "Accessibility > Spoken Content > Voices.",
             )
         }
@@ -2145,16 +2152,23 @@ fun IosRouteScreen(
                             IosDesk.progress.shiftDueDates(elapsed)
                         },
                         onExportReviewCsv = { report ->
-                            val names = loaded.orEmpty().associate {
-                                it.id to it.character
-                            }
-                            val text = IosDesk.progress.reviewCsv(names)
-                            val name = "bihua-reviews-${today}.csv"
-                            if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                                onShareFile("${Services.current.files.filesDir}/$name")
-                                report("Review history ready. Choose where to save it in the share sheet.")
-                            } else {
-                                report("Could not write the review history.")
+                            scope.launch {
+                                // The CSV contains every course; resolve names for
+                                // all of them, not just the one on screen.
+                                val names = StudyMode.entries
+                                    .flatMap { course ->
+                                        runCatching { IosDesk.content.characters(course) }
+                                            .getOrDefault(emptyList())
+                                    }
+                                    .associate { it.id to it.character }
+                                val text = IosDesk.progress.reviewCsv(names)
+                                val name = "bihua-reviews-${today}.csv"
+                                if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                                    onShareFile("${Services.current.files.filesDir}/$name")
+                                    report("Review history ready. Choose where to save it in the share sheet.")
+                                } else {
+                                    report("Could not write the review history.")
+                                }
                             }
                         },
                         weights = weightsHost,
@@ -2239,6 +2253,11 @@ private fun importBackupFile(path: String): String? {
     if (progressJson != null && !IosDesk.progress.importJson(progressJson)) {
         return "That backup's progress could not be read. Nothing was changed."
     }
+    if (progressJson != null) {
+        // Wait for the queued write: "Backup restored" must mean the file is on
+        // disk, not just in memory.
+        IosDesk.progress.flushBlocking()
+    }
     if (imported.settings != null && imported.profile != null) {
         // Sanitize before the list store sees it: an older backup carries the
         // flat studyList and migrates it to a named list only in sanitized().
@@ -2246,6 +2265,9 @@ private fun importBackupFile(path: String): String? {
         IosDesk.store.applyImported(settings, imported.profile)
         IosDesk.studyLists.replaceAll(settings.studyLists, settings.activeStudyListId)
     }
+    // Restoring from another device must not leave this device's paused lesson
+    // pointing at the old settings, matching Android's clearAll on import.
+    IosDesk.progress.clearSession()
     val parts = buildList {
         if (imported.settings != null) add("settings and profile")
         if (imported.cardCount > 0) add("${imported.cardCount} cards")

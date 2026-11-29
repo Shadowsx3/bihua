@@ -82,14 +82,7 @@ class IosStudyListStore(
     fun replaceAll(next: List<StudyList>, active: String?) {
         // Backup files are external data: duplicate list ids or member ids
         // would collide with Compose lazy keys.
-        val clean = next
-            .distinctBy { it.id }
-            .map { list ->
-                list.copy(
-                    characterIds = list.characterIds.distinct(),
-                    words = list.words.distinct(),
-                )
-            }
+        val clean = StudyLists.normalized(next)
         lists = clean
         activeId = active?.takeIf { id -> clean.any { it.id == id } }
         save()

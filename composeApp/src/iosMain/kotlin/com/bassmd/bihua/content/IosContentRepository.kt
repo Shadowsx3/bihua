@@ -5,6 +5,7 @@ package com.bassmd.bihua.content
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.random.Random
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -29,11 +30,12 @@ class IosContentRepository {
     suspend fun variants(mode: StudyMode, character: String): Set<String> =
         withContext(Dispatchers.Default) {
             val entry = load(mode).characters.firstOrNull { it.character == character }
-            setOfNotNull(
-                character,
-                entry?.traditional?.takeIf { it.isNotBlank() && it != character },
-                entry?.simplified?.takeIf { it.isNotBlank() && it != character },
-            )
+            fun split(field: String): List<String> = field
+                .split(' ', ',', '/', '、', ';')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && it != character }
+            (split(entry?.traditional.orEmpty()) + split(entry?.simplified.orEmpty()))
+                .toSet() + character
         }
 
     suspend fun meta(mode: StudyMode, character: String): CharacterMeta? =
@@ -146,19 +148,37 @@ class IosContentRepository {
         includeMature: Boolean = false,
     ): WordContext? = withContext(Dispatchers.Default) {
         val allWords = load(mode).words
-        val words = allWords
+        // Same candidate rules and fixed order as Android: a curated list per
+        // course, then a common, short, non-explicit fallback. Japanese and
+        // Korean have no HSK level, so level must never be a requirement.
+        val curated = FeaturedWords.forMode(mode)
+        val byWord = allWords.associateBy { it.word }
+        val curatedRows = curated.mapNotNull { byWord[it] }
+            .filter { !it.mature }
+            .sortedBy { (it.id * 2654435761) and 0x7fffffff }
+            .shuffled(Random(mode.ordinal * 7919 + 13))
+        val quality = allWords
             .filter { !it.mature || includeMature }
-            .filter { it.level != null && it.level <= 2 }
-        if (words.isEmpty()) return@withContext null
-        val index = ((epochDay % words.size) + words.size) % words.size
-        val word = words[index]
-        WordContext(
-            word = word.word,
-            reading = word.reading,
-            meaning = word.meaning,
-            level = word.level ?: 1,
-            mature = word.mature,
-        )
+            .filter { it.word.length in 2..6 }
+            .filter { it.meaning.isNotBlank() }
+            .filter {
+                val meaning = it.meaning.lowercase()
+                listOf("variant", "surname", "place name", "archaic", "rare", "dialect", "abbr")
+                    .none { bad -> bad in meaning }
+            }
+            .filter { it.common }
+            .filter { it.word !in curated }
+            .sortedBy { (it.id * 2654435761) and 0x7fffffff }
+        val total = curatedRows.size + quality.size
+        if (total <= 0) return@withContext null
+        val startDay = kotlinx.datetime.LocalDate(2026, 11, 23).toEpochDays().toInt()
+        val cycle = (((epochDay - startDay) % total) + total) % total
+        val word = if (cycle < curatedRows.size) {
+            curatedRows[cycle]
+        } else {
+            quality[cycle - curatedRows.size]
+        }
+        word.toContext()
     }
 
     private suspend fun load(mode: StudyMode): LoadedContent = cacheLock.withLock {
@@ -226,7 +246,7 @@ private fun ContentWord.toContext() = WordContext(
     word = word,
     reading = reading,
     meaning = meaning,
-    level = level ?: 1,
+    level = level,
     common = common,
     mature = mature,
 )

@@ -1,6 +1,7 @@
 package com.bassmd.bihua.backup
 
 import com.bassmd.bihua.content.StudyMode
+import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.settings.AppSettings
 import com.bassmd.bihua.settings.StudyList
 import com.bassmd.bihua.settings.ThemeMode
@@ -18,6 +19,42 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class IosBackupImportTest {
+
+    @Test
+    fun reviewsWhoseAndroidCardWasClearedBecomeAClearedIosCard() {
+        val snapshot = AndroidProgressSnapshot(
+            cards = emptyList(),
+            reviews = listOf(
+                AndroidReviewRow(
+                    id = 1L,
+                    cardId = "char:SIMPLIFIED:U+4E00",
+                    characterId = "SIMPLIFIED:U+4E00",
+                    reviewedAtMs = 1_000L,
+                    grade = 3,
+                    intervalDays = 4.0,
+                    reverted = false,
+                    elapsedMs = 2_000L,
+                    task = "WRITE",
+                    strokes = 5,
+                    reason = "",
+                ),
+            ),
+            notes = emptyList(),
+            mnemonics = emptyList(),
+            palace = emptyList(),
+            questMet = emptyList(),
+            questRoad = emptyList(),
+            wordPractice = emptyList(),
+            unsupported = emptyList(),
+        )
+
+        val file = IosAndroidProgressMapper.toProgressFile(snapshot, nowMs = 10_000L)
+        val card = assertNotNull(file.cards["SIMPLIFIED:U+4E00"])
+        assertTrue(card.cleared)
+        assertEquals(StudyStatus.NEW, card.status)
+        assertEquals(1, card.history.size)
+        assertEquals(3, card.history.single().grade)
+    }
 
     @Test
     fun anIosBackupMapsEveryAndroidStoreAndReplaysXp() {

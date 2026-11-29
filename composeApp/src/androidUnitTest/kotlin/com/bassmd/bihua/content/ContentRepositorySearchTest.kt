@@ -17,6 +17,33 @@ import org.robolectric.annotation.Config
 class ContentRepositorySearchTest {
 
     @Test
+    fun koreanRomanisationFindsTheWord() = runBlocking {
+        val repository = SqliteContentRepository(ApplicationProvider.getApplicationContext())
+        try {
+            val words = repository.searchWords(StudyMode.KOREAN, "annyeong")
+            assertTrue(
+                "annyeong did not find 안녕: $words",
+                words.any { it.reading == "안녕" },
+            )
+        } finally {
+            repository.close()
+        }
+    }
+
+    @Test
+    fun likeWildcardsAreTreatedAsLiteralText() = runBlocking {
+        val repository = SqliteContentRepository(ApplicationProvider.getApplicationContext())
+        try {
+            listOf("_", "%").forEach { query ->
+                val words = repository.searchWords(StudyMode.SIMPLIFIED, query)
+                assertTrue("$query matched ${words.size} words as a wildcard", words.isEmpty())
+            }
+        } finally {
+            repository.close()
+        }
+    }
+
+    @Test
     fun tonelessMultiSyllablePinyinFindsTheWord() = runBlocking {
         val repository = SqliteContentRepository(ApplicationProvider.getApplicationContext())
         try {

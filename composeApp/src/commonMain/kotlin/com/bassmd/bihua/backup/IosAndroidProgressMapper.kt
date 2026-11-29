@@ -109,6 +109,39 @@ internal object IosAndroidProgressMapper {
             )
         }
 
+        // Android keeps review_log rows after a manual level is cleared (the
+        // card row is deleted). Those orphan reviews still have history and
+        // XP; keep them as a cleared card so the migration does not drop them.
+        reviewsByCharacter.forEach { (characterId, rows) ->
+            if (characterId in cards || rows.isEmpty()) return@forEach
+            val mode = modeOf(characterId)
+            if (mode.isBlank()) return@forEach
+            val history = rows
+                .sortedWith(compareBy<AndroidReviewRow> { it.reviewedAtMs }.thenBy { it.id })
+                .map { review ->
+                    IosReviewEvent(
+                        atMs = review.reviewedAtMs,
+                        grade = review.grade.coerceIn(1, 4),
+                        task = review.task,
+                        intervalDays = review.intervalDays.toFloat(),
+                        elapsedMs = review.elapsedMs,
+                        strokes = review.strokes,
+                        mode = mode,
+                    )
+                }
+            cards[characterId] = IosCardState(
+                id = characterId,
+                mode = mode,
+                status = StudyStatus.NEW,
+                dueAtMs = 0L,
+                lastAtMs = history.lastOrNull()?.atMs ?: 0L,
+                firstAtMs = 0L,
+                note = notes[characterId].orEmpty(),
+                cleared = true,
+                history = history,
+            )
+        }
+
         val reasons = reviews
             .filter { it.reason.isNotBlank() }
             .groupBy { it.characterId }

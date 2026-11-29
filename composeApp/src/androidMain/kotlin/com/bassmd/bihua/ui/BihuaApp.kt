@@ -1076,6 +1076,7 @@ fun BihuaApp(
                 days = progressWindowState.days,
                 dayStartHour = settings.dayStartHour,
                 endDaysAgo = progressWindowState.endDaysAgo,
+                mode = mode,
             )
         }
     }
@@ -1113,7 +1114,7 @@ fun BihuaApp(
     ) {
         if (!reportVisible) return@produceState
         value = withContext(Dispatchers.IO) {
-            progressStore.topConfusions(visibleCharacters.orEmpty(), 12)
+            progressStore.topConfusions(visibleCharacters.orEmpty(), 12, mode)
         }
     }
 
