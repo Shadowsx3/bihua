@@ -295,5 +295,6 @@ untouched.
   note, hard-grade, LEECH-mode, and weekday tests).
 - iPhone 17 Pro UI suite: 81 tests, 5 skipped, 0 failures. iPad Pro 13-inch:
   81 tests, 2 skipped, 0 failures.
-- Re-ran the Characters, known-mark, study-tools, and word-practice journeys
-  after the chip layout change; all green.
+- Re-ran the Characters header/chips (default and AX5), known-mark,
+  study-tools, and iPad two-pane journeys after the chip layout change; all
+  green. No new build or submission was made.
