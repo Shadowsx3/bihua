@@ -1232,9 +1232,17 @@ class IosProgressStore(
         atMs >= (fromMs ?: Long.MIN_VALUE) && atMs < toMs
 
     private fun daysBetween(first: LocalDate, last: LocalDate): List<LocalDate> {
-        val count = (last.toEpochDays() - first.toEpochDays()).toInt().coerceAtLeast(0) + 1
-        return (0 until count).map { first.plus(it, DateTimeUnit.DAY) }
+        // A hostile imported timestamp must not allocate an unbounded chart.
+        val raw = (last.toEpochDays() - first.toEpochDays()).toInt()
+        val span = raw.coerceIn(0, MAX_CHART_DAYS - 1)
+        val start = if (raw > span) {
+            last.minus((MAX_CHART_DAYS - 1).toLong(), DateTimeUnit.DAY)
+        } else {
+            first
+        }
+        return (0..span).map { start.plus(it, DateTimeUnit.DAY) }
     }
+
 
 
     override suspend fun spellQuestMet(mode: String): Set<String> =
@@ -1561,6 +1569,9 @@ class IosProgressStore(
     private companion object {
         const val FILE_NAME = "bihua_progress.json"
         const val BACKUP_NAME = "bihua_progress.bak.json"
+
+        /** Longest activity/streak chart, including hostile imported timestamps. */
+        const val MAX_CHART_DAYS = 3_660
         val CONFUSION_TASKS = setOf("WRITE", "PRONOUNCE", "MEANING", "READ")
     }
 }

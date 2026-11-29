@@ -50,9 +50,6 @@ import androidx.compose.ui.unit.dp
 import platform.Foundation.NSBundle
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSProcessInfo
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.stringWithContentsOfFile
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.content.ContentLoadState
 import com.bassmd.bihua.content.DictionarySource
@@ -70,6 +67,7 @@ import com.bassmd.bihua.progress.IosCardState
 import com.bassmd.bihua.settings.AppSettings
 import com.bassmd.bihua.settings.FsrsProfile
 import com.bassmd.bihua.settings.MemoryModel
+import com.bassmd.bihua.platform.readTextFileLimited
 import com.bassmd.bihua.platform.IosInkCheck
 import com.bassmd.bihua.platform.IosReminders
 import com.bassmd.bihua.platform.IosReminderPermission
@@ -568,11 +566,7 @@ fun IosRouteScreen(
             if (path == null) {
                 IosDesk.listNotice = "No file chosen."
             } else {
-                val text = NSString.stringWithContentsOfFile(
-                    path = path,
-                    encoding = NSUTF8StringEncoding,
-                    error = null,
-                )
+                val text = readTextFileLimited(path)
                 if (text == null) {
                     IosDesk.listNotice = "That file could not be read. Try .txt, .csv, .tsv, or .json."
                 } else {

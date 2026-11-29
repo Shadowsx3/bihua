@@ -561,6 +561,18 @@ class IosProgressMetricsTest {
     }
 
     @Test
+    fun anAbsurdImportedDateCannotAllocateAnUnboundedChart() {
+        val settings = AppSettings(dayStartHour = 4)
+        val han = entry(id = "SIMPLIFIED:U+6C49", glyph = "汉")
+        // 1970 is far enough back to exceed the chart cap.
+        store.grade(han, grade = 3, settings = settings, task = "WRITE", nowMs = 0L)
+
+        val activity = store.activity(0, dayStartHour = settings.dayStartHour)
+        assertTrue(activity.size in 1..3660)
+        assertTrue(store.learnedHistory(0, dayStartHour = settings.dayStartHour).size <= 3660)
+    }
+
+    @Test
     fun theForecastHonoursTheScriptFilters() {
         val kana = entry(id = "JAPANESE:U+3042", glyph = "あ", mode = StudyMode.JAPANESE)
         val kanji = entry(id = "JAPANESE:U+6F22", glyph = "漢", mode = StudyMode.JAPANESE)

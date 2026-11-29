@@ -59,7 +59,9 @@ handwriting,Chinese,Japanese,Korean,characters,kanji,hanzi,hangeul,offline,flash
 
 Import the Android `.zip` backup directly from Files, reliable weekday
 reminders, a count-free iOS reminder that stays truthful, and fixes to the
-lesson queue, XP ledger, paused sessions, and progress recovery. The first
+lesson queue, XP ledger, paused sessions, and progress recovery. It also fixes
+the Korean ㅇ reading crash, caps very large worksheets, limits imported text
+files, and clamps hostile imported chart dates. The first
 release added four courses, the writing-first review loop, the offline
 dictionary, the character browser, free practice, stroke order, compare,
 progress with a PDF report, a printable practice sheet, spell quest and

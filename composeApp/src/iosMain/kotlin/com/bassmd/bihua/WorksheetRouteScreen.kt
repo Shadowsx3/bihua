@@ -67,6 +67,7 @@ import com.bassmd.bihua.content.Curriculum
 import com.bassmd.bihua.content.Pinyin
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.content.StudyStatus
+import com.bassmd.bihua.platform.readTextFileLimited
 import com.bassmd.bihua.platform.IosFileImport
 import com.bassmd.bihua.platform.Services
 import com.bassmd.bihua.progress.WORKSHEET_ACTION_SAVE
@@ -103,9 +104,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.stringWithContentsOfFile
 import kotlin.math.ceil
 
 private enum class WorksheetSource(val label: String) {
@@ -233,9 +231,20 @@ private fun WorksheetBody(
         WorksheetSource.CONFUSIONS -> confusions.ifEmpty { course }
     }
     val ordered = if (reverse) pool.reversed() else pool
-    val selected = if (selectAll) ordered else ordered.take(count)
+    // Keep "All" from producing a 300+ page worksheet, matching Android.
+    val maxCharacters = 60 * perPage
+    val requested = if (selectAll) ordered else ordered.take(count)
+    val selected = requested.take(maxCharacters)
+    val truncated = requested.size > selected.size
     val pages = if (selected.isEmpty()) 0 else {
         ceil(selected.size.toDouble() / perPage).toInt() + if (includeCover) 1 else 0
+    }
+    val sheetSummary = buildString {
+        append(compactCount(selected.size))
+        append(" · ")
+        append(pages)
+        append(if (pages == 1) " page" else " pages")
+        if (truncated) append(" · first ${selected.size} only")
     }
     val sourceCounts = mapOf(
         WorksheetSource.COURSE to (course.size - startAt + 1).coerceAtLeast(0),
@@ -273,11 +282,7 @@ private fun WorksheetBody(
             if (path == null) {
                 importMessage = "No file chosen."
             } else {
-                val text = NSString.stringWithContentsOfFile(
-                    path = path,
-                    encoding = NSUTF8StringEncoding,
-                    error = null,
-                )
+                val text = readTextFileLimited(path)
                 if (text == null) {
                     importMessage = "That file could not be read. Try .txt or .csv."
                 } else {
@@ -384,7 +389,7 @@ private fun WorksheetBody(
                 if (busy) "Preparing PDF…" else if (selected.isEmpty()) {
                     "Choose at least one character"
                 } else {
-                    "${selected.size} characters · $pages ${if (pages == 1) "page" else "pages"}"
+                    sheetSummary
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = InkDark,
@@ -541,7 +546,7 @@ private fun WorksheetBody(
                         color = InkDark,
                     )
                     Text(
-                        "${compactCount(selected.size)} · $pages ${if (pages == 1) "page" else "pages"}",
+                        sheetSummary,
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
                     )

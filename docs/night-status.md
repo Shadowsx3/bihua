@@ -606,3 +606,17 @@ sidecar storage, and shared-glyph XP ledger equivalence.
   stayed focused, and `logcat -b crash` was empty.
 - 1.1.3 release notes now include the landscape crash as fixed.
 - The crash audit is continuing on other Android risks; this lead is closed.
+
+
+## iOS parity for the edge-case fixes
+
+- `ReadingCheck` is shared: the Korean ㅇ punctuation-only reading no longer
+  crashes iOS pronunciation.
+- Saved lesson steps are validated and trace Next is clamped on both platforms.
+- Stroke-number badges clamp safely in a tiny canvas on both platforms.
+- iOS worksheet “All” is capped at 60 pages with the same “first N only” note.
+- iOS text/list imports are stopped before reading a file over 4 MB.
+- iOS activity/streak charts clamp hostile imported dates to 3,660 days.
+- iOS 1.0.1 What’s New mentions the Korean reading fix and large-file limits.
+- iOS unit: 244 tests; simulator build green. The signed 1.1.3 AAB is unchanged
+  (only iOS/test files changed after `0d1fdc97…`).
