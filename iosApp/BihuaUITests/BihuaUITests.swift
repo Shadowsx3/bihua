@@ -1124,7 +1124,10 @@ final class BihuaUITests: XCTestCase {
     func testDictionarySearchesTheOfflineWords() {
         let app = launch()
         tabButton(app, "Characters").tap()
-        element(app, "Dictionary").tap()
+        let dictionary = element(app, "Dictionary")
+        XCTAssertTrue(dictionary.waitForExistence(timeout: 10))
+        usleep(400_000)
+        dictionary.tap()
         XCTAssertTrue(app.staticTexts["Look up anything"].waitForExistence(timeout: 10))
         let input = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 5))

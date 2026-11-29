@@ -538,3 +538,18 @@ Play requirements.
 
 Still deferred: iOS Progress/Worksheet full-history scans, whole-document
 sidecar storage, and shared-glyph XP ledger equivalence.
+
+## Final verification — 29 Nov
+
+- iPhone 17 Pro UI suite: **82 tests, 5 skipped, 0 failures**.
+- iPad Pro 13 UI suite: 82 tests, 2 skipped; one dictionary tap missed right
+  after the Characters tab opened. The test now waits for the Dictionary button
+  and settles before tapping; the same test then passed on retry.
+- Android 17 (API 37) emulator: installed 1.1.3 (versionCode 24), opened
+  Settings → Data → Sync, granted the new `ACCESS_LOCAL_NETWORK` prompt, and
+  generated a real pairing code. `scripts/smoke.sh` is green on the same build.
+- Patch versions: iOS **1.0.1 (6)**, Android **1.1.3 (24)**. Build 5 in review
+  and 1.1.2 in closed testing are unchanged.
+- Still before upload: rebuild the signed AAB from this commit and record its
+  hash; recapture the Settings store screenshot with the new privacy copy;
+  confirm Play’s Data safety/IARC answers and the 12-tester/14-day window.
