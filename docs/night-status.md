@@ -573,3 +573,18 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 - iPad: the grade journey and leave-and-resume pass as well.
 - Live support/privacy/landing pages updated on `main` (`38d8e0d`) for the
   iOS 1.0.1 backup wording, 13+, ML Kit, reminders, and the corrected APK hash.
+
+## Tester crash report — 29 Nov
+
+- The reported device is likely an Infinix Note 40 (X6853): Android 14/16,
+  arm64-v8a, 8 GB. No ABI or page-size gap is apparent; the 1.1.2 AAB is
+  arm64-only with 16 KB-aligned native libraries.
+- Play Console shows no Vitals crash entry. That is consistent with a
+  sideloaded APK (the landing-page test build) or an older version not
+  installed through Play, because Vitals only collects Play-distributed builds.
+  It can also lag by 24–48 hours.
+- Startup smoke is green on API 35 and API 37 with 1.1.3.
+- The crash logger now installs before platform-service initialisation, so a
+  startup failure is still saved for the in-app report composer.
+- Next: confirm install source and versionCode, then obtain the stack trace or
+  a logcat capture before changing code for this report.
