@@ -91,6 +91,12 @@ no "polish churn", and no new feature surface.
   surfacing.
 - App background/foreground, process death, low storage, corrupt file recovery.
 - Large histories, 500-card known imports, long study lists, memory/time.
+- Cross-version backups: a 1.0.1 iOS document (`sessions`, per-review `xp`,
+  `cleared` cards) imported by shipped Android 1.1.2 / iOS 1.0, and the
+  reverse. A cleared card currently looks like a NEW card with due 0 to an old
+  reader, which would resurrect the phantom-card bug. Decide whether to
+  version the document or retire cleared placements into a field old readers
+  ignore.
 
 **E. Math and edge values**
 - FSRS-7/SBD: first review, again/hard/good/easy, retention bounds, maximum
