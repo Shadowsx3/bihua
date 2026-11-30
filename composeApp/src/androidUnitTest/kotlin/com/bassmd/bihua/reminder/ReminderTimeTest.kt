@@ -4,6 +4,8 @@ import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReminderTimeTest {
@@ -70,5 +72,23 @@ class ReminderTimeTest {
             Duration.ofHours(4).toMillis(),
             ReminderTime.nextDelayMs(hour = 99, days = setOf(7), now = now),
         )
+    }
+
+    @Test
+    fun rejectsADstShiftedReminder() {
+        val onTime = ZonedDateTime.of(2026, 11, 22, 20, 0, 0, 0, zone)
+        val twentyPast = ZonedDateTime.of(2026, 11, 22, 20, 20, 0, 0, zone)
+        val oneHourEarly = ZonedDateTime.of(2026, 11, 22, 19, 0, 0, 0, zone)
+        val oneHourLate = ZonedDateTime.of(2026, 11, 22, 21, 1, 0, 0, zone)
+        assertTrue(ReminderTime.isNearScheduledTime(onTime, 20, 0))
+        assertTrue(ReminderTime.isNearScheduledTime(twentyPast, 20, 0))
+        assertFalse(ReminderTime.isNearScheduledTime(oneHourEarly, 20, 0))
+        assertFalse(ReminderTime.isNearScheduledTime(oneHourLate, 20, 0))
+    }
+
+    @Test
+    fun acceptsTheMidnightWrap() {
+        val justBeforeMidnight = ZonedDateTime.of(2026, 11, 22, 23, 50, 0, 0, zone)
+        assertTrue(ReminderTime.isNearScheduledTime(justBeforeMidnight, 0, 10))
     }
 }

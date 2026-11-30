@@ -2884,7 +2884,6 @@ private fun PracticeModeRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Surface(
-        onClick = { onCheckedChange(!checked) },
         shape = RoundedCornerShape(18.dp),
         color = if (checked) accent.copy(alpha = 0.26f) else PaperWarm,
         border = BorderStroke(
@@ -2893,7 +2892,12 @@ private fun PracticeModeRow(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp),
+            .heightIn(min = 56.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -2905,7 +2909,7 @@ private fun PracticeModeRow(
             }
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
             )
         }
     }

@@ -3675,6 +3675,7 @@ private fun StickyGradeBar(
                 )
                 Spacer(Modifier.height(6.dp))
             }
+            val largeText = LocalDensity.current.fontScale >= 1.5f
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Answer", style = MaterialTheme.typography.labelSmall, color = InkSoft)
@@ -3698,7 +3699,7 @@ private fun StickyGradeBar(
                     )
                 }
                 GradeHelpButton()
-                if (onDrawAgain != null) {
+                if (onDrawAgain != null && !largeText) {
                     TextButton(
                         onClick = onDrawAgain,
                         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(

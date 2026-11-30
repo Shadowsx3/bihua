@@ -2266,7 +2266,7 @@ fun IosRouteScreen(
                                             .getOrDefault(emptyList())
                                     }
                                     .associate { it.id to it.character }
-                                val text = IosDesk.progress.reviewCsv(names)
+                                val text = IosDesk.progress.reviewCsv(names, settings.dayStartHour)
                                 val name = "bihua-reviews-${today}.csv"
                                 if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
                                     onShareFile("${Services.current.files.filesDir}/$name")
@@ -2635,6 +2635,7 @@ private fun IosCharacterDetailPage(
         skipped = settings.isSkipped(entry.id),
         suspended = entry.id in settings.suspendedIds,
         includeMature = settings.includeMatureContent,
+        dayStartHour = settings.dayStartHour,
         onStrokeOrder = { onPush("stroke/${entry.id}") },
         onCompare = { onPush("compare/${entry.id}") },
         onPractice = { onPush("practice/${entry.id}") },

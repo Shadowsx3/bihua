@@ -13,7 +13,7 @@ release checklist whenever the manifest, SDKs, or data flows change.
 - ABI: `arm64-v8a` only; Play accepts a 64-bit-only app.
 - Signed with the local release key (`keystore.properties`), never committed.
 - Upload artifact: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
-  (SHA-256 `e6444563…`)
+  (SHA-256 `1a511d1b…`)
 - Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `e6edfeb5…`)
 - Privacy policy: `https://shadowsx3.github.io/bihua/privacy.html`
 - Support: the GitHub repository and its issue tracker.

@@ -25,6 +25,19 @@ class ReminderWorker(
 
         if (settings == null || !settings.remindersEnabled) return Result.success()
 
+        // A DST jump changes local time without a TIMEZONE_CHANGED broadcast.
+        // Re-arm for the chosen hour instead of showing a 19:00 reminder at
+        // 20:00 (or vice versa).
+        if (!ReminderTime.isNearScheduledTime(
+                java.time.ZonedDateTime.now(),
+                settings.reminderHour,
+                settings.reminderMinute,
+            )
+        ) {
+            ReminderScheduler.schedule(applicationContext, settings)
+            return Result.success()
+        }
+
         runCatching {
             if (ReminderNotifications.canNotify(applicationContext)) {
                 studyMessage(settings)?.let { message ->

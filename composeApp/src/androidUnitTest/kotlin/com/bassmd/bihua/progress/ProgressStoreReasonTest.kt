@@ -60,7 +60,7 @@ class ProgressStoreReasonTest {
         assertEquals("ORDER", history.first().reason)
 
         val csv = store.reviewCsv()
-        assertTrue(csv.lineSequence().first().endsWith(",reason"))
+        assertTrue(csv.lineSequence().first().endsWith(",reason,study_day"))
         assertTrue(csv.contains(",ORDER"))
     }
 

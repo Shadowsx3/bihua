@@ -18,6 +18,12 @@ class ReadingCorrectionsTest {
     }
 
     @Test
+    fun smallKanaAreNamedAsPartsOfDigraphs() {
+        assertEquals("small tsu (sokuon)", ReadingCorrections.meaning("っ", "hiragana for tsu"))
+        assertEquals("small ya (digraph)", ReadingCorrections.meaning("ゃ", "hiragana for ya"))
+    }
+
+    @Test
     fun otherCharactersAreUntouched() {
         assertEquals("ài", ReadingCorrections.reading("爱", "ài"))
         assertEquals("to love", ReadingCorrections.meaning("爱", "to love"))

@@ -749,7 +749,11 @@ fun SettingsScreen(
                                 .flatMap { mode -> repository?.characters(mode).orEmpty() }
                                 .associate { it.id to it.character }
                         }.getOrDefault(emptyMap())
-                        writeText(context, uri, progress.reviewCsv(names))
+                        writeText(
+                            context,
+                            uri,
+                            progress.reviewCsv(names, settings.dayStartHour),
+                        )
                     }
                 }
                 result.onSuccess {
@@ -962,16 +966,6 @@ fun SettingsScreen(
                             subtitle = "Drawing is the default. Switch it off for a recognition-only review, or add pronunciation and meaning checks.",
                         )
                         Surface(
-                            onClick = {
-                                if (settings.writingPractice &&
-                                    !settings.pronunciationPractice &&
-                                    !settings.meaningPractice
-                                ) {
-                                    message = "Turn on Pronunciation or Meaning before switching drawing off."
-                                } else {
-                                    update(settings.copy(writingPractice = !settings.writingPractice))
-                                }
-                            },
                             shape = RoundedCornerShape(18.dp),
                             color = if (settings.writingPractice) {
                                 Mint.copy(alpha = 0.30f)
@@ -982,7 +976,22 @@ fun SettingsScreen(
                                 1.dp,
                                 if (settings.writingPractice) Mint else InkSoft.copy(alpha = 0.18f),
                             ),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = settings.writingPractice,
+                                    role = Role.Switch,
+                                    onValueChange = { enabled ->
+                                        if (!enabled &&
+                                            !settings.pronunciationPractice &&
+                                            !settings.meaningPractice
+                                        ) {
+                                            message = "Turn on Pronunciation or Meaning before switching drawing off."
+                                        } else {
+                                            update(settings.copy(writingPractice = enabled))
+                                        }
+                                    },
+                                ),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1012,16 +1021,7 @@ fun SettingsScreen(
                                 }
                                 Switch(
                                     checked = settings.writingPractice,
-                                    onCheckedChange = { enabled ->
-                                        if (!enabled &&
-                                            !settings.pronunciationPractice &&
-                                            !settings.meaningPractice
-                                        ) {
-                                            message = "Turn on Pronunciation or Meaning before switching drawing off."
-                                        } else {
-                                            update(settings.copy(writingPractice = enabled))
-                                        }
-                                    },
+                                    onCheckedChange = null,
                                     modifier = Modifier.semantics {
                                         contentDescription = "Writing practice"
                                     },
@@ -1030,14 +1030,6 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Surface(
-                            onClick = {
-                                val enabled = !settings.pronunciationPractice
-                                if (!enabled && !settings.writingPractice && !settings.meaningPractice) {
-                                    message = "Keep one practice mode on. Turn Writing back on first."
-                                } else {
-                                    update(settings.copy(pronunciationPractice = enabled))
-                                }
-                            },
                             shape = RoundedCornerShape(18.dp),
                             color = if (settings.pronunciationPractice) {
                                 Sky.copy(alpha = 0.26f)
@@ -1054,6 +1046,20 @@ fun SettingsScreen(
                                         InkSoft.copy(alpha = 0.18f)
                                     },
                                     RoundedCornerShape(18.dp),
+                                )
+                                .toggleable(
+                                    value = settings.pronunciationPractice,
+                                    role = Role.Switch,
+                                    onValueChange = { enabled ->
+                                        if (!enabled &&
+                                            !settings.writingPractice &&
+                                            !settings.meaningPractice
+                                        ) {
+                                            message = "Keep one practice mode on. Turn Writing back on first."
+                                        } else {
+                                            update(settings.copy(pronunciationPractice = enabled))
+                                        }
+                                    },
                                 ),
                         ) {
                             Row(
@@ -1080,13 +1086,7 @@ fun SettingsScreen(
                                 }
                                 Switch(
                                     checked = settings.pronunciationPractice,
-                                    onCheckedChange = { enabled ->
-                                        if (!enabled && !settings.writingPractice && !settings.meaningPractice) {
-                                            message = "Keep one practice mode on. Turn Writing back on first."
-                                        } else {
-                                            update(settings.copy(pronunciationPractice = enabled))
-                                        }
-                                    },
+                                    onCheckedChange = null,
                                     modifier = Modifier.semantics {
                                         contentDescription = "Pronunciation practice"
                                     },
@@ -1095,14 +1095,6 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Surface(
-                            onClick = {
-                                val enabled = !settings.meaningPractice
-                                if (!enabled && !settings.writingPractice && !settings.pronunciationPractice) {
-                                    message = "Keep one practice mode on. Turn Writing back on first."
-                                } else {
-                                    update(settings.copy(meaningPractice = enabled))
-                                }
-                            },
                             shape = RoundedCornerShape(18.dp),
                             color = if (settings.meaningPractice) {
                                 Peach.copy(alpha = 0.30f)
@@ -1119,6 +1111,20 @@ fun SettingsScreen(
                                         InkSoft.copy(alpha = 0.18f)
                                     },
                                     RoundedCornerShape(18.dp),
+                                )
+                                .toggleable(
+                                    value = settings.meaningPractice,
+                                    role = Role.Switch,
+                                    onValueChange = { enabled ->
+                                        if (!enabled &&
+                                            !settings.writingPractice &&
+                                            !settings.pronunciationPractice
+                                        ) {
+                                            message = "Keep one practice mode on. Turn Writing back on first."
+                                        } else {
+                                            update(settings.copy(meaningPractice = enabled))
+                                        }
+                                    },
                                 ),
                         ) {
                             Row(
@@ -1145,13 +1151,7 @@ fun SettingsScreen(
                                 }
                                 Switch(
                                     checked = settings.meaningPractice,
-                                    onCheckedChange = { enabled ->
-                                        if (!enabled && !settings.writingPractice && !settings.pronunciationPractice) {
-                                            message = "Keep one practice mode on. Turn Writing back on first."
-                                        } else {
-                                            update(settings.copy(meaningPractice = enabled))
-                                        }
-                                    },
+                                    onCheckedChange = null,
                                     modifier = Modifier.semantics {
                                         contentDescription = "Meaning practice"
                                     },
@@ -3626,6 +3626,8 @@ fun SettingsScreen(
                                 com.bassmd.bihua.learn.LearnSessionStore(context).clearAll()
                                 onProgressChanged()
                                 message = "All progress reset."
+                            } catch (error: Exception) {
+                                message = "Could not reset progress. Free up space and try again."
                             } finally {
                                 busyMessage = null
                             }

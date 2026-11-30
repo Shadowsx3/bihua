@@ -765,6 +765,8 @@ fun CharacterDetailOverviewScreen(
     palacePegs: List<PalacePeg> = emptyList(),
     inStudyList: Boolean = false,
     includeMature: Boolean = false,
+    /** The learner's study-day boundary, so history labels match Home/Progress. */
+    dayStartHour: Int = 4,
     onStrokeOrder: (() -> Unit)? = null,
     onCompare: (() -> Unit)? = null,
     onPractice: (() -> Unit)? = null,
@@ -1257,8 +1259,15 @@ fun CharacterDetailOverviewScreen(
                             color = InkSoft,
                         )
                     } else {
+                        val today = com.bassmd.bihua.settings.DayBoundary.date(now, dayStartHour)
                         history.take(10).forEach { event ->
-                            val days = ((now - event.atMs).coerceAtLeast(0L) / 86_400_000L).toInt()
+                            val eventDay = com.bassmd.bihua.settings.DayBoundary.date(
+                                event.atMs,
+                                dayStartHour,
+                            )
+                            val days = (today.toEpochDays() - eventDay.toEpochDays())
+                                .toInt()
+                                .coerceAtLeast(0)
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 Text(
                                     GradeNames.getOrElse(event.grade - 1) { "Grade ${event.grade}" },

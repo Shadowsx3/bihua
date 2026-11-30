@@ -12,7 +12,7 @@ review panels scroll, and moves iOS backup work off the main thread.
 
 - AAB: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
 - AAB SHA-256:
-  `e64445638f4f445367e75e7c0238bc61ee8ae64bd6ae452f7ec5a3498b327177`
+  `1a511d1bf7227e4dbdc9d9c6339e1f7bb34765d65895e6f61f843abcfaf4d9e1`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports

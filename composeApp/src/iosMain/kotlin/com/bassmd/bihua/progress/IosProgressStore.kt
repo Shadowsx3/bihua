@@ -634,9 +634,12 @@ class IosProgressStore(
     fun totalReviewCount(): Int = file.cards.values.sumOf { it.history.size }
 
     /** Every graded review as CSV, for a spreadsheet or a personal archive. */
-    fun reviewCsv(names: Map<String, String> = emptyMap()): String {
+    fun reviewCsv(
+        names: Map<String, String> = emptyMap(),
+        dayStartHour: Int = 4,
+    ): String {
         val out = StringBuilder(
-            "reviewed_at,character,character_id,grade,interval_days,elapsed_ms,task\n",
+            "reviewed_at,character,character_id,grade,interval_days,elapsed_ms,task,study_day\n",
         )
         file.cards.forEach { (id, card) ->
             val character = names[id].orEmpty().replace(",", " ")
@@ -647,7 +650,13 @@ class IosProgressStore(
                     .append(event.grade).append(',')
                     .append(event.intervalDays).append(',')
                     .append(event.elapsedMs).append(',')
-                    .append(event.task).append('\n')
+                    .append(event.task).append(',')
+                    .append(
+                        com.bassmd.bihua.settings.DayBoundary.date(
+                            event.atMs,
+                            dayStartHour,
+                        ),
+                    ).append('\n')
             }
         }
         return out.toString()

@@ -656,9 +656,9 @@ means. The number was explained only in Settings, and only in passing.
   day-detail sheet now scroll on short or large-text screens. The review
   secondary action meets 48 dp. The common iOS Settings screen now honours the
   pinyin-number and Hangul-romanisation settings and explains kana/Hanja.
-- Release Robo 19/19 on API 37; iOS targeted XCUITests (course, tone, tour,
-  course switch) pass. Final AAB `e6444563…`, `scripts/play-audit.sh` green at
-  versionCode 26, versionName 1.1.5.
+- Release Robo 19/19 on API 37; **all 83 iOS UI tests pass** on the iPhone 17
+  Pro. Final AAB `1a511d1b…`, `scripts/play-audit.sh` green at versionCode 26,
+  versionName 1.1.5.
 
 ## Post-session-save checks
 

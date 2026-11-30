@@ -1988,15 +1988,21 @@ class ProgressStore(private val context: Context) :
         }
 
     /** Every graded review as CSV, for a spreadsheet or a personal archive. */
-    suspend fun reviewCsv(names: Map<String, String> = emptyMap()): String = withContext(Dispatchers.IO) {
-        val out = StringBuilder("reviewed_at,character,character_id,grade,interval_days,elapsed_ms,task,reason\n")
+    suspend fun reviewCsv(
+        names: Map<String, String> = emptyMap(),
+        dayStartHour: Int = 4,
+    ): String = withContext(Dispatchers.IO) {
+        val out = StringBuilder(
+            "reviewed_at,character,character_id,grade,interval_days,elapsed_ms,task,reason,study_day\n",
+        )
         readableDatabase.rawQuery(
             "SELECT reviewed_at, character_id, grade, interval_days, elapsed_ms, task, reason " +
                 "FROM review_log WHERE reverted=0 ORDER BY reviewed_at",
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val at = java.time.Instant.ofEpochMilli(cursor.getLong(0)).toString()
+                val atMs = cursor.getLong(0)
+                val at = java.time.Instant.ofEpochMilli(atMs).toString()
                 val characterId = cursor.getString(1)
                 val character = names[characterId].orEmpty().replace(",", " ")
                 out.append(at).append(',')
@@ -2006,7 +2012,10 @@ class ProgressStore(private val context: Context) :
                     .append(cursor.getFloat(3)).append(',')
                     .append(cursor.getLong(4)).append(',')
                     .append(cursor.getString(5)).append(',')
-                    .append(cursor.getString(6).replace(",", " ")).append('\n')
+                    .append(cursor.getString(6).replace(",", " ")).append(',')
+                    .append(
+                        com.bassmd.bihua.settings.DayBoundary.date(atMs, dayStartHour),
+                    ).append('\n')
             }
         }
         out.toString()
