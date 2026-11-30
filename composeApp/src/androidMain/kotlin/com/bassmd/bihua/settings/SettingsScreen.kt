@@ -589,8 +589,8 @@ fun SettingsScreen(
                         ),
                     )
                     message = "SBD weights fitted. Held-out log loss " +
-                        "${"%.3f".format(result.baselineValidationLoss)} to " +
-                        "${"%.3f".format(result.fittedValidationLoss)}."
+                        "${String.format(java.util.Locale.US, "%.3f", result.baselineValidationLoss)} to " +
+                        "${String.format(java.util.Locale.US, "%.3f", result.fittedValidationLoss)}."
                 } else {
                     message = result.reason
                 }
@@ -643,8 +643,8 @@ fun SettingsScreen(
                         "Local fit, ${result.reviews} reviews",
                         profile,
                         note = "Personal weights saved. Held-out log loss " +
-                            "${"%.3f".format(result.baselineValidationLoss)} to " +
-                            "${"%.3f".format(result.fittedValidationLoss)}.",
+                            "${String.format(java.util.Locale.US, "%.3f", result.baselineValidationLoss)} to " +
+                            "${String.format(java.util.Locale.US, "%.3f", result.fittedValidationLoss)}.",
                     )
                 } else {
                     message = result.reason
@@ -2087,13 +2087,17 @@ fun SettingsScreen(
                                     }
                                 }
                                 if (!notificationsAllowed) {
-                                    "Scheduled for %02d:%02d, %s. Notifications are blocked.".format(
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "Scheduled for %02d:%02d, %s. Notifications are blocked.",
                                         settings.reminderHour,
                                         settings.reminderMinute,
                                         days,
                                     )
                                 } else {
-                                    "On at %02d:%02d, %s.".format(
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "On at %02d:%02d, %s.",
                                         settings.reminderHour,
                                         settings.reminderMinute,
                                         days,
@@ -2146,7 +2150,7 @@ fun SettingsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box {
                                     OutlinedButton(onClick = { reminderHourMenu = true }) {
-                                        Text("%02d".format(settings.reminderHour))
+                                        Text(String.format(java.util.Locale.US, "%02d", settings.reminderHour))
                                     }
                                     DropdownMenu(
                                         expanded = reminderHourMenu,
@@ -2154,7 +2158,7 @@ fun SettingsScreen(
                                     ) {
                                         (0..23).forEach { hour ->
                                             DropdownMenuItem(
-                                                text = { Text("%02d".format(hour)) },
+                                                text = { Text(String.format(java.util.Locale.US, "%02d", hour)) },
                                                 onClick = {
                                                     reminderHourMenu = false
                                                     val next = settings.copy(reminderHour = hour)
@@ -2172,7 +2176,7 @@ fun SettingsScreen(
                                 )
                                 Box {
                                     OutlinedButton(onClick = { reminderMinuteMenu = true }) {
-                                        Text("%02d".format(settings.reminderMinute))
+                                        Text(String.format(java.util.Locale.US, "%02d", settings.reminderMinute))
                                     }
                                     DropdownMenu(
                                         expanded = reminderMinuteMenu,
@@ -2186,7 +2190,7 @@ fun SettingsScreen(
                                         }
                                         minutes.forEach { minute ->
                                             DropdownMenuItem(
-                                                text = { Text("%02d".format(minute)) },
+                                                text = { Text(String.format(java.util.Locale.US, "%02d", minute)) },
                                                 onClick = {
                                                     reminderMinuteMenu = false
                                                     val next = settings.copy(reminderMinute = minute)
@@ -4144,7 +4148,7 @@ private fun BrushSlider(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = InkDark, modifier = Modifier.weight(1f))
             Text(
-                String.format("%.1f%s", local, suffix),
+                String.format(java.util.Locale.US, "%.1f%s", local, suffix),
                 style = MaterialTheme.typography.labelMedium,
                 color = InkSoft,
             )
@@ -4609,6 +4613,7 @@ private fun formatSyncTime(epochMs: Long): String =
     java.text.DateFormat.getDateTimeInstance(
         java.text.DateFormat.MEDIUM,
         java.text.DateFormat.SHORT,
+        java.util.Locale.ENGLISH,
     ).format(java.util.Date(epochMs))
 
 private fun formatDate(epochMs: Long): String =

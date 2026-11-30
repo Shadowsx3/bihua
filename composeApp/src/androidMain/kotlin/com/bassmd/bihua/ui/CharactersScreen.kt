@@ -1043,8 +1043,8 @@ private fun CharacterTile(
     // These are pure text transforms. Cache them per card so scrolling never
     // repeats tone/romanisation work for a tile that is already on screen.
     val pinyinNumbers = LocalPinyinNumbers.current
-    val reading = remember(entry.reading, entry.mode, pinyinNumbers) {
-        Pinyin.display(entry.reading, entry.mode, pinyinNumbers)
+    val reading = remember(entry.character, entry.reading, entry.mode, pinyinNumbers) {
+        displayCharacterReading(entry.character, entry.reading, entry.mode, pinyinNumbers)
     }
     val detail = remember(entry.level, entry.levelLabel, entry.status, showLevelLabel) {
         if (showLevelLabel) {
@@ -1226,7 +1226,7 @@ private fun CharacterDetail(
                 Text(entry.character, fontSize = 76.sp, color = InkDark)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        displayReading(entry.reading, entry.mode),
+                        displayCharacterReading(entry.character, entry.reading, entry.mode),
                         style = MaterialTheme.typography.titleMedium,
                         color = InkSoft,
                     )
@@ -1514,9 +1514,6 @@ private fun CharacterDetail(
                 Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
                 Spacer(Modifier.height(6.dp))
                 DetailRow("Level", entry.levelLabel.ifBlank { "—" })
-                com.bassmd.bihua.content.HangulLetters.name(entry.character)?.let {
-                    DetailRow("Letter name", it)
-                }
                 if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
                 entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
                 if (entry.readingAlt.isNotBlank()) DetailRow("Other reading", entry.readingAlt)
@@ -2241,10 +2238,12 @@ private fun DetailRow(label: String, value: String) {
 }
 
 
-private val reviewDateFormat = DateTimeFormatter.ofPattern("MMM d, HH:mm", java.util.Locale.ENGLISH)
-
 private fun reviewDate(atMs: Long): String =
-    Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()).format(reviewDateFormat)
+    java.text.DateFormat.getDateTimeInstance(
+        java.text.DateFormat.MEDIUM,
+        java.text.DateFormat.SHORT,
+        java.util.Locale.ENGLISH,
+    ).format(java.util.Date(atMs))
 
 private fun reviewGradeLabel(grade: Int): String = when (grade) {
     1 -> "Again"

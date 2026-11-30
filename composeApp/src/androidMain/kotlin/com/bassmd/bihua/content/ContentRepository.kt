@@ -475,13 +475,20 @@ class SqliteContentRepository(
                 while (cursor.moveToNext()) {
                     val mode = StudyMode.entries.firstOrNull { it.name == cursor.getString(cursor.getColumnIndexOrThrow("mode")) }
                         ?: continue
+                    val character = cursor.getString(cursor.getColumnIndexOrThrow("character"))
                     add(
                         CharacterEntry(
                             id = cursor.getString(cursor.getColumnIndexOrThrow("id")),
-                            character = cursor.getString(cursor.getColumnIndexOrThrow("character")),
-                            reading = cursor.getString(cursor.getColumnIndexOrThrow("reading")),
+                            character = character,
+                            reading = ReadingCorrections.reading(
+                                character,
+                                cursor.getString(cursor.getColumnIndexOrThrow("reading")),
+                            ),
                             readingAlt = cursor.getString(cursor.getColumnIndexOrThrow("reading_alt")),
-                            meaning = cursor.getString(cursor.getColumnIndexOrThrow("meaning")),
+                            meaning = ReadingCorrections.meaning(
+                                character,
+                                cursor.getString(cursor.getColumnIndexOrThrow("meaning")),
+                            ),
                             traditional = cursor.getString(cursor.getColumnIndexOrThrow("traditional")),
                             simplified = cursor.getString(cursor.getColumnIndexOrThrow("simplified")),
                             mode = mode,

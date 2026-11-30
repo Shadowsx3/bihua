@@ -25,6 +25,7 @@ object ReadingCheck {
         reading: String,
         input: String,
         character: String? = null,
+        readingAlt: String? = null,
     ): ReadingCheckResult {
         val letterName = if (mode == StudyMode.KOREAN) {
             HangulLetters.name(character.orEmpty())
@@ -33,7 +34,8 @@ object ReadingCheck {
         }
         val answers = buildList {
             addAll(
-                reading.split('/', ',', ';')
+                listOfNotNull(reading, readingAlt)
+                    .flatMap { it.split('/', ',', ';') }
                     .map { it.trim().trim('.', '-') }
                     .filter { it.isNotEmpty() },
             )
@@ -73,7 +75,7 @@ object ReadingCheck {
         if (typed.isEmpty()) return ReadingCheckResult(false, false, answers.first())
         return when (mode) {
             StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL -> checkChinese(answers, typed)
-            StudyMode.JAPANESE -> checkJapanese(answers, typed)
+            StudyMode.JAPANESE -> checkJapanese(answers, typed, character)
             StudyMode.KOREAN -> checkKorean(answers, typed)
         }
     }
@@ -100,10 +102,22 @@ object ReadingCheck {
         }
     }
 
-    private fun checkJapanese(answers: List<String>, typed: String): ReadingCheckResult {
-        val kana = Romaji.normalise(Romaji.toHiragana(typed))
+    private fun checkJapanese(
+        answers: List<String>,
+        typed: String,
+        character: String?,
+    ): ReadingCheckResult {
+        val typedRomaji = Romaji.normalise(typed)
+        val typedKana = Romaji.normalise(Romaji.toHiragana(typed))
+        // Kana cards store romaji in `reading`, so comparing the typed kana
+        // with the romaji answer rejects every valid kana card. Compare the
+        // card's own kana as well, and keep the romaji comparison for kanji.
+        val cardKana = character
+            ?.let { Romaji.normalise(Romaji.toHiragana(it)) }
+            ?.takeIf { it.isNotBlank() }
         val normalised = answers.map { Romaji.normalise(it) }
-        val correct = normalised.any { it == kana }
+        val correct = (cardKana != null && typedKana == cardKana) ||
+            normalised.any { it == typedRomaji || it == typedKana }
         return ReadingCheckResult(correct, false, answers.first())
     }
 

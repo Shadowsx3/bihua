@@ -49,6 +49,7 @@ Paste these into App access / review notes:
 | `INTERNET` | ML Kit model download; local Wi-Fi sync | No |
 | `ACCESS_NETWORK_STATE` | Choose the Wi-Fi sync path and report offline state | No |
 | `POST_NOTIFICATIONS` | Optional study reminder, off by default | Runtime permission |
+| `ACCESS_LOCAL_NETWORK` | Optional same-Wi-Fi sync; requested only when Sync opens on Android 17+ | Runtime permission |
 | `WAKE_LOCK` | WorkManager runs the one-shot reminder | Normal |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager survives a reboot | Normal |
 | `FOREGROUND_SERVICE` | Transitive WorkManager declaration; the reminder worker is a short one-shot job and does not start a long-running foreground service | Normal |
@@ -132,18 +133,16 @@ Bihua server. Google ML Kit is the only off-device processor.
 
 ## Store listing
 
-- Release notes (1.1.2): “Today and Week ahead widgets, All time and a year
-  heatmap in Progress, recent mistakes and recently learned that follow the
-  selected range, a report composer that keeps crash files on your phone until
-  you send, and a splash that no longer jumps. Landscape phones use the
-  two-page Home and Practice layouts, and the spell quest, its draw screen, and
-  the grimoire use their wide spreads.”
+- Release notes (1.1.4): “Fixed the guided tour spotlight and card on small
+  and landscape screens. Added tone and script guides for pinyin, kana, kanji,
+  Hangul, and Hanja. Hangul letters are read by name, so ㅇ is 이응. The
+  interface stays left-to-right on Arabic and other RTL phones. Kept the 1.1.3
+  crash and restore fixes.”
 - Title, short description, full description, and screenshots match the
-  current build. Do not claim features that are not in 1.1.2.
-- The screenshot set is in `store/play-assets/ready-1.1.2/` (local, gitignored):
-  eight phone cards, six captioned 7-inch and six captioned 10-inch tablet
-  cards, seven fold cards, the feature graphic, and the icon. Progress and the
-  report composer appear on phone, tablet, and fold.
+  current build. Do not claim features that are not in 1.1.4.
+- The screenshot set is in `store/play-assets/ready-1.1.2/` (local, gitignored).
+  Recapture the Settings, Course, and lesson shots for 1.1.5 before upload; the
+  tone/script guides and Hangul letter names are new UI.
 - The signed test APK on the landing page is for testers, not the Play build.
 - Upload the AAB to an internal testing track first, install from Play, and run
   the release smoke. Promote only after that smoke passes.

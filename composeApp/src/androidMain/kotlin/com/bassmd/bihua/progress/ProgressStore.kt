@@ -288,12 +288,39 @@ class ProgressStore(private val context: Context) :
     /** Closes the database and copies the current file for a sync package. */
     suspend fun exportTo(target: java.io.File) = withContext(Dispatchers.IO) {
         // VACUUM INTO creates a consistent snapshot without closing the live
-        // helper. Copying after close() could race a query from the Home state.
+        // helper. Android 10 ships SQLite 3.22, which predates VACUUM INTO
+        // (3.27); fall back to closing and copying the checkpointed file.
         if (target.exists()) target.delete()
         target.parentFile?.mkdirs()
-        val path = target.absolutePath.replace("'", "''")
-        writableDatabase.execSQL("VACUUM INTO '$path'")
+        if (sqliteVersion() >= 3_027_000) {
+            val path = target.absolutePath.replace("'", "''")
+            writableDatabase.execSQL("VACUUM INTO '$path'")
+        } else {
+            synchronized(IMPORT_SWAP_LOCK) {
+                close()
+                try {
+                    val source = context.getDatabasePath(DB_NAME)
+                    source.copyTo(target, overwrite = true)
+                    if (target.length() == 0L) {
+                        throw java.io.IOException("The progress copy is empty.")
+                    }
+                } finally {
+                    // The next query reopens the helper lazily.
+                }
+            }
+        }
     }
+
+    private fun sqliteVersion(): Int = runCatching {
+        readableDatabase.rawQuery("select sqlite_version()", null).use { cursor ->
+            if (!cursor.moveToFirst()) return@use 0
+            val parts = cursor.getString(0).split('.')
+            val major = parts.getOrNull(0)?.toIntOrNull() ?: 0
+            val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+            val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+            major * 1_000_000 + minor * 1_000 + patch
+        }
+    }.getOrDefault(0)
 
     /**
      * Replaces the local database with a verified sync package.
@@ -1670,11 +1697,26 @@ class ProgressStore(private val context: Context) :
             val cardColumns = db.rawQuery("PRAGMA table_info(card)", null).use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
             }
+            val reviewColumns = db.rawQuery("PRAGMA table_info(review_log)", null).use { cursor ->
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
+            }
+            // Every supported version has these base columns. A truncated or
+            // hand-edited file that only has the table names would pass the
+            // old check, then fail after the swap when the indexes are built.
+            val cardBase = setOf(
+                "id", "character_id", "glyph_group_id", "mode", "s_long",
+                "s_short", "difficulty", "due_at", "last_review_at", "reps",
+                "lapses", "introduced_at", "known_dots", "last_grade",
+            )
+            val reviewBase = setOf(
+                "id", "card_id", "character_id", "reviewed_at", "grade",
+                "interval_days", "s_long", "s_short", "difficulty", "reverted",
+            )
             require(
-                "id" in cardColumns && "s_long" in cardColumns &&
-                    "due_at" in cardColumns && "known_dots" in cardColumns,
+                cardBase.all { it in cardColumns } &&
+                    reviewBase.all { it in reviewColumns },
             ) {
-                "This progress file is missing card data."
+                "This progress file is missing core card or review data."
             }
             if (db.version >= 9) {
                 require("word_practice" in tables) {

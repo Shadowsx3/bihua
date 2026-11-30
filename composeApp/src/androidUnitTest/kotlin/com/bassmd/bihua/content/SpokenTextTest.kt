@@ -13,6 +13,12 @@ class SpokenTextTest {
     }
 
     @Test
+    fun hangulSyllablesAndWordsAreSpokenAsHangul() {
+        assertEquals("가", SpokenText.reading("가", "ga", StudyMode.KOREAN))
+        assertEquals("가방", SpokenText.word("가방", "gabang", StudyMode.KOREAN))
+    }
+
+    @Test
     fun hanjaKeepsTheReadingWhereTheScreenAlreadyUsedIt() {
         assertEquals("오", SpokenText.reading("五", "오", StudyMode.KOREAN))
     }

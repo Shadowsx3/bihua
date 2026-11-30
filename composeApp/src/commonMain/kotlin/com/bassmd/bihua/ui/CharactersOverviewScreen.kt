@@ -671,7 +671,12 @@ private fun CharacterCard(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val reading = Pinyin.display(entry.reading, entry.mode, numbers = false)
+    val reading = displayCharacterReading(
+        entry.character,
+        entry.reading,
+        entry.mode,
+        LocalPinyinNumbers.current,
+    )
     val known = entry.status == StudyStatus.KNOWN
     // Grouped grids hide the level label, but a completed card must still say
     // so in the spoken label as well as showing the check or status dot.
@@ -787,7 +792,12 @@ fun CharacterDetailOverviewScreen(
     onCopyText: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val reading = Pinyin.display(entry.reading, entry.mode, numbers = false)
+    val reading = displayCharacterReading(
+        entry.character,
+        entry.reading,
+        entry.mode,
+        LocalPinyinNumbers.current,
+    )
     var noteDraft by remember(entry.id, note) { mutableStateOf(note) }
     var editingNote by remember(entry.id) { mutableStateOf(false) }
     var showMnemonic by remember(entry.id) { mutableStateOf(false) }
@@ -1058,9 +1068,6 @@ fun CharacterDetailOverviewScreen(
                     Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
                     Spacer(Modifier.height(6.dp))
                     DetailRow("Level", entry.levelLabel.ifBlank { "Level ${entry.level}" })
-                    com.bassmd.bihua.content.HangulLetters.name(entry.character)?.let {
-                        DetailRow("Letter name", it)
-                    }
                     if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
                     entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
                     if (meta != null) {
@@ -1161,7 +1168,7 @@ fun CharacterDetailOverviewScreen(
                                         ) {
                                             Text(member.character, fontSize = 26.sp, color = InkDark)
                                             Text(
-                                                Pinyin.display(member.reading, member.mode, numbers = false),
+                                                Pinyin.display(member.reading, member.mode, numbers = LocalPinyinNumbers.current),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = InkSoft,
                                             )
@@ -1405,9 +1412,9 @@ private fun CharacterStatusBlock(
             CopyMenuButton(
                 choices = listOf(
                     CopyChoice("Copy character", ClipboardText.character(entry)),
-                    CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = false)),
+                    CopyChoice("Copy reading", ClipboardText.reading(entry, numbers = LocalPinyinNumbers.current)),
                     CopyChoice("Copy meaning", ClipboardText.meaning(entry)),
-                    CopyChoice("Copy all", ClipboardText.card(entry, numbers = false)),
+                    CopyChoice("Copy all", ClipboardText.card(entry, numbers = LocalPinyinNumbers.current)),
                 ),
                 onCopy = onCopyText,
             )

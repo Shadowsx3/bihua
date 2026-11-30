@@ -103,6 +103,8 @@ Answer the IARC questions honestly.
 - Internet and network state: model downloads and local sync.
 - POST_NOTIFICATIONS: requested only when the learner turns on study reminders.
   Reminders are off by default.
+- ACCESS_LOCAL_NETWORK: requested only when the learner opens Sync on
+  Android 17+; it is used for same-Wi-Fi device pairing.
 - No location, camera, microphone, contacts, SMS, call log, external storage,
   advertising ID, or billing.
 - WAKE_LOCK, RECEIVE_BOOT_COMPLETED, and FOREGROUND_SERVICE are transitive
@@ -132,11 +134,11 @@ Answer the IARC questions honestly.
 Upload 3 to 8. The required shapes are 1:1, 4:3, and 10:16. Use the current
 `store/play-assets/final-1.1.2/` set. The Mnemonic palace is intentionally not shown.
 
-## 1.1.2 values
+## 1.1.4 values
 
-- Version name: 1.1.2
-- Version code: 23
-- Release notes: `store/release-notes-1.1.2.txt` (`<en-US>` block)
+- Version name: 1.1.4
+- Version code: 25
+- Release notes: `store/release-notes-1.1.4.txt` (`<en-US>` block)
 - AAB: rebuild the signed bundle from the final tree before upload.
 - Do not reuse the older hash after a new build. Record the final AAB and APK
   SHA-256 values in `store/play-assets/README.md` and

@@ -14,7 +14,11 @@ object SpokenText {
     fun reading(character: String, reading: String, mode: StudyMode): String =
         if (mode == StudyMode.KOREAN) {
             HangulLetters.name(character)
-                ?: reading.substringBefore('/').trim().ifBlank { character }
+                ?: if (isHangulSyllable(character)) {
+                    character
+                } else {
+                    reading.substringBefore('/').trim().ifBlank { character }
+                }
         } else {
             character
         }
@@ -31,8 +35,15 @@ object SpokenText {
     fun word(word: String, reading: String, mode: StudyMode): String =
         if (mode == StudyMode.KOREAN) {
             HangulLetters.name(word)
-                ?: reading.substringBefore('/').trim().ifBlank { word }
+                ?: if (word.any { it in '\uAC00'..'\uD7A3' }) {
+                    word
+                } else {
+                    reading.substringBefore('/').trim().ifBlank { word }
+                }
         } else {
             word
         }
+
+    private fun isHangulSyllable(text: String): Boolean =
+        text.length == 1 && text[0] in '\uAC00'..'\uD7A3'
 }

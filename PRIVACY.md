@@ -31,12 +31,14 @@ sync instead.
 
 ### iOS
 
-App data is written to the app's Application Support directory and excluded
-from iCloud backup, so the promise above holds on iOS too. `UIFileSharingEnabled`
-is false, so the app's data is not browsable in the Files app. Bihua has no
-CloudKit, iCloud sync, push, or sign-in. The iOS app has no home-screen
-or lock-screen widgets. A backup leaves the app only when the
-learner chooses Export and picks a destination in the system file picker.
+Progress is written to the app's Application Support directory and excluded
+from iCloud backup. Preferences and profile choices are stored in
+`NSUserDefaults` and may be included in the device's normal iCloud/iTunes
+backup; they contain no review history. `UIFileSharingEnabled` is false, so the
+app's data is not browsable in the Files app. Bihua has no CloudKit, iCloud
+sync, push, or sign-in. The iOS app has no home-screen or lock-screen widgets.
+A backup leaves the app only when the learner chooses Export and picks a
+destination in the system file picker.
 
 Data remains on the device until the learner deletes it in the app, removes the
 relevant item, or uninstalls the app.

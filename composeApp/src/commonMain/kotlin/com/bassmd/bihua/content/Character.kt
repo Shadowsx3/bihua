@@ -87,6 +87,7 @@ data class CharacterEntry(
         glyphGroupId = glyphGroupId,
         character = character,
         reading = reading,
+        readingAlt = readingAlt,
         meaning = meaning,
         levelLabel = levelLabel,
         strokeCount = strokeCount,

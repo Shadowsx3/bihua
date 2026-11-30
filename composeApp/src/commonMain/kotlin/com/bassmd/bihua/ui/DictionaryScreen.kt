@@ -376,7 +376,11 @@ private fun DictionaryLanding(
     onRecent: (WordPracticeEntry) -> Unit,
     onPickCharacter: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
         if (recent.isNotEmpty()) {
             Text(
                 "Recently practised",

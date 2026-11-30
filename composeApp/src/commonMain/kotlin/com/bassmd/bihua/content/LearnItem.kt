@@ -11,6 +11,8 @@ data class LearnItem(
     val glyphGroupId: String = id,
     val character: String,
     val reading: String,
+    /** Alternate dictionary reading, accepted in checks but not shown as primary. */
+    val readingAlt: String = "",
     val meaning: String,
     val levelLabel: String = "",
     val strokeCount: Int = 0,

@@ -36,7 +36,7 @@ export/import. Widgets, local sync, foldables, and crash attachment are absent.
 |---|---|---|
 | Privacy policy URL | `https://shadowsx3.github.io/bihua/privacy.html` | `PRIVACY.md`, `docs/privacy.html` (deploy `docs/` before upload) |
 | Data safety | No developer collection. Android ML Kit diagnostics declared, collected, not shared; encryption yes; deletion by Start over/uninstall | `store/PLAY-CONSOLE-POLICY.md` |
-| Permissions | Internet, network state, notifications, WorkManager declarations only; no camera/mic/location/photos/contacts/all files/exact alarm/ad ID | `make compliance`, `make play-audit` |
+| Permissions | Internet, network state, notifications, Android 17+ same-Wi-Fi local network, WorkManager declarations; no camera/mic/location/photos/contacts/all files/exact alarm/ad ID | `make compliance`, `make play-audit` |
 | Ads | No ads, no ad ID | Manifest, listing |
 | Families | Not directed to children; 13+ | Listing, policy |
 | Account deletion | No account | Policy |
@@ -69,7 +69,7 @@ in the same release.
 | Export compliance | Standard HTTPS only | `Info.plist` |
 | IAP / login | None | Listing |
 | Account deletion | Not applicable | Checklist |
-| DSA trader | Decision pending; EU storefronts may be omitted for 1.0 | Checklist |
+| DSA trader | Yes — trader; see `docs/dsa-trader.md` and the App Store Connect record | Checklist |
 | HIG | Native tab bar/navigation, Dynamic Type, VoiceOver, Reduce Motion, safe areas, keyboard, system sheets | P3/P6 design checklist |
 | Model download disclosure | Optional reader, size named, app usable offline | Shared notice in P4/P5 |
 | TestFlight | Signed build on real iPhone and iPad; account renewed through Nov 2027 | Device runs |

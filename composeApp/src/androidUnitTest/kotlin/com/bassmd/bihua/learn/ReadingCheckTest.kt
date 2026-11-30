@@ -58,6 +58,14 @@ class ReadingCheckTest {
     }
 
     @Test
+    fun kanaAcceptsTheShownRomajiAndTheKana() {
+        assertTrue(ReadingCheck.check(StudyMode.JAPANESE, "a", "a", "あ").correct)
+        assertTrue(ReadingCheck.check(StudyMode.JAPANESE, "a", "あ", "あ").correct)
+        assertTrue(ReadingCheck.check(StudyMode.JAPANESE, "shi", "し", "し").correct)
+        assertFalse(ReadingCheck.check(StudyMode.JAPANESE, "a", "i", "あ").correct)
+    }
+
+    @Test
     fun koreanAcceptsRomanisedEum() {
         assertTrue(ReadingCheck.check(StudyMode.KOREAN, "사", "sa").correct)
         assertTrue(ReadingCheck.check(StudyMode.KOREAN, "학교", "hakgyo").correct)
@@ -73,6 +81,12 @@ class ReadingCheckTest {
         assertTrue(ReadingCheck.check(StudyMode.KOREAN, "-", "이응", "ㅇ").correct)
         assertTrue(ReadingCheck.check(StudyMode.KOREAN, "-", "ieung", "ㅇ").correct)
         assertFalse(ReadingCheck.check(StudyMode.KOREAN, "g", "nieun", "ㄱ").correct)
+    }
+
+    @Test
+    fun koreanHanjaAlternateReadingIsAccepted() {
+        assertTrue(ReadingCheck.check(StudyMode.KOREAN, "거", "차", "車", "차").correct)
+        assertTrue(ReadingCheck.check(StudyMode.KOREAN, "륙", "육", "六", "육").correct)
     }
 
     @Test

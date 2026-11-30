@@ -207,9 +207,9 @@ class IosContentRepository {
             CharacterEntry(
                 id = entry.id,
                 character = entry.character,
-                reading = entry.reading,
+                reading = ReadingCorrections.reading(entry.character, entry.reading),
                 readingAlt = entry.readingAlt,
-                meaning = entry.meaning,
+                meaning = ReadingCorrections.meaning(entry.character, entry.meaning),
                 traditional = entry.traditional,
                 simplified = entry.simplified,
                 mode = mode,

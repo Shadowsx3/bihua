@@ -113,8 +113,10 @@ import com.bassmd.bihua.ui.StudyListsOverviewScreen
 import com.bassmd.bihua.ui.components.StudyToolsSheet
 import com.bassmd.bihua.platform.IosFileImport
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.bassmd.bihua.ui.AcknowledgementsScreen
 import com.bassmd.bihua.ui.LicenceDocument
 import com.bassmd.bihua.ui.SettingsActions
@@ -607,7 +609,7 @@ fun IosRouteScreen(
     if (routeId == "worksheet") {
         val loaded = decorated
         if (loaded == null) {
-            Themed(settings.themeMode) { Loading() }
+            Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) { Loading() }
         } else {
             IosWorksheetScreen(
                 mode = mode,
@@ -622,7 +624,7 @@ fun IosRouteScreen(
     }
 
     if (routeId == "report") {
-        Themed(settings.themeMode, maxWidth = 760.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 760.dp) {
             val info = Services.current.info
             val facts = remember(info.versionName, info.versionCode, mode.name) {
                 ReportFacts(
@@ -713,7 +715,7 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("compare/") == true) {
         val id = routeId.removePrefix("compare/")
-        Themed(settings.themeMode, maxWidth = 1200.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1200.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
             if (entry == null) {
                 Loading()
@@ -756,7 +758,7 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("stroke/") == true) {
         val id = routeId.removePrefix("stroke/")
-        Themed(settings.themeMode, maxWidth = 760.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 760.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
             var guideFinished by androidx.compose.runtime.remember(entry?.id) {
                 androidx.compose.runtime.mutableStateOf(false)
@@ -783,7 +785,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "lists") {
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             val loaded = decorated
             if (loaded == null) {
                 Loading()
@@ -848,7 +850,7 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("list/") == true) {
         val id = routeId.removePrefix("list/")
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             val list = IosDesk.studyLists.find(id)
             val loaded = decorated
             if (list == null || loaded == null) {
@@ -891,7 +893,7 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("practice/") == true) {
         val id = routeId.removePrefix("practice/")
-        Themed(settings.themeMode, maxWidth = 1100.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1100.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
             if (entry == null) {
                 Loading()
@@ -923,7 +925,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "paper-list") {
-        Themed(settings.themeMode, maxWidth = 900.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entries = IosDesk.pendingPaperEntries
             if (entries.isEmpty()) {
                 Loading()
@@ -945,7 +947,7 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("paper/") == true) {
         val id = routeId.removePrefix("paper/")
-        Themed(settings.themeMode, maxWidth = 900.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
             if (entry == null) {
                 Loading()
@@ -963,7 +965,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "drill-list") {
-        Themed(settings.themeMode, maxWidth = 900.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entries = IosDesk.pendingDrillEntries
             if (entries.isEmpty()) {
                 Loading()
@@ -992,7 +994,7 @@ fun IosRouteScreen(
     }
     if (routeId?.startsWith("drill/") == true) {
         val id = routeId.removePrefix("drill/")
-        Themed(settings.themeMode, maxWidth = 900.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
             if (entry == null) {
                 Loading()
@@ -1017,7 +1019,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "word-practice") {
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             val queue = IosDesk.pendingWords
                 ?: IosDesk.pendingWord?.let { listOf(it) }
             val loaded = characters
@@ -1091,7 +1093,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "dictionary") {
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             val loaded = decorated
             if (loaded == null) {
                 if (contentError != null) {
@@ -1145,7 +1147,7 @@ fun IosRouteScreen(
         return
     }
     if (routeId == "review") {
-        Themed(settings.themeMode, maxWidth = 1400.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1400.dp) {
             val loaded = characters
             if (loaded == null) {
                 if (contentError != null) {
@@ -1480,7 +1482,7 @@ fun IosRouteScreen(
     }
 
     if (routeId == "mnemonic") {
-        Themed(settings.themeMode, maxWidth = 1100.dp) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1100.dp) {
             val revision = IosDesk.progress.revision
             val loaded = decorated.orEmpty()
             val pages = remember(revision, mode.name) {
@@ -1544,7 +1546,7 @@ fun IosRouteScreen(
 
     if (routeId?.startsWith("character/") == true) {
         val id = routeId.removePrefix("character/")
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             val entry = decorated?.firstOrNull { it.id == id }
             when {
                 decorated == null -> Loading()
@@ -1562,7 +1564,7 @@ fun IosRouteScreen(
     }
 
     if (route == IosRoute.HOME && !settings.onboarded) {
-        Themed(settings.themeMode) {
+        Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             IosOnboardingScreen(
                 settings = settings,
                 profile = profile,
@@ -1591,7 +1593,7 @@ fun IosRouteScreen(
         val loaded = decorated
         val raw = characters
         if (loaded == null || raw == null) {
-            Themed(settings.themeMode) {
+            Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
                 if (contentError != null) {
                     ContentFailureState(contentError, retryContent)
                 } else {
@@ -1649,7 +1651,7 @@ fun IosRouteScreen(
                     ContentFailureBanner(contentError, retryContent)
                 }
                 Box(Modifier.weight(1f)) {
-                    Themed(settings.themeMode, maxWidth = 1100.dp) {
+                    Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1100.dp) {
                 com.bassmd.bihua.ui.HomeScreen(
                     profile = profile,
                     mode = mode,
@@ -1838,7 +1840,7 @@ fun IosRouteScreen(
         IosRoute.CHARACTERS, IosRoute.PROGRESS -> 1000.dp
         else -> 900.dp
     }
-    Themed(settings.themeMode, maxWidth = tabMaxWidth) {
+    Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = tabMaxWidth) {
         val loaded = decorated
         val raw = characters
         if (loaded == null && route != IosRoute.SETTINGS) {
@@ -2181,42 +2183,56 @@ fun IosRouteScreen(
                     },
                     onOpenAcknowledgements = { showAcknowledgements = true },
                     onStartOver = { IosDesk.progress.resetLearning() },
-                    onExportBackup = { scope, report ->
-                        val stamp = today.toString()
-                        val name = when (scope) {
-                            SettingsBackupScope.EVERYTHING -> "bihua-backup-$stamp.json"
-                            SettingsBackupScope.SETTINGS -> "bihua-settings-$stamp.json"
-                            SettingsBackupScope.PROGRESS -> "bihua-progress-$stamp.json"
-                        }
-                        val text = when (scope) {
-                            SettingsBackupScope.EVERYTHING -> IosDesk.store.exportBackup(
-                                progressJson = IosDesk.progress.exportJson(),
-                                exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
-                                studyLists = IosDesk.studyLists.lists,
-                                activeStudyListId = IosDesk.studyLists.activeId,
-                            )
-                            SettingsBackupScope.SETTINGS -> IosDesk.store.exportBackup(
-                                progressJson = "",
-                                exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
-                                studyLists = IosDesk.studyLists.lists,
-                                activeStudyListId = IosDesk.studyLists.activeId,
-                            )
-                            SettingsBackupScope.PROGRESS -> IosDesk.progress.exportJson()
-                        }
-                        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                            onShareFile("${Services.current.files.filesDir}/$name")
-                            report("Backup ready. Choose where to save it in the share sheet.")
-                        } else {
-                            report("Could not write the backup file.")
+                    onExportBackup = { backupScope, report ->
+                        scope.launch {
+                            val stamp = today.toString()
+                            val name = when (backupScope) {
+                                SettingsBackupScope.EVERYTHING -> "bihua-backup-$stamp.json"
+                                SettingsBackupScope.SETTINGS -> "bihua-settings-$stamp.json"
+                                SettingsBackupScope.PROGRESS -> "bihua-progress-$stamp.json"
+                            }
+                            val text = withContext(Dispatchers.Default) {
+                                when (backupScope) {
+                                    SettingsBackupScope.EVERYTHING -> IosDesk.store.exportBackup(
+                                        progressJson = IosDesk.progress.exportJson(),
+                                        exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                                        studyLists = IosDesk.studyLists.lists,
+                                        activeStudyListId = IosDesk.studyLists.activeId,
+                                    )
+                                    SettingsBackupScope.SETTINGS -> IosDesk.store.exportBackup(
+                                        progressJson = "",
+                                        exportedAtEpochMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                                        studyLists = IosDesk.studyLists.lists,
+                                        activeStudyListId = IosDesk.studyLists.activeId,
+                                    )
+                                    SettingsBackupScope.PROGRESS -> IosDesk.progress.exportJson()
+                                }
+                            }
+                            val written = withContext(Dispatchers.Default) {
+                                Services.current.files.writeBytes(name, text.encodeToByteArray())
+                            }
+                            if (written) {
+                                onShareFile("${Services.current.files.filesDir}/$name")
+                                report("Backup ready. Choose where to save it in the share sheet.")
+                            } else {
+                                report("Could not write the backup file.")
+                            }
                         }
                     },
                     onImportBackup = { report ->
                         report("Choose a Bihua backup file.")
                         com.bassmd.bihua.platform.IosFileImport.pending = { path ->
-                            if (path == null) {
-                                report("No backup chosen.")
-                            } else {
-                                report(importBackupFile(path) ?: "That file is not a Bihua backup.")
+                            scope.launch {
+                                val message = if (path == null) {
+                                    "No backup chosen."
+                                } else {
+                                    withContext(Dispatchers.Default) {
+                                        importBackupFile(path)
+                                    } ?: "That file is not a Bihua backup."
+                                }
+                                report(message)
+                                IosDesk.tourRequest += 1
+                                onSelectTab(IosRoute.HOME.id)
                             }
                         }
                         onRequestFilePicker()
@@ -2697,12 +2713,14 @@ private fun IosCharacterDetailPage(
 private fun Themed(
     themeMode: ThemeMode,
     maxWidth: androidx.compose.ui.unit.Dp = 900.dp,
+    pinyinNumbers: Boolean = false,
+    romanization: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     BihuaTheme(themeMode = themeMode) {
         CompositionLocalProvider(
-            LocalPinyinNumbers provides false,
-            LocalHangulRomanization provides true,
+            LocalPinyinNumbers provides pinyinNumbers,
+            LocalHangulRomanization provides romanization,
         ) {
             BihuaBackground(decorated = true) {
                 Box(

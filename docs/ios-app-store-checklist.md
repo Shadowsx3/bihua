@@ -1,9 +1,10 @@
 # iOS App Store checklist
 
-Status: **submitted for App Review on 28 November 2026** — version 1.0, build 5,
-review submission `641800e4-28f5-40e6-859b-6fff8e4f9cf5`, state
-`WAITING_FOR_REVIEW`, manual release. This is the list of questions App Store
-Connect and App Review ask, the answer Bihua gives, and where the proof lives.
+Status: **1.0 approved**. Version 1.0.1, build 6 is prepared for the next
+submission and has not been uploaded while the one-week patch batch is being
+finished. The 1.0 submission was `641800e4-28f5-40e6-859b-6fff8e4f9cf5`.
+This is the list of questions App Store Connect and App Review ask, the answer
+Bihua gives, and where the proof lives.
 
 Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 (never committed; `store/` is private).
@@ -19,7 +20,7 @@ Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 | Price | Free, no in-app purchase, no subscription, no donation link | App Store Connect |
 | Copyright | © 2026 Jose Manuel Buslon | `NSHumanReadableCopyright` |
 | Bundle id | `com.bassmd.bihua` | Xcode target |
-| Version / build | 1.0 / 5 | App Store Connect |
+| Version / build | 1.0.1 / 6 | `iosApp/project.yml`, App Store Connect |
 | Devices | iPhone and iPad, universal, all orientations | `TARGETED_DEVICE_FAMILY=1,2` |
 | Minimum iOS | 18.0 | deployment target |
 | Release | Manual — goes live only when the owner releases it | App Store Connect |
@@ -59,7 +60,7 @@ Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 | Tracking domains | None | manifest |
 | Privacy manifest | Shipped at `iosApp/Bihua/PrivacyInfo.xcprivacy`; Google pods ship their own | build bundle |
 | Required-reason APIs | User defaults (`CA92.1`), file timestamps (`C617.1`), disk space (`E174.1`), system boot time (`35F9.1`) | manifest |
-| iCloud backup | App data is written outside iCloud backup and `UIFileSharingEnabled=false` | Info.plist |
+| iCloud backup | Progress is outside iCloud backup; preferences may be included in the device backup. `UIFileSharingEnabled=false` | Info.plist, `PRIVACY.md` |
 
 ## Encryption and export compliance
 

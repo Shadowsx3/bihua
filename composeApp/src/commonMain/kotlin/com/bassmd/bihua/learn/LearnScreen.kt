@@ -1652,20 +1652,13 @@ private fun IntroCharacter(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    com.bassmd.bihua.ui.displayReading(item.reading, mode),
+                    com.bassmd.bihua.ui.displayCharacterReading(item.character, item.reading, mode),
                     style = MaterialTheme.typography.headlineSmall,
                     color = InkSoft,
                 )
                 com.bassmd.bihua.ui.hangulRomanization(item.reading, mode)?.let { roman ->
                     Text(
                         roman,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = InkSoft,
-                    )
-                }
-                com.bassmd.bihua.content.HangulLetters.name(item.character)?.let { name ->
-                    Text(
-                        name,
                         style = MaterialTheme.typography.labelMedium,
                         color = InkSoft,
                     )
@@ -2966,7 +2959,7 @@ private fun PronunciationReview(
         // A completed romaja answer uses the real reading, so variant spellings
         // such as kim for 김 preview the right Hangul. Partial input gets the
         // generic composition.
-        if (ReadingCheck.check(mode, item.reading, input, item.character).correct) {
+        if (ReadingCheck.check(mode, item.reading, input, item.character, item.readingAlt).correct) {
             com.bassmd.bihua.content.HangulLetters.name(item.character)
                 ?: com.bassmd.bihua.content.Pinyin.display(item.reading, mode, pinyinNumbers)
         } else {
@@ -2996,7 +2989,7 @@ private fun PronunciationReview(
     fun check() {
         if (input.isBlank()) return
         com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
-        result = ReadingCheck.check(mode, item.reading, input, item.character)
+        result = ReadingCheck.check(mode, item.reading, input, item.character, item.readingAlt)
             .copy(expected = expected)
         revealed = false
         keyboard?.hide()

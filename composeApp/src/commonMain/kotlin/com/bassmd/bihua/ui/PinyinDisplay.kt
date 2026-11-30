@@ -23,3 +23,24 @@ fun hangulRomanization(reading: String, mode: StudyMode): String? {
 @Composable
 fun displayReading(reading: String, mode: StudyMode): String =
     Pinyin.display(reading, mode, LocalPinyinNumbers.current)
+
+/**
+ * A Hangul letter is shown by its name (ㅇ → 이응); a syllable or Hanja keeps
+ * its normal reading.
+ */
+@Composable
+fun displayCharacterReading(character: String, reading: String, mode: StudyMode): String =
+    displayCharacterReading(character, reading, mode, LocalPinyinNumbers.current)
+
+fun displayCharacterReading(
+    character: String,
+    reading: String,
+    mode: StudyMode,
+    numbers: Boolean,
+): String =
+    if (mode == StudyMode.KOREAN) {
+        com.bassmd.bihua.content.HangulLetters.name(character)
+            ?: Pinyin.display(reading, mode, numbers)
+    } else {
+        Pinyin.display(reading, mode, numbers)
+    }
