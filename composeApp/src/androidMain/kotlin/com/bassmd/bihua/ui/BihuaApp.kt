@@ -2212,13 +2212,7 @@ fun BihuaApp(
                 .appStatusBarsPadding()
                 // The full-screen quest owns the screen and the accessibility
                 // tree; do not leave Home controls focusable behind it.
-                .then(
-                    if (showQuest || showTour) {
-                        Modifier.clearAndSetSemantics { }
-                    } else {
-                        Modifier
-                    },
-                )
+                .then(if (showQuest) Modifier.clearAndSetSemantics { } else Modifier)
         ) {
             val fold = LocalFoldState.current
             val book = fold == FoldState.BOOK && maxWidth >= 700.dp

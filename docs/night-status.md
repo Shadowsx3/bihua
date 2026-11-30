@@ -548,8 +548,8 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 - Android 17 (API 37) emulator: installed 1.1.3 (versionCode 24), opened
   Settings → Data → Sync, granted the new `ACCESS_LOCAL_NETWORK` prompt, and
   generated a real pairing code. `scripts/smoke.sh` is green on the same build.
-- Patch versions: iOS **1.0.1 (6)**, Android **1.1.4 (25)**. Build 5 in review
-  and 1.1.3 (24) in closed testing are unchanged.
+- Patch versions: iOS **1.0.1 (6)**, Android **1.1.5 (26)**. 1.1.4 (25) is in
+  closed testing; 1.1.3 (24) is unchanged. The 1.0 App Store build is approved.
 - Still before upload: rebuild the signed AAB from this commit and record its
   hash; recapture the Settings store screenshot with the new privacy copy;
   confirm Play’s Data safety/IARC answers and the 12-tester/14-day window.
@@ -632,6 +632,33 @@ means. The number was explained only in Settings, and only in passing.
   character”). The 1.1.3 behaviour is intact.
 - Final signed AAB: `30ea47f8…`; `scripts/play-audit.sh` passes at
   versionCode 25, versionName 1.1.4.
+
+## Android 1.1.5 — 30 Nov
+
+- 1.1.4 (25) is frozen in closed testing. 1.1.5 (26) is the next batch.
+- Hangul letters now show their names on the grid, the character header, and
+  the lesson intro: ㄱ is 기역, ㅇ is 이응, ㅗ is 오. The pronunciation check
+  accepts the name, its romanisation, or the letter. The audio already used
+  the name in 1.1.4; this makes the screen and quiz match.
+- Japanese kana cards now accept the romaji shown on the card and the kana
+  itself. Before, every kana card rejected both because the answer was compared
+  in the wrong script.
+- Korean Hanja alternate readings are accepted (`車` 거/차, `六` 륙/육, `北`
+  배/북). `readingAlt` now travels into `LearnItem` and `ReadingCheck`.
+- Corrected the known polyphonic Chinese cards whose reading and gloss belonged
+  to different pronunciations: 得, 只, 地, 觉, 佛, 茄, 著.
+- Android 10 backup/export falls back to a checkpointed file copy when SQLite
+  is older than 3.27 (no `VACUUM INTO`). Import validation now requires the
+  complete base card and review columns before swapping the live database.
+- iOS backup export/import JSON, ZIP, and file work runs on a background
+  dispatcher; the completion report returns to the main thread.
+- Onboarding Welcome/Pace, session complete, dictionary landing, and the
+  day-detail sheet now scroll on short or large-text screens. The review
+  secondary action meets 48 dp. The common iOS Settings screen now honours the
+  pinyin-number and Hangul-romanisation settings and explains kana/Hanja.
+- Release Robo 19/19 on API 37; iOS targeted XCUITests (course, tone, tour,
+  course switch) pass. Final AAB `e6444563…`, `scripts/play-audit.sh` green at
+  versionCode 26, versionName 1.1.5.
 
 ## Post-session-save checks
 

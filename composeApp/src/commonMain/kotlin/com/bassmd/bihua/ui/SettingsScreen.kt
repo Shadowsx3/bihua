@@ -1704,6 +1704,11 @@ private fun StudySection(
                     checked = settings.includeKatakana,
                     onCheckedChange = { onSettingsChange(settings.copy(includeKatakana = it)) },
                 )
+                Text(
+                    "Kana are their own syllabaries. Turn both off to focus on kanji.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
+                )
             }
             if (settings.studyMode == StudyMode.KOREAN) {
                 ToggleRow(
@@ -1719,6 +1724,11 @@ private fun StudySection(
                     onCheckedChange = {
                         onSettingsChange(settings.copy(showHangulRomanization = it))
                     },
+                )
+                Text(
+                    "Hanja stay in the queue. Turn off Hangul to focus on characters.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = InkSoft,
                 )
             }
             Text("Story hints", style = MaterialTheme.typography.titleSmall, color = InkDark)
@@ -2502,31 +2512,35 @@ private fun DisplaySection(
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text("Readings", style = MaterialTheme.typography.titleSmall, color = InkDark)
-            Text(
-                "Shown on cards and cues. Printed sheets always use tone marks.",
-                style = MaterialTheme.typography.bodySmall,
-                color = InkSoft,
-            )
-            ChipRow {
-                FilterChip(
-                    selected = !settings.pinyinNumbers,
-                    onClick = { onSettingsChange(settings.copy(pinyinNumbers = false)) },
-                    label = { Text("Tone marks") },
-                    shape = CircleShape,
+            if (settings.studyMode == StudyMode.SIMPLIFIED ||
+                settings.studyMode == StudyMode.TRADITIONAL
+            ) {
+                Spacer(Modifier.height(10.dp))
+                Text("Chinese readings", style = MaterialTheme.typography.titleSmall, color = InkDark)
+                Text(
+                    "Shown on Chinese cards and cues. Printed sheets always use tone marks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
                 )
-                FilterChip(
-                    selected = settings.pinyinNumbers,
-                    onClick = { onSettingsChange(settings.copy(pinyinNumbers = true)) },
-                    label = { Text("Numbers") },
-                    shape = CircleShape,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            ToneGuideLink(onClick = { showToneGuide = true })
-            if (showToneGuide) {
-                ToneGuideDialog(onDismiss = { showToneGuide = false })
+                ChipRow {
+                    FilterChip(
+                        selected = !settings.pinyinNumbers,
+                        onClick = { onSettingsChange(settings.copy(pinyinNumbers = false)) },
+                        label = { Text("Tone marks") },
+                        shape = CircleShape,
+                    )
+                    FilterChip(
+                        selected = settings.pinyinNumbers,
+                        onClick = { onSettingsChange(settings.copy(pinyinNumbers = true)) },
+                        label = { Text("Numbers") },
+                        shape = CircleShape,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                ToneGuideLink(onClick = { showToneGuide = true })
+                if (showToneGuide) {
+                    ToneGuideDialog(onDismiss = { showToneGuide = false })
+                }
             }
         }
     }

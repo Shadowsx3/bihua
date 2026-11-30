@@ -1,23 +1,24 @@
-# Play Console upload — Bihua 1.1.4 (versionCode 25)
+# Play Console upload — Bihua 1.1.5 (versionCode 26)
 
 The AAB is uploaded by hand. The artifact below was rebuilt from the patch
-commit on 30 November 2026 and passed `scripts/play-audit.sh` (versionCode 25,
-target 37, arm64-only, upload-key signed). It adds the numbered-pinyin tone
-guide, the course/script guides, the guided-tour inset fix, Korean Hanja speech
-by their Hangul names, and LTR handling for non-Latin phone languages.
-1.1.3 (24) is already in the closed test; do not upload it again.
+commit on 30 November 2026 and passed `scripts/play-audit.sh` (versionCode 26,
+target 37, arm64-only, upload-key signed). It adds Hangul letter names on the
+card and in the quiz, fixes Japanese kana checks and Korean Hanja alternate
+readings, corrects the known polyphonic Chinese cards, makes the onboarding and
+review panels scroll, and moves iOS backup work off the main thread.
+1.1.4 (25) is already in the closed test; do not upload it again.
 
 ## Artifact
 
-- AAB: `store/play-assets/final-1.1.4/bihua-1.1.4.aab`
+- AAB: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
 - AAB SHA-256:
-  `30ea47f8e98905e1db7e76ea024b77d7f3e6ef48d02d0463c12348ffdac70f92`
+  `e64445638f4f445367e75e7c0238bc61ee8ae64bd6ae452f7ec5a3498b327177`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports
   “jar verified”)
-- Release name: `1.1.4 closed test`
-- Release notes: `store/release-notes-1.1.4.txt` (`<en-US>` block)
+- Release name: `1.1.5 closed test`
+- Release notes: `store/release-notes-1.1.5.txt` (`<en-US>` block)
 - Screenshots/assets: reuse the `store/play-assets/ready-1.1.2/` gallery; the
   patch does not change the store-visible screens. Update the Settings caption
   only if you recapture it.
@@ -28,7 +29,7 @@ uploaded: its AAB is target 36 and predates the word-practice fix.
 
 ## Upload order
 
-Upload the AAB from `store/play-assets/final-1.1.4/`. Upload images from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
+Upload the AAB from `store/play-assets/final-1.1.5/`. Upload images from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
 gallery order**; the first image becomes the cover.
 
 ### 1-phone (7, 1080 × 1920)
@@ -64,7 +65,7 @@ counts and rejects any alpha channel.
 
 ## Release notes to paste
 
-Use the `<en-US>` block in `store/release-notes-1.1.4.txt`.
+Use the `<en-US>` block in `store/release-notes-1.1.5.txt`.
 
 ## After upload
 

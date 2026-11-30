@@ -1,19 +1,19 @@
 # Play Store submission
 
-This is the working checklist for the 1.1.4 upload (1.1.3 is in closed testing). It records what the app
+This is the working checklist for the 1.1.5 upload (1.1.4 is in closed testing). It records what the app
 actually does so the Play Console answers stay honest. Update it with the
 release checklist whenever the manifest, SDKs, or data flows change.
 
 ## Build identity
 
 - Package: `com.bassmd.bihua`
-- Version: `1.1.4` (`versionCode 25`)
+- Version: `1.1.5` (`versionCode 26`)
 - Min SDK: 29 (Android 10)
 - Target SDK: 37
 - ABI: `arm64-v8a` only; Play accepts a 64-bit-only app.
 - Signed with the local release key (`keystore.properties`), never committed.
-- Upload artifact: `store/play-assets/final-1.1.4/bihua-1.1.4.aab`
-  (SHA-256 `30ea47f8…`)
+- Upload artifact: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
+  (SHA-256 `e6444563…`)
 - Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `e6edfeb5…`)
 - Privacy policy: `https://shadowsx3.github.io/bihua/privacy.html`
 - Support: the GitHub repository and its issue tracker.
@@ -133,13 +133,15 @@ Bihua server. Google ML Kit is the only off-device processor.
 
 ## Store listing
 
-- Release notes (1.1.4): “Fixed the guided tour spotlight and card on small
-  and landscape screens. Added tone and script guides for pinyin, kana, kanji,
-  Hangul, and Hanja. Hangul letters are read by name, so ㅇ is 이응. The
-  interface stays left-to-right on Arabic and other RTL phones. Kept the 1.1.3
-  crash and restore fixes.”
+- Release notes (1.1.5): “Hangul letter names now show on the card and are
+  accepted in the quiz. Fixed Japanese kana pronunciation checks rejecting
+  correct answers. Korean Hanja alternate readings are accepted, and
+  polyphonic Chinese cards match their gloss. Onboarding, session-complete,
+  dictionary, and day-detail screens scroll on short or large-text phones.
+  Backup export now works on Android 10, and iOS backup work runs off the main
+  thread. Kept the 1.1.4 tour, tone/script guides, and locale fixes.”
 - Title, short description, full description, and screenshots match the
-  current build. Do not claim features that are not in 1.1.4.
+  current build. Do not claim features that are not in 1.1.5.
 - The screenshot set is in `store/play-assets/ready-1.1.2/` (local, gitignored).
   Recapture the Settings, Course, and lesson shots for 1.1.5 before upload; the
   tone/script guides and Hangul letter names are new UI.
@@ -149,7 +151,7 @@ Bihua server. Google ML Kit is the only off-device processor.
 
 ## Policy checks before upload
 
-- [x] Target SDK 37 and versionCode 25.
+- [x] Target SDK 37 and versionCode 26.
 - [ ] `make check`, `make lint`, and the release journeys are green, including `offline-first-run`.
 - [ ] AAB is signed and the Play upload certificate matches the upload key.
 - [ ] No debug build, `android:debuggable`, test-only flag, or debug signing in
