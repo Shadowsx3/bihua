@@ -3450,6 +3450,7 @@ private fun DonePanel(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -3811,10 +3812,10 @@ private fun ActionRow(
             shape = CircleShape,
             color = Butter.copy(alpha = 0.22f),
             border = BorderStroke(1.dp, Butter.copy(alpha = 0.38f)),
-            modifier = Modifier.height(if (dense) 38.dp else 46.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
         ) {
             Box(
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier.padding(horizontal = if (dense) 10.dp else 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -3830,7 +3831,7 @@ private fun ActionRow(
             modifier = Modifier.weight(1f),
             enabled = primaryEnabled,
             accent = accent,
-            compact = dense,
+            compact = false,
         )
     }
 }

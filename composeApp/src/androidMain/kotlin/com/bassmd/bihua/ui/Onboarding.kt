@@ -348,7 +348,13 @@ fun OnboardingScreen(
 private fun WelcomePage() {
     val context = LocalContext.current
     val hasPen = remember(context) { hasStylus(context) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         InkMascot(size = 120.dp, withBrush = true)
         Spacer(Modifier.height(18.dp))
         Text(
@@ -550,7 +556,13 @@ private fun PacePage(mode: StudyMode, goal: Int, onPick: (Int) -> Unit) {
         DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
     }
     var projection by remember { mutableStateOf(Projection.CHARACTERS) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         Text(
             "How many new characters a day?",
             style = MaterialTheme.typography.headlineMedium,
