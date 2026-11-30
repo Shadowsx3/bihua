@@ -3,23 +3,35 @@ package com.bassmd.bihua.content
 /**
  * The best text to hand to a TTS engine.
  *
- * Korean engines read Hangul reliably but often mispronounce a Hanja glyph, so
- * Korean speech always uses the Hangul reading (the eum). That is the Hanja's
- * Korean name: 五 is spoken as 오, not as the glyph. Chinese and Japanese
- * engines expect the character itself.
+ * A Hangul letter is always spoken by its name: ㅇ is 이응, ㄱ is 기역. For a
+ * Hanja or a Hangul syllable, the call site keeps the choice it made before:
+ * [reading] uses the reading where the screen already did, [glyph] uses the
+ * character where it already did. That keeps the 1.1.3 Hanja behaviour intact.
  */
 object SpokenText {
 
-    fun character(character: String, reading: String, mode: StudyMode): String =
+    /** Hangul letter name, else the reading (used by lessons and character detail). */
+    fun reading(character: String, reading: String, mode: StudyMode): String =
         if (mode == StudyMode.KOREAN) {
-            reading.substringBefore('/').trim().ifBlank { character }
+            HangulLetters.name(character)
+                ?: reading.substringBefore('/').trim().ifBlank { character }
         } else {
             character
         }
 
+    /** Hangul letter name, else the character itself (used where the glyph was spoken). */
+    fun glyph(character: String, mode: StudyMode): String =
+        if (mode == StudyMode.KOREAN) {
+            HangulLetters.name(character) ?: character
+        } else {
+            character
+        }
+
+    /** Hangul letter name, else the word reading. */
     fun word(word: String, reading: String, mode: StudyMode): String =
         if (mode == StudyMode.KOREAN) {
-            reading.substringBefore('/').trim().ifBlank { word }
+            HangulLetters.name(word)
+                ?: reading.substringBefore('/').trim().ifBlank { word }
         } else {
             word
         }

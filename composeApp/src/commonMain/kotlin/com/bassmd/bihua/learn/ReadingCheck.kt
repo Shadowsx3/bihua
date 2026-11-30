@@ -1,6 +1,7 @@
 package com.bassmd.bihua.learn
 
 import com.bassmd.bihua.content.Hangul
+import com.bassmd.bihua.content.HangulLetters
 import com.bassmd.bihua.content.Pinyin
 import com.bassmd.bihua.content.Romaji
 import com.bassmd.bihua.content.StudyMode
@@ -19,18 +20,54 @@ data class ReadingCheckResult(
  */
 object ReadingCheck {
 
-    fun check(mode: StudyMode, reading: String, input: String): ReadingCheckResult {
-        val answers = reading.split('/', ',', ';')
-            .map { it.trim().trim('.', '-') }
-            .filter { it.isNotEmpty() }
+    fun check(
+        mode: StudyMode,
+        reading: String,
+        input: String,
+        character: String? = null,
+    ): ReadingCheckResult {
+        val letterName = if (mode == StudyMode.KOREAN) {
+            HangulLetters.name(character.orEmpty())
+        } else {
+            null
+        }
+        val answers = buildList {
+            addAll(
+                reading.split('/', ',', ';')
+                    .map { it.trim().trim('.', '-') }
+                    .filter { it.isNotEmpty() },
+            )
+            if (letterName != null) {
+                add(letterName)
+                add(Hangul.romanise(letterName))
+            }
+        }
         val typed = input.trim()
+        if (mode == StudyMode.KOREAN && reading.trim() == "-") {
+            // ㅇ is a silent initial; its name is the useful answer.
+            val raw = reading.trim()
+            val normalized = typed.lowercase().replace(" ", "")
+            val accepted = normalized in setOf("ㅇ", "ng", "ieung", "-") ||
+                letterName != null && (
+                    normalized == letterName ||
+                        normalized == Hangul.romanise(letterName)
+                    )
+            return ReadingCheckResult(accepted, false, raw)
+        }
         if (answers.isEmpty()) {
             // Korean ㅇ ships with the reading "-" (a silent/ng initial).
             // Accept the natural answers instead of calling first() on an
             // empty list during the live preview or Check.
             val raw = reading.trim()
+            val normalized = typed.lowercase().replace(" ", "")
             val accepted = mode == StudyMode.KOREAN && raw == "-" &&
-                typed.lowercase().replace(" ", "") in setOf("ㅇ", "ng", "ieung", "-")
+                (
+                    normalized in setOf("ㅇ", "ng", "ieung", "-") ||
+                        letterName != null && (
+                            normalized == letterName ||
+                                normalized == Hangul.romanise(letterName)
+                            )
+                    )
             return ReadingCheckResult(accepted, false, raw.ifBlank { "?" })
         }
         if (typed.isEmpty()) return ReadingCheckResult(false, false, answers.first())

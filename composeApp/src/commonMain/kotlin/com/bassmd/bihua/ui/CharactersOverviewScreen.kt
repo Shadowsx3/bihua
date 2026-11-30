@@ -1058,6 +1058,9 @@ fun CharacterDetailOverviewScreen(
                     Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
                     Spacer(Modifier.height(6.dp))
                     DetailRow("Level", entry.levelLabel.ifBlank { "Level ${entry.level}" })
+                    com.bassmd.bihua.content.HangulLetters.name(entry.character)?.let {
+                        DetailRow("Letter name", it)
+                    }
                     if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
                     entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
                     if (meta != null) {

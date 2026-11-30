@@ -67,6 +67,15 @@ class ReadingCheckTest {
     }
 
     @Test
+    fun koreanLetterNamesAreAccepted() {
+        assertTrue(ReadingCheck.check(StudyMode.KOREAN, "g", "기역", "ㄱ").correct)
+        assertTrue(ReadingCheck.check(StudyMode.KOREAN, "g", "giyeok", "ㄱ").correct)
+        assertTrue(ReadingCheck.check(StudyMode.KOREAN, "-", "이응", "ㅇ").correct)
+        assertTrue(ReadingCheck.check(StudyMode.KOREAN, "-", "ieung", "ㅇ").correct)
+        assertFalse(ReadingCheck.check(StudyMode.KOREAN, "g", "nieun", "ㄱ").correct)
+    }
+
+    @Test
     fun romanisationComposesHangulForAPreview() {
         assertEquals("산", Hangul.fromRevisedRomanization("san"))
         assertEquals("한국", Hangul.fromRevisedRomanization("hanguk"))

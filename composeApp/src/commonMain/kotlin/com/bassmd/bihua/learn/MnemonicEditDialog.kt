@@ -519,7 +519,7 @@ internal data class MnemonicLabels(
 internal fun mnemonicLabels(mode: StudyMode): MnemonicLabels = when (mode) {
     StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL -> MnemonicLabels(
         "Initial", "Final", "Tone",
-        "Initial = a person. Final = a place. Tone = an action.",
+        "Initial: opening sound. Final: the rest. Tone: pitch. Story: person, place, action.",
     )
     StudyMode.JAPANESE -> MnemonicLabels(
         "Reading note", "Kanji part", "On / kun",

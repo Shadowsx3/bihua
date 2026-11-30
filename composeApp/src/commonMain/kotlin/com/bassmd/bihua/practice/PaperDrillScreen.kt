@@ -188,9 +188,8 @@ fun PaperDrillScreen(
                         IconButton(
                             onClick = {
                                 onSpeak(
-                                    com.bassmd.bihua.content.SpokenText.character(
+                                    com.bassmd.bihua.content.SpokenText.glyph(
                                         entry.character,
-                                        entry.reading,
                                         entry.mode,
                                     ),
                                 )

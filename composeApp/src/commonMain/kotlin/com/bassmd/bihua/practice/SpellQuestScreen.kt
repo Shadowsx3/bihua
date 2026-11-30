@@ -1473,9 +1473,8 @@ private fun SpellQuestContent(
                 detectedFamily = if (preview != null) castFamily else null,
                 onHeard = {
                     onSpeak(
-                        com.bassmd.bihua.content.SpokenText.character(
+                        com.bassmd.bihua.content.SpokenText.glyph(
                             scene.spell.character,
-                            scene.spell.reading,
                             mode,
                         ),
                     )

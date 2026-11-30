@@ -1,24 +1,23 @@
-# Play Console upload — Bihua 1.1.3 (versionCode 24)
+# Play Console upload — Bihua 1.1.4 (versionCode 25)
 
 The AAB is uploaded by hand. The artifact below was rebuilt from the patch
-commit on 30 November 2026 and passed `scripts/play-audit.sh` (versionCode 24,
+commit on 30 November 2026 and passed `scripts/play-audit.sh` (versionCode 25,
 target 37, arm64-only, upload-key signed). It adds the numbered-pinyin tone
 guide, the course/script guides, the guided-tour inset fix, Korean Hanja speech
-through the Hangul reading, and LTR handling for non-Latin phone languages. Do
-not upload the 28 November 1.1.2 AAB; it predates the patch fixes and reuses
-versionCode 23.
+by their Hangul names, and LTR handling for non-Latin phone languages.
+1.1.3 (24) is already in the closed test; do not upload it again.
 
 ## Artifact
 
-- AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
+- AAB: `store/play-assets/final-1.1.4/bihua-1.1.4.aab`
 - AAB SHA-256:
-  `8acd525112dea28f5c5fca61e7bdd3cc935bd76f3016b927fdee88950085f581`
+  `30ea47f8e98905e1db7e76ea024b77d7f3e6ef48d02d0463c12348ffdac70f92`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports
   “jar verified”)
-- Release name: `1.1.3 closed test`
-- Release notes: `store/release-notes-1.1.3.txt` (`<en-US>` block)
+- Release name: `1.1.4 closed test`
+- Release notes: `store/release-notes-1.1.4.txt` (`<en-US>` block)
 - Screenshots/assets: reuse the `store/play-assets/ready-1.1.2/` gallery; the
   patch does not change the store-visible screens. Update the Settings caption
   only if you recapture it.
@@ -29,7 +28,7 @@ uploaded: its AAB is target 36 and predates the word-practice fix.
 
 ## Upload order
 
-Upload the AAB from `store/play-assets/final-1.1.3/`. Upload images from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
+Upload the AAB from `store/play-assets/final-1.1.4/`. Upload images from `store/play-assets/ready-1.1.2/`. The **filename prefix is the
 gallery order**; the first image becomes the cover.
 
 ### 1-phone (7, 1080 × 1920)
@@ -65,7 +64,7 @@ counts and rejects any alpha channel.
 
 ## Release notes to paste
 
-Use the `<en-US>` block in `store/release-notes-1.1.2.txt`.
+Use the `<en-US>` block in `store/release-notes-1.1.4.txt`.
 
 ## After upload
 

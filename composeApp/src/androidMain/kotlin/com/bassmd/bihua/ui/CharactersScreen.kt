@@ -1234,7 +1234,7 @@ private fun CharacterDetail(
                         IconButton(
                             onClick = {
                                 onSpeak(
-                                    com.bassmd.bihua.content.SpokenText.character(
+                                    com.bassmd.bihua.content.SpokenText.reading(
                                         entry.character,
                                         entry.reading,
                                         entry.mode,
@@ -1514,6 +1514,9 @@ private fun CharacterDetail(
                 Text("Details", style = MaterialTheme.typography.titleMedium, color = InkDark)
                 Spacer(Modifier.height(6.dp))
                 DetailRow("Level", entry.levelLabel.ifBlank { "—" })
+                com.bassmd.bihua.content.HangulLetters.name(entry.character)?.let {
+                    DetailRow("Letter name", it)
+                }
                 if (entry.strokeCount > 0) DetailRow("Strokes", "${entry.strokeCount}")
                 entry.frequency?.let { DetailRow("Frequency rank", "#$it") }
                 if (entry.readingAlt.isNotBlank()) DetailRow("Other reading", entry.readingAlt)

@@ -1663,6 +1663,13 @@ private fun IntroCharacter(
                         color = InkSoft,
                     )
                 }
+                com.bassmd.bihua.content.HangulLetters.name(item.character)?.let { name ->
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = InkSoft,
+                    )
+                }
             }
             if (speechEnabled) {
                 IconButton(onClick = { onSpeak(spokenText(item, mode)) }) {
@@ -2283,7 +2290,7 @@ private fun RevealAnswer(
 
 /** Korean TTS reads Hangul more reliably than Hanja; other scripts speak the character. */
 private fun spokenText(item: LearnItem, mode: StudyMode): String =
-    com.bassmd.bihua.content.SpokenText.character(item.character, item.reading, mode)
+    com.bassmd.bihua.content.SpokenText.reading(item.character, item.reading, mode)
 
 @Composable
 private fun GradeChoices(
@@ -2675,9 +2682,8 @@ private fun MeaningReview(
                             TextButton(
                                 onClick = {
                                     onSpeak(
-                                        com.bassmd.bihua.content.SpokenText.character(
+                                        com.bassmd.bihua.content.SpokenText.glyph(
                                             item.character,
-                                            item.reading,
                                             mode,
                                         ),
                                     )
@@ -2930,7 +2936,10 @@ private fun PronunciationReview(
     var revealed by remember(item.id, round) { mutableStateOf(false) }
     // Typing is pinyin entry, so its canonical hint is always numbered
     // (ni3hao3). The display setting changes cards and cues, not the answer.
-    val expected = com.bassmd.bihua.content.Pinyin.display(item.reading, mode, true)
+    // A Hangul letter is answered by its name, not by the sound it makes.
+    val letterName = com.bassmd.bihua.content.HangulLetters.name(item.character)
+    val expected = letterName
+        ?: com.bassmd.bihua.content.Pinyin.display(item.reading, mode, true)
     val markedExpected = remember(item.reading, mode) {
         if (mode == StudyMode.SIMPLIFIED || mode == StudyMode.TRADITIONAL) {
             com.bassmd.bihua.content.Pinyin.display(item.reading, mode, false)
@@ -2940,8 +2949,14 @@ private fun PronunciationReview(
     }
     // Kana and Hangul entries often describe themselves with their reading
     // ("hiragana for a", "syllable ga"). Never display that answer here.
-    val safeMeaning = remember(item.meaning, expected) {
-        ReadingPrivacy.maskMeaning(item.meaning, expected)
+    val safeMeaning = remember(item.meaning, expected, letterName) {
+        if (letterName != null) {
+            // The meaning of a letter card is its name ("consonant ieung").
+            // Do not print the answer above the input.
+            "Hangul letter"
+        } else {
+            ReadingPrivacy.maskMeaning(item.meaning, expected)
+        }
     }
     val hangulPreview = if (
         mode == StudyMode.KOREAN &&
@@ -2951,8 +2966,9 @@ private fun PronunciationReview(
         // A completed romaja answer uses the real reading, so variant spellings
         // such as kim for 김 preview the right Hangul. Partial input gets the
         // generic composition.
-        if (ReadingCheck.check(mode, item.reading, input).correct) {
-            com.bassmd.bihua.content.Pinyin.display(item.reading, mode, pinyinNumbers)
+        if (ReadingCheck.check(mode, item.reading, input, item.character).correct) {
+            com.bassmd.bihua.content.HangulLetters.name(item.character)
+                ?: com.bassmd.bihua.content.Pinyin.display(item.reading, mode, pinyinNumbers)
         } else {
             Hangul.fromRevisedRomanization(input)
         }
@@ -2980,7 +2996,7 @@ private fun PronunciationReview(
     fun check() {
         if (input.isBlank()) return
         com.bassmd.bihua.audio.AppSound.play(com.bassmd.bihua.audio.QuestSound.CHECK)
-        result = ReadingCheck.check(mode, item.reading, input)
+        result = ReadingCheck.check(mode, item.reading, input, item.character)
             .copy(expected = expected)
         revealed = false
         keyboard?.hide()

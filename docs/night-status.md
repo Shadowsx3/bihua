@@ -548,8 +548,8 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 - Android 17 (API 37) emulator: installed 1.1.3 (versionCode 24), opened
   Settings → Data → Sync, granted the new `ACCESS_LOCAL_NETWORK` prompt, and
   generated a real pairing code. `scripts/smoke.sh` is green on the same build.
-- Patch versions: iOS **1.0.1 (6)**, Android **1.1.3 (24)**. Build 5 in review
-  and 1.1.2 in closed testing are unchanged.
+- Patch versions: iOS **1.0.1 (6)**, Android **1.1.4 (25)**. Build 5 in review
+  and 1.1.3 (24) in closed testing are unchanged.
 - Still before upload: rebuild the signed AAB from this commit and record its
   hash; recapture the Settings store screenshot with the new privacy copy;
   confirm Play’s Data safety/IARC answers and the 12-tester/14-day window.
@@ -602,10 +602,11 @@ means. The number was explained only in Settings, and only in passing.
 - Added a `CoursePrimer` before the first card and in Settings → Course:
   pinyin, tones, HSK, kana, kanji, Hangul, Hanja, romaji/romaja, and on/kun.
   The full `ScriptGuideDialog` is linked from onboarding, Course, and Help.
-- Korean speech now always sends the Hangul reading (the eum) to TTS, never a
-  Hanja glyph: 五 is spoken as 오. Centralised in `SpokenText` and used by
-  lessons, reviews, dictionary, word practice, paper drills, spell quest, and
-  character cards. Unit-tested.
+- Hangul letters are spoken by name: ㅇ is 이응, ㄱ is 기역, ㅗ is 오. The
+  forty names live in `HangulLetters`; `SpokenText` uses them before any sound
+  reading. Hanja speech was deliberately left where each screen already had it
+  (reading in lessons and character detail, glyph in paper drills, spell quest,
+  and the “Hear the character” button). Unit-tested.
 - The app forces LTR and declares `supportsRtl=false`; the interface is
   English and has no reviewed RTL layout. Dates and onboarding counts use
   English formatting, and Chinese pinyin entry requests an ASCII keyboard.
@@ -615,7 +616,22 @@ means. The number was explained only in Settings, and only in passing.
 - iOS shares `CoursePrimer`, `ScriptGuideDialog`, `SpokenText`, and the LTR
   theme. XCUITests pass for the course primer, script guide, tone guide, and
   tour start.
-- Final signed AAB: `8acd5251…`; `scripts/play-audit.sh` passes.
+- 1.1.3 signed AAB: `8acd5251…`; `scripts/play-audit.sh` passes.
+
+## Android 1.1.4 — 30 Nov
+
+- 1.1.3 (24) is already in the closed test. This is the next upload:
+  **1.1.4 (25)**; do not upload 1.1.3 again.
+- Hangul letters are now spoken and displayed by name: ㅇ is 이응, ㄱ is
+  기역, ㅗ is 오. `HangulLetters` holds all forty names; `SpokenText` uses
+  them before any sound reading; the letter card and Details show the name;
+  the pronunciation check accepts the name and its romanisation.
+- The Hanja speech change was reverted. Hanja keeps the reading where the
+  screen already used it (lessons, character detail) and the glyph where the
+  screen already spoke the character (paper drills, spell quest, “Hear the
+  character”). The 1.1.3 behaviour is intact.
+- Final signed AAB: `30ea47f8…`; `scripts/play-audit.sh` passes at
+  versionCode 25, versionName 1.1.4.
 
 ## Post-session-save checks
 
