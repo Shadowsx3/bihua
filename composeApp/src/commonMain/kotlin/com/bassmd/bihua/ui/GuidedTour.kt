@@ -412,10 +412,12 @@ fun GuidedTourOverlay(
         }
     }
 
-    PlatformBackHandler(enabled = true) {
+    val goBack: () -> Unit = {
         if (stepIndex > 0) onBack() else onClose()
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    PlatformBackHandler(enabled = true, onBack = goBack)
+    TourWindow(onBack = goBack) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             val gapPx = with(density) { 12.dp.toPx() }
             val navPx = with(density) { 32.dp.toPx() }
             val statusPx = with(density) { 24.dp.toPx() }
@@ -822,6 +824,7 @@ fun GuidedTourOverlay(
                     count = 28,
                 )
             }
+        }
     }
 }
 

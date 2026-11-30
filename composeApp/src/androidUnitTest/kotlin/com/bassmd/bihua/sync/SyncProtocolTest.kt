@@ -31,6 +31,39 @@ class SyncProtocolTest {
     }
 
     @Test
+    fun aWrongCodeDoesNotReadOrAllocateTheBody() {
+        val raw = (
+            "POST /sync?code=wrong HTTP/1.1\r\n" +
+                "Content-Length: 3\r\n\r\n" +
+                "abc"
+            ).toByteArray()
+        val request = readSyncRequest(ByteArrayInputStream(raw), "ABCDEFGHJK")
+        assertTrue(request.body.isEmpty())
+    }
+
+    @Test
+    fun refusesAnOversizedHeaderLine() {
+        val raw = (
+            "GET /sync?code=abcde-fghjk HTTP/1.1\r\n" +
+                "X-Padding: " + "a".repeat(9_000) + "\r\n\r\n"
+            ).toByteArray()
+        assertThrows(java.io.IOException::class.java) {
+            readSyncRequest(ByteArrayInputStream(raw), "ABCDEFGHJK")
+        }
+    }
+
+    @Test
+    fun refusesAnOversizedBody() {
+        val raw = (
+            "POST /sync?code=abcde-fghjk HTTP/1.1\r\n" +
+                "Content-Length: 999999999\r\n\r\n"
+            ).toByteArray()
+        assertThrows(java.io.IOException::class.java) {
+            readSyncRequest(ByteArrayInputStream(raw), "ABCDEFGHJK")
+        }
+    }
+
+    @Test
     fun readsThePairingCodeFromARequestLine() {
         assertEquals(
             "ABCDEFGHJK",

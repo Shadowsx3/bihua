@@ -3,10 +3,12 @@ package com.bassmd.bihua.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,10 +70,14 @@ fun StudyCalendarCard(
 ) {
     if (days.isEmpty()) return
     val practiced = days.count { it.reviewed + it.learned > 0 }
-    SoftCard(modifier.fillMaxWidth()) {
-        Column {
+    // The grid uses its own inset: seven columns of 48 dp need the full phone
+    // width minus a small gutter, not the 18 dp text inset.
+    SoftCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+        Column(Modifier.padding(vertical = 18.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -93,7 +100,9 @@ fun StudyCalendarCard(
                 Spacer(Modifier.height(10.dp))
                 val weekStart = today.minus((today.dayOfWeek.isoDayNumber % 7), DateTimeUnit.DAY)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     repeat(7) { index ->
@@ -128,36 +137,25 @@ fun StudyCalendarCard(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Your first practice day will fill this calendar.",
+                    modifier = Modifier.padding(horizontal = 18.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = InkSoft,
                 )
             } else {
                 Spacer(Modifier.height(12.dp))
                 if (days.size > YEAR_VIEW_DAYS) {
-                    YearHeatmap(days = days, today = today, onDayClick = onDayClick)
+                    YearHeatmap(
+                        days = days,
+                        today = today,
+                        onDayClick = onDayClick,
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                    )
                 } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        // Match the grid's gaps and centring, or the initials
-                        // sit at the left edge of each column instead of over
-                        // the days.
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
-                            Text(
-                                label,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = InkSoft,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
                     CalendarGrid(days = days, today = today, onDayClick = onDayClick)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Tap any day to see what you wrote.",
+                        modifier = Modifier.padding(horizontal = 18.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
                     )
@@ -179,47 +177,98 @@ private fun CalendarGrid(
     val cells: List<DayActivity?> = List(leading) { null } + days
     val padded = cells + List((7 - cells.size % 7) % 7) { null }
     val rows = padded.chunked(7)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        rows.forEach { week ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                week.forEach { day ->
-                    if (day == null) {
-                        Spacer(Modifier.weight(1f))
+    val gap = 2.dp
+    // A day is a 48 dp target. The card keeps a 6 dp gutter so seven columns
+    // still fit a 360 dp phone; narrower windows scroll instead of shrinking
+    // the target below the accessibility minimum.
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp),
+    ) {
+        val cell = maxWidth / 7 - gap * 6 / 7
+        val fits = cell >= 48.dp
+        val width = if (fits) cell else 48.dp
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (fits) {
+                        Modifier
                     } else {
-                        val wrote = day.reviewed + day.learned > 0
-                        val color = if (wrote) {
-                            rainbow[(day.date.toEpochDays().toInt() and Int.MAX_VALUE) % rainbow.size]
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .background(color.copy(alpha = if (wrote) 0.88f else 0.45f), RoundedCornerShape(8.dp))
-                                .then(
-                                    if (day.date == today) {
-                                        Modifier.border(2.dp, InkDark, RoundedCornerShape(8.dp))
+                        Modifier.horizontalScroll(rememberScrollState())
+                    },
+                ),
+        ) {
+            Column(Modifier.width(width * 7 + gap * 6)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
+                        Text(
+                            label,
+                            modifier = Modifier.width(width),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    rows.forEach { week ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            week.forEach { day ->
+                                if (day == null) {
+                                    Spacer(Modifier.width(width).height(48.dp))
+                                } else {
+                                    val wrote = day.reviewed + day.learned > 0
+                                    val color = if (wrote) {
+                                        rainbow[
+                                            (day.date.toEpochDays().toInt() and Int.MAX_VALUE) %
+                                                rainbow.size
+                                        ]
                                     } else {
-                                        Modifier
+                                        MaterialTheme.colorScheme.surfaceVariant
                                     }
-                                )
-                                .semantics(mergeDescendants = true) {
-                                    contentDescription =
-                                        "${day.date}: ${day.reviewed} reviews, ${day.learned} learned"
+                                    Box(
+                                        modifier = Modifier
+                                            .width(width)
+                                            .height(48.dp)
+                                            .background(
+                                                color.copy(alpha = if (wrote) 0.88f else 0.45f),
+                                                RoundedCornerShape(8.dp),
+                                            )
+                                            .then(
+                                                if (day.date == today) {
+                                                    Modifier.border(
+                                                        2.dp,
+                                                        InkDark,
+                                                        RoundedCornerShape(8.dp),
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .semantics(mergeDescendants = true) {
+                                                contentDescription =
+                                                    "${day.date}: ${day.reviewed} reviews, " +
+                                                        "${day.learned} learned"
+                                            }
+                                            .clickable { onDayClick(day) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            day.date.day.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (wrote) InkDark else InkSoft,
+                                            fontWeight = if (day.date == today) {
+                                                FontWeight.Bold
+                                            } else {
+                                                FontWeight.Normal
+                                            },
+                                        )
+                                    }
                                 }
-                                .clickable { onDayClick(day) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                day.date.day.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (wrote) InkDark else InkSoft,
-                                fontWeight = if (day.date == today) FontWeight.Bold else FontWeight.Normal,
-                            )
+                            }
                         }
                     }
                 }
@@ -242,6 +291,7 @@ private fun YearHeatmap(
     days: List<DayActivity>,
     today: LocalDate,
     onDayClick: (DayActivity) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val gap = 3.dp
     val labelHeight = 15.dp
@@ -253,7 +303,7 @@ private fun YearHeatmap(
     LaunchedEffect(weeks.size) {
         if (weeks.isNotEmpty()) state.scrollToItem(weeks.lastIndex)
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         // Fill a wide card instead of leaving a gap after a year that fits; on
         // a phone the cells stay compact and the row scrolls.
         val available = maxWidth - 16.dp

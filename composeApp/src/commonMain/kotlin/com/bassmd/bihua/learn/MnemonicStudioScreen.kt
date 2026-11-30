@@ -111,6 +111,12 @@ private enum class StudioStage(val title: String, val subtitle: String) {
 }
 
 /**
+ * A write the host could not persist. [id] lets the screen show the same
+ * message twice in a row without treating it as already displayed.
+ */
+data class StudioPersistFailure(val id: Int, val message: String)
+
+/**
  * The shared Mnemonic Studio. Android and iOS both run this screen; the host
  * supplies the real progress store, content, and navigation seams. Nothing in
  * here writes a placeholder: every button changes the persisted pages or
@@ -124,6 +130,7 @@ fun MnemonicStudioScreen(
     palacePegs: List<PalacePeg> = emptyList(),
     memoryHooksEnabled: Boolean = false,
     onMemoryHooksChange: (Boolean) -> Unit = {},
+    persistFailure: StudioPersistFailure? = null,
     onSaveMnemonic: (MnemonicEntry) -> Unit = {},
     onDeleteMnemonic: (String) -> Unit = {},
     onSavePalacePeg: (PalacePeg) -> Unit = {},
@@ -160,6 +167,15 @@ fun MnemonicStudioScreen(
     var notice by remember { mutableStateOf<String?>(null) }
     var lastSaved by remember { mutableStateOf<String?>(null) }
     val partMeta = remember { mutableStateMapOf<String, CharacterMeta?>() }
+
+    // The screen repaints from its optimistic copy before the disk write
+    // finishes. A failed write must not keep claiming the page was saved.
+    LaunchedEffect(persistFailure) {
+        persistFailure?.let {
+            lastSaved = null
+            notice = it.message
+        }
+    }
 
     fun savePage(entry: MnemonicEntry) {
         pages = listOf(entry) + pages.filterNot {

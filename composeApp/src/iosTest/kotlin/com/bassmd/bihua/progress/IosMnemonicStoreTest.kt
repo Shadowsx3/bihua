@@ -25,7 +25,7 @@ class IosMnemonicStoreTest {
     @Test
     fun pagesAreScopedByScriptAndSurviveAReload() {
         val files = MemoryFiles()
-        val store = IosProgressStore(files)
+        val store = testProgressStore(files)
         store.saveMnemonic(MnemonicEntry("SIMPLIFIED", "妈", person = "Mum", story = "Mum glides"))
         store.saveMnemonic(MnemonicEntry("SIMPLIFIED", "麻", story = "A field of flax"))
         store.saveMnemonic(MnemonicEntry("JAPANESE", "木", story = "A tree"))
@@ -34,20 +34,20 @@ class IosMnemonicStoreTest {
         assertEquals(1, store.mnemonics("JAPANESE").size)
 
         store.flushBlocking()
-        val reloaded = IosProgressStore(files)
+        val reloaded = testProgressStore(files)
         assertEquals("Mum glides", reloaded.mnemonic("SIMPLIFIED", "妈")?.story)
         assertNull(reloaded.mnemonic("SIMPLIFIED", "水"))
 
         reloaded.deleteMnemonic("SIMPLIFIED", "妈")
         assertNull(reloaded.mnemonic("SIMPLIFIED", "妈"))
         reloaded.flushBlocking()
-        assertEquals(1, IosProgressStore(files).mnemonics("SIMPLIFIED").size)
+        assertEquals(1, testProgressStore(files).mnemonics("SIMPLIFIED").size)
     }
 
     @Test
     fun palaceAnchorsCanBeAddedRemovedAndReordered() {
         val files = MemoryFiles()
-        val store = IosProgressStore(files)
+        val store = testProgressStore(files)
         store.savePalacePeg(PalacePeg("SIMPLIFIED", "INITIAL", "n", "Nora"))
         store.savePalacePeg(PalacePeg("SIMPLIFIED", "INITIAL", "m", "Mum"))
         store.savePalacePeg(PalacePeg("SIMPLIFIED", "FINAL", "a", "The park"))
@@ -59,7 +59,7 @@ class IosMnemonicStoreTest {
 
         store.deletePalacePeg("SIMPLIFIED", "INITIAL", "n")
         store.flushBlocking()
-        val reloaded = IosProgressStore(files)
+        val reloaded = testProgressStore(files)
         assertEquals(listOf("m"), reloaded.palacePegs("SIMPLIFIED").filter { it.kind == "INITIAL" }.map { it.label })
         assertEquals(listOf("a"), reloaded.palacePegs("SIMPLIFIED").filter { it.kind == "FINAL" }.map { it.label })
     }
@@ -85,19 +85,19 @@ class IosMnemonicStoreTest {
             """.trimIndent().encodeToByteArray(),
         )
 
-        val store = IosProgressStore(files)
+        val store = testProgressStore(files)
         val anchors = store.palacePegs("SIMPLIFIED")
         assertEquals(listOf("m", "n"), anchors.map { it.label })
         assertEquals(listOf(0, 1), anchors.map { it.order })
         assertEquals("Mum glides", store.mnemonic("SIMPLIFIED", "妈")?.story)
         assertTrue(store.exportJson().contains("\"version\":3"))
-        assertEquals(2, IosProgressStore(files).palacePegs("SIMPLIFIED").size)
+        assertEquals(2, testProgressStore(files).palacePegs("SIMPLIFIED").size)
     }
 
     @Test
     fun changingSettingsToShowPagesDoesNotTouchTheStoredAnchor() {
         val files = MemoryFiles()
-        val store = IosProgressStore(files)
+        val store = testProgressStore(files)
         store.savePalacePeg(PalacePeg("SIMPLIFIED", "INITIAL", "n", "Nora"))
         val saved = assertNotNull(store.palacePegs("SIMPLIFIED").firstOrNull())
         assertEquals("Nora", saved.note)

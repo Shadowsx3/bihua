@@ -8,7 +8,7 @@ import com.bassmd.bihua.backup.IosBackupSource
 import com.bassmd.bihua.content.StudyMode
 import com.bassmd.bihua.platform.IosPlatformServices
 import com.bassmd.bihua.platform.Services
-import com.bassmd.bihua.progress.IosProgressStore
+import com.bassmd.bihua.progress.testProgressStore
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -97,7 +97,7 @@ class IosBackupTest {
         assertEquals(2, lists.lists.size)
         assertEquals("list-aaa", lists.activeId)
 
-        val progress = IosProgressStore()
+        val progress = testProgressStore()
         progress.clear()
         assertTrue(progress.importJson(assertNotNull(imported.progressJson)))
 
@@ -132,7 +132,7 @@ class IosBackupTest {
         val profile = assertNotNull(imported.profile)
         val store = IosSettingsStore()
         val lists = IosStudyListStore()
-        val progress = IosProgressStore()
+        val progress = testProgressStore()
         store.applyImported(settings, profile)
         lists.replaceAll(settings.studyLists, settings.activeStudyListId)
         progress.clear()

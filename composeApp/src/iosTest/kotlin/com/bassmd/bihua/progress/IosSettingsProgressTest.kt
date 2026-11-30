@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 class IosSettingsProgressTest {
     private val files = FakeFiles()
-    private val store = IosProgressStore(files)
+    private val store = testProgressStore(files)
 
     @Test
     fun trainingRowsUseTheRealCardHistory() {

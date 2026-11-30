@@ -31,7 +31,7 @@ class IosProgressMetricsTest {
     @BeforeTest
     fun installServices() {
         Services.install(IosPlatformServices())
-        store = IosProgressStore()
+        store = testProgressStore()
         store.clear()
     }
 

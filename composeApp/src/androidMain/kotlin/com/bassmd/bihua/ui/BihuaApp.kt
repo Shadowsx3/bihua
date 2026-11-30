@@ -2670,6 +2670,8 @@ fun BihuaApp(
     }
     if (showMnemonicStudio) {
         var studioRevision by remember { mutableIntStateOf(0) }
+        var studioFailureId by remember { mutableIntStateOf(0) }
+        var studioFailure by remember { mutableStateOf<String?>(null) }
         val studioMnemonics by produceState(
             emptyList<com.bassmd.bihua.progress.MnemonicEntry>(),
             mode,
@@ -2711,45 +2713,81 @@ fun BihuaApp(
                             store.updateSettings { it.copy(memoryHooksEnabled = enabled) }
                         }
                     },
+                    persistFailure = studioFailure?.let {
+                        com.bassmd.bihua.learn.StudioPersistFailure(studioFailureId, it)
+                    },
                     onSaveMnemonic = { entry ->
                         scope.launch {
-                            runCatching { progressStore.saveMnemonic(entry) }
-                            studioRevision++
-                            progressVersion++
+                            if (runCatching { progressStore.saveMnemonic(entry) }.isSuccess) {
+                                studioRevision++
+                                progressVersion++
+                            } else {
+                                studioFailureId++
+                                studioFailure =
+                                    "Could not save that memory page. Free up space and try again."
+                            }
                         }
                     },
                     onDeleteMnemonic = { character ->
                         scope.launch {
-                            runCatching { progressStore.deleteMnemonic(mode.name, character) }
-                            studioRevision++
-                            progressVersion++
+                            if (runCatching {
+                                    progressStore.deleteMnemonic(mode.name, character)
+                                }.isSuccess
+                            ) {
+                                studioRevision++
+                                progressVersion++
+                            } else {
+                                studioFailureId++
+                                studioFailure =
+                                    "Could not remove that memory page. Try again."
+                            }
                         }
                     },
                     onSavePalacePeg = { peg ->
                         scope.launch {
-                            runCatching { progressStore.savePalacePeg(peg) }
-                            studioRevision++
-                            progressVersion++
+                            if (runCatching { progressStore.savePalacePeg(peg) }.isSuccess) {
+                                studioRevision++
+                                progressVersion++
+                            } else {
+                                studioFailureId++
+                                studioFailure =
+                                    "Could not save that palace anchor. Free up space and try again."
+                            }
                         }
                     },
                     onDeletePalacePeg = { kind, label ->
                         scope.launch {
-                            runCatching { progressStore.deletePalacePeg(mode.name, kind, label) }
-                            studioRevision++
-                            progressVersion++
+                            if (runCatching {
+                                    progressStore.deletePalacePeg(mode.name, kind, label)
+                                }.isSuccess
+                            ) {
+                                studioRevision++
+                                progressVersion++
+                            } else {
+                                studioFailureId++
+                                studioFailure = "Could not remove that anchor. Try again."
+                            }
                         }
                     },
                     onReorderPalacePegs = { kind, labels ->
                         scope.launch {
-                            labels.forEachIndexed { index, label ->
-                                studioPegs.firstOrNull {
-                                    it.kind == kind && it.label == label
-                                }?.let { peg ->
-                                    progressStore.savePalacePeg(peg.copy(order = index))
+                            val moved = runCatching {
+                                labels.forEachIndexed { index, label ->
+                                    studioPegs.firstOrNull {
+                                        it.kind == kind && it.label == label
+                                    }?.let { peg ->
+                                        progressStore.savePalacePeg(peg.copy(order = index))
+                                    }
                                 }
+                            }.isSuccess
+                            if (moved) {
+                                studioRevision++
+                                progressVersion++
+                            } else {
+                                studioFailureId++
+                                studioFailure =
+                                    "Could not reorder the anchors. Free up space and try again."
                             }
-                            studioRevision++
-                            progressVersion++
                         }
                     },
                     onOpenCharacter = { character ->

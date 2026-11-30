@@ -660,6 +660,42 @@ means. The number was explained only in Settings, and only in passing.
   Pro. Final AAB `1a511d1b…`, `scripts/play-audit.sh` green at versionCode 26,
   versionName 1.1.5.
 
+## Hardening pass after the 1.1.5 cut — 30 Nov
+
+These land after the audited `1a511d1b…` AAB and after iOS build 6 was
+uploaded. The staged AAB and the 1.0.1 (6) archive do **not** contain them; a
+rebuild is required before the next Play upload or TestFlight build.
+
+- **Guided tour leak.** The tour now renders in its own transparent dialog, so
+  TalkBack sees the tour card only, never the Home controls behind the scrim.
+  This is the split the D8 verifier needed: `GuidedTour` no longer changes the
+  shell's semantics gate, so `BihuaApp` keeps the shape that D8 accepts. On
+  API 29 and API 37 the accessibility tree holds only the tour; Back moves to
+  the previous step and closes on step 1. `TourWindow` owns the back event
+  because a dialog swallows the content handler.
+- **iOS cold start.** `IosProgressStore` reads, decodes, and migrates the
+  progress document on `Dispatchers.Default` and publishes it on the main
+  thread. `IosRouteScreen` shows a themed spinner until `ready`, so no screen
+  composes against an empty document and no early write can overwrite the
+  file. Native tests use `testProgressStore()`, which loads synchronously.
+- **Calendar day targets.** Month days are 48 dp tall and at least 48 dp wide:
+  the grid uses a 6 dp card gutter and 2 dp gaps, and scrolls horizontally only
+  when a window is narrower than 360 dp. Verified on API 29 at 420 dpi:
+  130 × 126 px (49.5 × 48 dp).
+- **Palace and vacation writes.** A failed palace/mnemonic write no longer
+  crashes the studio, no longer bumps the revision, and replaces the "saved"
+  line with a real error. Ending vacation reports when due dates could not be
+  shifted instead of claiming success.
+- **Sync request caps.** The listener refuses header lines over 8 KB, headers
+  over 16 KB, and bodies over 128 MB, and reads no body until the pairing code
+  in the request line matches.
+- **Backup memory cap.** JSON/text backups are capped at 16 MB; archives keep
+  the 128 MB ceiling and 64 MB per entry.
+- **iOS export cleanup.** Each new backup, review CSV, or progress PDF deletes
+  earlier `bihua-*` exports from app storage before writing, so share-sheet
+  copies cannot accumulate. The progress PDF JSON is now written off the main
+  thread.
+
 ## Post-session-save checks
 
 - iPhone: review grade/undo, leave-and-resume, resume-card discard, and the

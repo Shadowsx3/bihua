@@ -48,6 +48,11 @@ capability; ML Kit is linked for the handwriting reader.
 
 Use Xcode Organizer, Transporter, or `altool` with an App Store Connect API key.
 The key file and issuer id stay outside the repository (`*.p8` is ignored).
+
+Current state (30 Nov): 1.0.1 (6) was uploaded to TestFlight with altool and is
+`VALID`; it was not submitted for review. `iosApp/project.yml` now sets
+`CURRENT_PROJECT_VERSION` to `7`, so the next archive is build 7 and includes
+the post-cut hardening. Build 6 predates it.
 The key id from the filename is only half of the credential; the issuer id and
 the provider public id are in App Store Connect → Users and Access →
 Integrations. `altool` needs the issuer id; Transporter can use the key after it

@@ -8,6 +8,12 @@ readings, corrects the known polyphonic Chinese cards, makes the onboarding and
 review panels scroll, and moves iOS backup work off the main thread.
 1.1.4 (25) is already in the closed test; do not upload it again.
 
+> **Stale after 30 Nov hardening.** The staged `final-1.1.5` AAB below predates
+> a later pass (tour accessibility window, iOS asynchronous first load, 48 dp
+> calendar days, palace/vacation write guards, export cleanup). Rebuild with
+> `scripts/play-audit.sh` and replace both the file and the hash before
+> uploading; do not ship `1a511d1b…` if that pass is meant to be included.
+
 ## Artifact
 
 - AAB: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`

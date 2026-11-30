@@ -1692,13 +1692,22 @@ fun SettingsScreen(
                                         )
                                     )
                                     scope.launch {
-                                        if (elapsed > 0) progress?.shiftDueDates(elapsed)
+                                        val shifted = if (elapsed > 0) {
+                                            progress != null && runCatching {
+                                                progress.shiftDueDates(elapsed)
+                                            }.isSuccess
+                                        } else {
+                                            true
+                                        }
                                         onProgressChanged()
                                         val days = com.bassmd.bihua.settings.Vacation.days(elapsed)
-                                        message = if (days > 0) {
-                                            "Vacation ended. Due dates shifted by $days days; the next 7 days use shorter sessions."
-                                        } else {
-                                            "Vacation ended. The next 7 days use shorter sessions."
+                                        message = when {
+                                            !shifted ->
+                                                "Vacation ended, but due dates could not be shifted. Free up space and try again."
+                                            days > 0 ->
+                                                "Vacation ended. Due dates shifted by $days days; the next 7 days use shorter sessions."
+                                            else ->
+                                                "Vacation ended. The next 7 days use shorter sessions."
                                         }
                                     }
                                 }
@@ -4585,7 +4594,18 @@ private fun importResultMessage(
 private fun readBytes(context: Context, uri: Uri): ByteArray {
     val input = context.contentResolver.openInputStream(uri)
         ?: error("Could not open the selected file.")
-    return input.use { com.bassmd.bihua.backup.BackupArchive.readAll(it) }
+    // A JSON/text backup is small; only a zip with a progress database needs
+    // the full 128 MB ceiling. This stops a wrong large text file from
+    // allocating a second copy before it is rejected.
+    val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+    val maxBytes = if (mime.contains("json") || mime.startsWith("text/")) {
+        16 * 1024 * 1024
+    } else {
+        128 * 1024 * 1024
+    }
+    return input.use {
+        com.bassmd.bihua.backup.BackupArchive.readAll(it, maxBytes)
+    }
 }
 
 private fun writeBytes(context: Context, uri: Uri, bytes: ByteArray) {

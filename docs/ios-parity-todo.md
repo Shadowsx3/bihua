@@ -118,8 +118,13 @@ Sync is intentionally excluded, so onboarding must teach device migration:
       3:1 for large text/UI.
 - [ ] Replace pastel-on-pastel text with dark ink on light accents, or white
       on sufficiently deep accents. Audit light and dark palettes.
-- [ ] Raise flagged touch targets to 48dp Android / 44pt iOS
-      (calendar day 36dp, undo 40dp, compact chips).
+- [x] Raise flagged touch targets to 48dp Android / 44pt iOS
+      (calendar day cells, undo, compact chips). Month calendar days are now
+      48 × 48 dp (common `StudyCalendar`, so 48 pt on iOS too), with a
+      2 dp gap and a 6 dp card gutter; the grid scrolls only below 360 dp.
+      Stroke playback, undo, quest trays, pager pills and preset chips were
+      raised earlier. Day details are reached through the month grid; the
+      year heatmap remains a compact overview of past days.
 - [ ] Remove duplicate accessibility descriptions: give every calendar arrow,
       day, and icon a unique action label (e.g. “Previous month”,
       “24 November, 3 reviews”).

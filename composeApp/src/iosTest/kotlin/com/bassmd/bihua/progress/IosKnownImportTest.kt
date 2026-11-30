@@ -22,7 +22,7 @@ class IosKnownImportTest {
     @BeforeTest
     fun installServices() {
         Services.install(IosPlatformServices())
-        store = IosProgressStore()
+        store = testProgressStore()
         store.clear()
     }
 

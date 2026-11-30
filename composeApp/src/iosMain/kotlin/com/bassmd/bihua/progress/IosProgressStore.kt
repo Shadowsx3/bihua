@@ -83,6 +83,12 @@ internal fun IosCardState.displayStatus(
 
 class IosProgressStore(
     private val files: AppFiles = Services.current.files,
+    /**
+     * The app loads off the main thread and shows a loading state until
+     * [ready] flips. Tests construct a store and read it on the next line, so
+     * they load synchronously.
+     */
+    loadInBackground: Boolean = true,
 ) : QuestProgressStore {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -95,6 +101,10 @@ class IosProgressStore(
     var saveFailures by mutableStateOf(0)
         private set
 
+    /** True once the first document has been read, parsed, and migrated. */
+    var ready by mutableStateOf(false)
+        private set
+
     /**
      * True when a progress file existed but neither it nor its backup could
      * be decoded. Saves are refused in that state so an empty in-memory
@@ -103,7 +113,7 @@ class IosProgressStore(
     private var loadFailed = false
     private var skipNextBackupRotation = false
 
-    private var file by mutableStateOf(load())
+    private var file by mutableStateOf(IosProgressFile())
 
     /**
      * Progress is written off the main thread. Bursts of grades and notes are
@@ -116,17 +126,46 @@ class IosProgressStore(
     private val saveJobs = mutableListOf<Job>()
     @Volatile private var saveGeneration = 0L
 
+    /** Bumped on every write so Compose screens recompose against the new cards. */
+    var revision by mutableStateOf(0)
+        private set
+
     init {
         if (platform.Foundation.NSProcessInfo.processInfo.arguments.contains("-reset-progress")) {
             files.delete(FILE_NAME)
             files.delete(BACKUP_NAME)
             file = IosProgressFile()
+            ready = true
+        } else if (files.exists(FILE_NAME) || files.exists(BACKUP_NAME)) {
+            // Reading, decoding, and a possible migration rewrite can take a
+            // noticeable moment on a long history. Do it before the shell
+            // renders screens that read cards, then publish the snapshot on
+            // the main thread.
+            if (!loadInBackground) {
+                file = loadOrEmpty()
+                ready = true
+            } else {
+                saveScope.launch {
+                    val loaded = loadOrEmpty()
+                    withContext(Dispatchers.Main) {
+                        file = loaded
+                        ready = true
+                        revision += 1
+                    }
+                }
+            }
+        } else {
+            // First run: there is nothing to read, so skip the spinner.
+            ready = true
         }
     }
 
-    /** Bumped on every write so Compose screens recompose against the new cards. */
-    var revision by mutableStateOf(0)
-        private set
+    /** Reading a damaged file must not take the app down with it. */
+    private fun loadOrEmpty(): IosProgressFile = runCatching { load() }.getOrElse {
+        loadFailed = true
+        saveFailures += 1
+        IosProgressFile()
+    }
 
     val totalReviews: Int get() = file.cards.values.sumOf { it.history.size }
 
@@ -1517,6 +1556,9 @@ class IosProgressStore(
         }
 
     private fun save(rotateBackup: Boolean = true) {
+        // The shell is gated on `ready`; this guards any early caller from
+        // publishing an empty document over a file that is still loading.
+        if (!ready) return
         enqueue(SaveWork.Write(file, rotateBackup))
     }
 

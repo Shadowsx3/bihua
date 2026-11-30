@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,6 +114,7 @@ fun BihuaBackground(
 fun SoftCard(
     modifier: Modifier = Modifier,
     color: Color = PaperWarm,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable () -> Unit,
 ) {
     Card(
@@ -121,7 +123,7 @@ fun SoftCard(
         colors = CardDefaults.cardColors(containerColor = color),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Box(Modifier.padding(18.dp)) { content() }
+        Box(Modifier.padding(contentPadding)) { content() }
     }
 }
 

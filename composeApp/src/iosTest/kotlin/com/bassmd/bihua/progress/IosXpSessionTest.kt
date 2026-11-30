@@ -22,7 +22,7 @@ import kotlinx.datetime.toLocalDateTime
 
 class IosXpSessionTest {
     private val files = MemoryFiles()
-    private val store = IosProgressStore(files)
+    private val store = testProgressStore(files)
 
     private val zone = TimeZone.currentSystemDefault()
     private val noon: Long = run {
@@ -151,7 +151,7 @@ class IosXpSessionTest {
         assertEquals(null, files.readBytes("bihua_progress.bak.json"))
         // Corrupt the reset document; it must not restore the pre-reset history.
         files.writeBytes("bihua_progress.json", "{ bad".encodeToByteArray())
-        assertEquals(0, IosProgressStore(files).totalReviewCount())
+        assertEquals(0, testProgressStore(files).totalReviewCount())
     }
 
     @Test
@@ -164,19 +164,19 @@ class IosXpSessionTest {
 
         files.writeBytes("bihua_progress.json", "{ bad".encodeToByteArray())
         files.writeBytes("bihua_progress.bak.json", "{ bad".encodeToByteArray())
-        val broken = IosProgressStore(files)
+        val broken = testProgressStore(files)
         assertEquals(0, broken.totalReviewCount())
 
         assertEquals(true, broken.importJson(good))
         broken.flushBlocking()
-        assertEquals(1, IosProgressStore(files).totalReviewCount())
+        assertEquals(1, testProgressStore(files).totalReviewCount())
     }
 
     @Test
     fun bothProgressFilesCorruptCanStillBeReset() {
         files.writeBytes("bihua_progress.json", "{ bad".encodeToByteArray())
         files.writeBytes("bihua_progress.bak.json", "{ bad".encodeToByteArray())
-        val broken = IosProgressStore(files)
+        val broken = testProgressStore(files)
         broken.resetLearning()
         broken.flushBlocking()
 
@@ -184,7 +184,7 @@ class IosXpSessionTest {
         val settings = AppSettings(dayStartHour = 4)
         broken.grade(entry, grade = 3, settings = settings, nowMs = day(0))
         broken.flushBlocking()
-        assertEquals(1, IosProgressStore(files).totalReviewCount())
+        assertEquals(1, testProgressStore(files).totalReviewCount())
     }
 
     @Test
@@ -197,13 +197,13 @@ class IosXpSessionTest {
         store.flushBlocking()
 
         files.writeBytes("bihua_progress.json", "{ not json".encodeToByteArray())
-        val recovered = IosProgressStore(files)
+        val recovered = testProgressStore(files)
         assertEquals(1, recovered.totalReviewCount(), "the backup keeps the last complete document")
         assertEquals(0, recovered.saveFailures)
 
         recovered.grade(entry, grade = 3, settings = settings, nowMs = day(2))
         recovered.flushBlocking()
-        assertEquals(2, IosProgressStore(files).totalReviewCount())
+        assertEquals(2, testProgressStore(files).totalReviewCount())
     }
 
     @Test
@@ -229,12 +229,12 @@ class IosXpSessionTest {
         store.saveSession(state)
         store.flushBlocking()
 
-        val reloaded = IosProgressStore(files)
+        val reloaded = testProgressStore(files)
         assertEquals(state, reloaded.session(StudyMode.SIMPLIFIED, nowMs = day(0) + 60_000))
 
         reloaded.clearSession(StudyMode.SIMPLIFIED)
         reloaded.flushBlocking()
-        assertNull(IosProgressStore(files).session(StudyMode.SIMPLIFIED, nowMs = day(0)))
+        assertNull(testProgressStore(files).session(StudyMode.SIMPLIFIED, nowMs = day(0)))
     }
 
     @Test
@@ -245,7 +245,7 @@ class IosXpSessionTest {
         store.saveSession(japanese)
         store.flushBlocking()
 
-        val reloaded = IosProgressStore(files)
+        val reloaded = testProgressStore(files)
         assertEquals(chinese, reloaded.session(StudyMode.SIMPLIFIED, nowMs = day(0) + 60_000))
         assertEquals(japanese, reloaded.session(StudyMode.JAPANESE, nowMs = day(0) + 60_000))
 
@@ -260,7 +260,7 @@ class IosXpSessionTest {
         store.saveSession(state)
         store.flushBlocking()
 
-        val reloaded = IosProgressStore(files)
+        val reloaded = testProgressStore(files)
         assertNull(reloaded.session(StudyMode.SIMPLIFIED, dayStartHour = 4, nowMs = day(2)))
         // The single-course view still reports it, but Home filters by day.
         assertEquals(state, reloaded.session(StudyMode.SIMPLIFIED, dayStartHour = 4, nowMs = day(0)))

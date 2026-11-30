@@ -378,6 +378,14 @@ fun IosRouteScreen(
     val settings = IosDesk.store.settings
     val profile = IosDesk.store.profile
     val mode = settings.studyMode
+    if (!IosDesk.progress.ready) {
+        Themed(
+            settings.themeMode,
+            pinyinNumbers = settings.pinyinNumbers,
+            romanization = settings.showHangulRomanization,
+        ) { Loading() }
+        return
+    }
     // Only an iPad can pair an Apple Pencil. The phone still draws by finger,
     // and a restored iPad backup must not leave it with drawing disabled.
     val supportsApplePencil =
@@ -2109,8 +2117,17 @@ fun IosRouteScreen(
                         val text = kotlinx.serialization.json.Json { encodeDefaults = true }
                             .encodeToString(ProgressPdfData.serializer(), data)
                         val name = "bihua-progress-${progressToday}.json"
-                        if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
-                            onRenderProgressPdf("${Services.current.files.filesDir}/$name")
+                        scope.launch {
+                            val written = withContext(Dispatchers.Default) {
+                                cleanupExports()
+                                Services.current.files.writeBytes(
+                                    name,
+                                    text.encodeToByteArray(),
+                                )
+                            }
+                            if (written) {
+                                onRenderProgressPdf("${Services.current.files.filesDir}/$name")
+                            }
                         }
                     },
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -2209,6 +2226,7 @@ fun IosRouteScreen(
                                 }
                             }
                             val written = withContext(Dispatchers.Default) {
+                                cleanupExports()
                                 Services.current.files.writeBytes(name, text.encodeToByteArray())
                             }
                             if (written) {
@@ -2268,7 +2286,14 @@ fun IosRouteScreen(
                                     .associate { it.id to it.character }
                                 val text = IosDesk.progress.reviewCsv(names, settings.dayStartHour)
                                 val name = "bihua-reviews-${today}.csv"
-                                if (Services.current.files.writeBytes(name, text.encodeToByteArray())) {
+                                val written = withContext(Dispatchers.Default) {
+                                    cleanupExports()
+                                    Services.current.files.writeBytes(
+                                        name,
+                                        text.encodeToByteArray(),
+                                    )
+                                }
+                                if (written) {
                                     onShareFile("${Services.current.files.filesDir}/$name")
                                     report("Review history ready. Choose where to save it in the share sheet.")
                                 } else {
@@ -2333,6 +2358,23 @@ private fun debugBackupPath(): String? {
     if (index < 0) return null
     val chosen = args.getOrNull(index + 1) as? String
     return chosen ?: "${NSHomeDirectory()}/Documents/bihua-android-backup.zip"
+}
+
+/** Old share-sheet exports are copies of progress/settings; keep only the newest. */
+private fun cleanupExports() {
+    val dir = Services.current.files.filesDir
+    val names = platform.Foundation.NSFileManager.defaultManager
+        .contentsOfDirectoryAtPath(dir, error = null)
+        ?.mapNotNull { it as? String }
+        ?: return
+    names.filter { name ->
+        name.startsWith("bihua-backup-") ||
+            name.startsWith("bihua-settings-") ||
+            name.startsWith("bihua-progress-") ||
+            name.startsWith("bihua-reviews-")
+    }.forEach { name ->
+        Services.current.files.delete(name)
+    }
 }
 
 /**

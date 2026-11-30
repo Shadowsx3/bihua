@@ -13,7 +13,8 @@ release checklist whenever the manifest, SDKs, or data flows change.
 - ABI: `arm64-v8a` only; Play accepts a 64-bit-only app.
 - Signed with the local release key (`keystore.properties`), never committed.
 - Upload artifact: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
-  (SHA-256 `1a511d1b…`)
+  (SHA-256 `1a511d1b…`) — **stale after the 30 Nov hardening pass**; rebuild and
+  replace both the AAB and these hashes before uploading.
 - Test APK: `docs/download/bihua-1.1.2.apk` (SHA-256 `e6edfeb5…`)
 - Privacy policy: `https://shadowsx3.github.io/bihua/privacy.html`
 - Support: the GitHub repository and its issue tracker.
@@ -136,10 +137,10 @@ Bihua server. Google ML Kit is the only off-device processor.
 - Release notes (1.1.5): “Hangul letter names now show on the card and are
   accepted in the quiz. Fixed Japanese kana pronunciation checks rejecting
   correct answers. Korean Hanja alternate readings are accepted, and
-  polyphonic Chinese cards match their gloss. Onboarding, session-complete,
-  dictionary, and day-detail screens scroll on short or large-text phones.
-  Backup export now works on Android 10, and iOS backup work runs off the main
-  thread. Kept the 1.1.4 tour, tone/script guides, and locale fixes.”
+  polyphonic Chinese cards match their gloss. Short or large-text screens now
+  scroll on onboarding, review, dictionary, and day details. Calendar days are
+  easier to tap, and the tour reads cleanly with TalkBack. Backup export works
+  on Android 10; iOS backup work runs off the main thread.”
 - Title, short description, full description, and screenshots match the
   current build. Do not claim features that are not in 1.1.5.
 - The screenshot set is in `store/play-assets/ready-1.1.2/` (local, gitignored).

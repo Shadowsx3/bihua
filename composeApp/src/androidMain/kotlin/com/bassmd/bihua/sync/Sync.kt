@@ -139,7 +139,7 @@ class SyncServer(
                     server.accept().use { client ->
                         client.soTimeout = 15_000
                         (client as SSLSocket).startHandshake()
-                        val request = readSyncRequest(client.getInputStream())
+                        val request = readSyncRequest(client.getInputStream(), code)
                         val supplied = syncRequestCode(request.requestLine)
                         if (supplied != code) {
                             client.getOutputStream().write(syncForbiddenResponse())
@@ -358,22 +358,41 @@ class SyncClient(private val context: Context) {
 
 internal data class SyncHttpRequest(val requestLine: String, val body: ByteArray)
 
+private const val MAX_SYNC_LINE_BYTES = 8 * 1024
+private const val MAX_SYNC_HEADER_BYTES = 16 * 1024
+
 /** Reads the request line, headers, and optional fixed-length body. */
-internal fun readSyncRequest(input: InputStream): SyncHttpRequest {
+internal fun readSyncRequest(
+    input: InputStream,
+    expectedCode: String? = null,
+): SyncHttpRequest {
     fun line(): String {
         val out = ByteArrayOutputStream()
         var value = input.read()
         while (value != -1 && value != '\n'.code) {
             if (value != '\r'.code) out.write(value)
+            if (out.size() > MAX_SYNC_LINE_BYTES) {
+                throw java.io.IOException("Sync header line is too long.")
+            }
             value = input.read()
         }
         return out.toString(Charsets.ISO_8859_1.name())
     }
     val requestLine = line()
+    // Do not read or allocate an attacker-controlled body before the pairing
+    // code in the request line is known to be right.
+    if (expectedCode != null && syncRequestCode(requestLine) != expectedCode) {
+        return SyncHttpRequest(requestLine, ByteArray(0))
+    }
     var contentLength = 0
+    var headerBytes = requestLine.length
     while (true) {
         val header = line()
         if (header.isEmpty()) break
+        headerBytes += header.length
+        if (headerBytes > MAX_SYNC_HEADER_BYTES) {
+            throw java.io.IOException("Sync headers are too large.")
+        }
         if (header.startsWith("Content-Length:", ignoreCase = true)) {
             contentLength = header.substringAfter(':').trim().toIntOrNull() ?: 0
         }
