@@ -787,7 +787,13 @@ private fun DictionaryDetail(
                 TonalAction(
                     text = "Hear it",
                     onClick = {
-                        onSpeak(if (mode == StudyMode.KOREAN) detail.reading else detail.word)
+                        onSpeak(
+                            com.bassmd.bihua.content.SpokenText.word(
+                                detail.word,
+                                detail.reading,
+                                mode,
+                            ),
+                        )
                     },
                     icon = Icons.Rounded.VolumeUp,
                     modifier = Modifier.weight(1f),

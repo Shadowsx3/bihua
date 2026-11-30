@@ -810,7 +810,7 @@ private fun WordSparkCard(
     val reading = displayReading(word.reading, mode)
     val headline = if (mode == StudyMode.KOREAN) word.reading else word.word
     val secondary = if (mode == StudyMode.KOREAN) word.word else reading
-    val spoken = if (mode == StudyMode.KOREAN) word.reading else word.word
+    val spoken = com.bassmd.bihua.content.SpokenText.word(word.word, word.reading, mode)
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = Lilac.copy(alpha = 0.20f),

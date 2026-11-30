@@ -68,6 +68,7 @@ import com.bassmd.bihua.settings.DrawingTool
 import com.bassmd.bihua.settings.RecallCue
 import com.bassmd.bihua.settings.UserProfile
 import com.bassmd.bihua.settings.currentLocalDate
+import com.bassmd.bihua.ui.components.CoursePrimer
 import com.bassmd.bihua.ui.components.InkMascot
 import com.bassmd.bihua.ui.components.MascotMood
 import com.bassmd.bihua.ui.components.PetPicker
@@ -403,10 +404,10 @@ private fun IosCoursePage(
                     Text(mode.label, style = MaterialTheme.typography.titleSmall, color = InkDark)
                     Text(
                         when (mode) {
-                            StudyMode.SIMPLIFIED -> "Simplified Chinese · HSK"
-                            StudyMode.TRADITIONAL -> "Traditional Chinese · HSK"
-                            StudyMode.JAPANESE -> "Japanese kanji · kana"
-                            StudyMode.KOREAN -> "Korean Hangul · Hanja"
+                            StudyMode.SIMPLIFIED -> "Simplified characters · pinyin readings · HSK"
+                            StudyMode.TRADITIONAL -> "Traditional characters · pinyin readings · HSK"
+                            StudyMode.JAPANESE -> "Kanji (Chinese characters) · kana (Japanese syllabaries)"
+                            StudyMode.KOREAN -> "Hangul (Korean alphabet) · Hanja (Chinese characters)"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = InkSoft,
@@ -414,6 +415,8 @@ private fun IosCoursePage(
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        CoursePrimer(mode = selected)
         Spacer(Modifier.height(12.dp))
         Surface(
             onClick = { onShareChange(!shareProgress) },

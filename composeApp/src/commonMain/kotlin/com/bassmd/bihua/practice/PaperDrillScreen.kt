@@ -185,7 +185,17 @@ fun PaperDrillScreen(
                         }
                     }
                     if (speechEnabled) {
-                        IconButton(onClick = { onSpeak(entry.character) }) {
+                        IconButton(
+                            onClick = {
+                                onSpeak(
+                                    com.bassmd.bihua.content.SpokenText.character(
+                                        entry.character,
+                                        entry.reading,
+                                        entry.mode,
+                                    ),
+                                )
+                            },
+                        ) {
                             Icon(
                                 Icons.Rounded.VolumeUp,
                                 contentDescription = "Hear the character",

@@ -1471,7 +1471,15 @@ private fun SpellQuestContent(
                     null
                 },
                 detectedFamily = if (preview != null) castFamily else null,
-                onHeard = { onSpeak(scene.spell.character) },
+                onHeard = {
+                    onSpeak(
+                        com.bassmd.bihua.content.SpokenText.character(
+                            scene.spell.character,
+                            scene.spell.reading,
+                            mode,
+                        ),
+                    )
+                },
                 brush = questBrush,
                 onBrush = { tool -> questBrush = BrushConfig.preset(tool) },
                 reading = reading,

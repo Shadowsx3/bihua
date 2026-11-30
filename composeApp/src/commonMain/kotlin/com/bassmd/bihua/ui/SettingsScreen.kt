@@ -120,9 +120,14 @@ import com.bassmd.bihua.settings.ThemeMode
 import com.bassmd.bihua.settings.UserProfile
 import com.bassmd.bihua.settings.Vacation
 import com.bassmd.bihua.settings.WritingSize
+import com.bassmd.bihua.ui.components.CoursePrimer
 import com.bassmd.bihua.ui.components.PetPicker
 import com.bassmd.bihua.ui.components.Pill
+import com.bassmd.bihua.ui.components.ScriptGuideDialog
+import com.bassmd.bihua.ui.components.ScriptGuideLink
 import com.bassmd.bihua.ui.components.SoftCard
+import com.bassmd.bihua.ui.components.ToneGuideDialog
+import com.bassmd.bihua.ui.components.ToneGuideLink
 import com.bassmd.bihua.ui.theme.AccentInk
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.ButterTint
@@ -1247,6 +1252,11 @@ private fun CourseSection(
                     }
                 }
             }
+            Spacer(Modifier.height(6.dp))
+            CoursePrimer(
+                mode = settings.studyMode,
+                title = "What this course uses",
+            )
         }
     }
 }
@@ -2442,6 +2452,7 @@ private fun DisplaySection(
     onSettingsChange: (AppSettings) -> Unit,
     onTestSound: (() -> Unit)?,
 ) {
+    var showToneGuide by remember { mutableStateOf(false) }
     SoftCard(Modifier.fillMaxWidth()) {
         Column {
             CardTitle(
@@ -2511,6 +2522,11 @@ private fun DisplaySection(
                     label = { Text("Numbers") },
                     shape = CircleShape,
                 )
+            }
+            Spacer(Modifier.height(8.dp))
+            ToneGuideLink(onClick = { showToneGuide = true })
+            if (showToneGuide) {
+                ToneGuideDialog(onDismiss = { showToneGuide = false })
             }
         }
     }
@@ -2701,6 +2717,11 @@ private fun HelpSection(
     onOpenSupport: () -> Unit,
     onOpenReport: (() -> Unit)? = null,
 ) {
+    var showScriptGuide by remember { mutableStateOf(false) }
+    ScriptGuideLink(onClick = { showScriptGuide = true })
+    if (showScriptGuide) {
+        ScriptGuideDialog(onDismiss = { showScriptGuide = false })
+    }
     SoftCard(
         Modifier
             .fillMaxWidth()
@@ -3119,10 +3140,10 @@ private fun accentFor(section: SettingsSection): Color = when (section) {
 }
 
 private fun courseDetail(mode: StudyMode): String = when (mode) {
-    StudyMode.SIMPLIFIED -> "Simplified Chinese · HSK"
-    StudyMode.TRADITIONAL -> "Traditional Chinese · HSK"
-    StudyMode.JAPANESE -> "Japanese kanji · kana"
-    StudyMode.KOREAN -> "Korean Hangul · Hanja"
+    StudyMode.SIMPLIFIED -> "Simplified characters · pinyin readings · HSK"
+    StudyMode.TRADITIONAL -> "Traditional characters · pinyin readings · HSK"
+    StudyMode.JAPANESE -> "Kanji + kana · romaji readings"
+    StudyMode.KOREAN -> "Hangul + Hanja · romaja readings"
 }
 
 private fun dayStartLabel(hour: Int): String =

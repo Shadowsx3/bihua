@@ -679,6 +679,10 @@ fun BihuaApp(
     val openTour: () -> Unit = {
         tourStep = 0
         showTour = true
+        // The invite is a doorway, not part of the desk. Leaving it composed
+        // behind the overlay pushes the Today card (and its anchor) below the
+        // fold on short landscape screens.
+        dismissTourInvite()
     }
     LaunchedEffect(startTourAfterOnboarding) {
         if (startTourAfterOnboarding) {

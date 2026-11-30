@@ -1234,11 +1234,11 @@ private fun CharacterDetail(
                         IconButton(
                             onClick = {
                                 onSpeak(
-                                    if (entry.mode == com.bassmd.bihua.content.StudyMode.KOREAN) {
-                                        entry.reading.substringBefore('/').trim()
-                                    } else {
-                                        entry.character
-                                    }
+                                    com.bassmd.bihua.content.SpokenText.character(
+                                        entry.character,
+                                        entry.reading,
+                                        entry.mode,
+                                    ),
                                 )
                             }
                         ) {
@@ -1412,7 +1412,13 @@ private fun CharacterDetail(
                         )
                         if (speechEnabled) {
                             IconButton(onClick = {
-                                onSpeak(if (entry.mode == StudyMode.KOREAN) word.reading else word.word)
+                                onSpeak(
+                                    com.bassmd.bihua.content.SpokenText.word(
+                                        word.word,
+                                        word.reading,
+                                        entry.mode,
+                                    ),
+                                )
                             }) {
                                 Icon(
                                     Icons.Rounded.VolumeUp,
@@ -1907,11 +1913,11 @@ private fun CharacterDetail(
                                     if (speechEnabled) {
                                         Modifier.clickable {
                                             onSpeak(
-                                                if (entry.mode == StudyMode.KOREAN) {
-                                                    word.reading
-                                                } else {
-                                                    word.word
-                                                }
+                                                com.bassmd.bihua.content.SpokenText.word(
+                                                    word.word,
+                                                    word.reading,
+                                                    entry.mode,
+                                                ),
                                             )
                                         }
                                     } else {
@@ -2232,7 +2238,7 @@ private fun DetailRow(label: String, value: String) {
 }
 
 
-private val reviewDateFormat = DateTimeFormatter.ofPattern("MMM d, HH:mm")
+private val reviewDateFormat = DateTimeFormatter.ofPattern("MMM d, HH:mm", java.util.Locale.ENGLISH)
 
 private fun reviewDate(atMs: Long): String =
     Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()).format(reviewDateFormat)

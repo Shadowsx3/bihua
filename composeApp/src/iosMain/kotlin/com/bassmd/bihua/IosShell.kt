@@ -1725,6 +1725,10 @@ fun IosRouteScreen(
                     tourInvite = { compact ->
                         TourInviteCard(
                             onStart = {
+                                // Hide the doorway before the overlay opens; on
+                                // a short landscape screen it would push the
+                                // Today card and its anchor below the fold.
+                                dismissTourInvite()
                                 IosDesk.startTour()
                                 onShowTour()
                             },

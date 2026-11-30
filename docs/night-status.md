@@ -558,13 +558,64 @@ sidecar storage, and shared-glyph XP ledger equivalence.
 
 - Signed AAB: `store/play-assets/final-1.1.3/bihua-1.1.3.aab`
   (24 MB), SHA-256
-  `9aacf446dd72bf8c682a83284247bf7a1d020449e68533e21cc6cc04df7c95ee`.
+  `8acd525112dea28f5c5fca61e7bdd3cc935bd76f3016b927fdee88950085f581`.
 - `scripts/play-audit.sh` passes: versionCode 24, versionName 1.1.3, target 37,
   minSdk 29, arm64-only, expected permissions (including
   `ACCESS_LOCAL_NETWORK`), non-debug, upload-key signed.
 - Release notes: `store/release-notes-1.1.3.txt`.
 - The 1.1.2 AAB must not be uploaded: it predates the patch and reuses
   versionCode 23.
+
+## Tone guide for numbered pinyin — 30 Nov
+
+Closed tester Declan Painter asked what the number in a reading such as `er4`
+means. The number was explained only in Settings, and only in passing.
+
+- Added a shared `ToneGuideDialog`: `er4 = èr`, the five `mā má mǎ mà ma`
+  contours, and a plain description of each tone. It is a paper card with the
+  same ink, seal, and accent language as the rest of the app.
+- Added a `ToneGuideLink` under Settings → Display → Pinyin readings. Its
+  subtitle answers the question immediately: “1–4 are tones; 5 is neutral.”
+- The Meet lesson now shows a small “What do the numbers mean?” button beside
+  the reading whenever numbered pinyin is active. This is the exact screen
+  where the tester met `er4` on 二.
+- Pronunciation feedback now shows the tone-marked equivalent, e.g.
+  `ba4 = bà`, with a “Tone guide” action. The typing hint names the scale.
+- Verified in release on API 29, API 35, API 37, and 720p/2 GB at 1.3× font,
+  in light and dark mode. The pre-launch Robo script still passes 19/19 taps
+  with 0 skipped actions on API 29, 35, and 37.
+- New signed AAB: `8acd5251…`; `scripts/play-audit.sh` passes.
+
+## Guided tour, scripts, speech, and locale — 30 Nov
+
+- Tecno Spark 10 Pro (Android 13, 720p) showed the tour spotlight shifted
+  below its target and the card covering the control. `TourAnchors` captured
+  `boundsInWindow()` while the overlay drew in root coordinates; pre-Android 15
+  windows are inset below the status bar, so the hole moved down by that inset.
+  It now stores `boundsInRoot()`.
+- Starting the tour now dismisses the Home invite. The invite was still
+  composed behind the overlay and pushed the Today card below the fold on a
+  short landscape screen, leaving no anchor to spotlight.
+- Verified the tour on API 29 portrait (pre-15), API 35 portrait and landscape,
+  720p/2 GB at 1.3× font, and the foldable inner display. The card and
+  spotlight no longer cover each other.
+- Added a `CoursePrimer` before the first card and in Settings → Course:
+  pinyin, tones, HSK, kana, kanji, Hangul, Hanja, romaji/romaja, and on/kun.
+  The full `ScriptGuideDialog` is linked from onboarding, Course, and Help.
+- Korean speech now always sends the Hangul reading (the eum) to TTS, never a
+  Hanja glyph: 五 is spoken as 오. Centralised in `SpokenText` and used by
+  lessons, reviews, dictionary, word practice, paper drills, spell quest, and
+  character cards. Unit-tested.
+- The app forces LTR and declares `supportsRtl=false`; the interface is
+  English and has no reviewed RTL layout. Dates and onboarding counts use
+  English formatting, and Chinese pinyin entry requests an ASCII keyboard.
+- Verified the release under an Arabic (ar-EG) phone locale with the
+  Pacific/Kiritimati (UTC+14) timezone: the Robo script still passes 19/19
+  taps, the UI stays LTR, and the tour spotlight stays aligned.
+- iOS shares `CoursePrimer`, `ScriptGuideDialog`, `SpokenText`, and the LTR
+  theme. XCUITests pass for the course primer, script guide, tone guide, and
+  tour start.
+- Final signed AAB: `8acd5251…`; `scripts/play-audit.sh` passes.
 
 ## Post-session-save checks
 
@@ -631,4 +682,4 @@ sidecar storage, and shared-glyph XP ledger equivalence.
   pages; chart dates clamp.
 - Android guards ML Kit model preparation/download call sites, Settings model
   buttons, widget alarm scheduling, and remaining Progress/detail reads/writes.
-- The signed AAB was rebuilt: `9aacf446…`.
+- The signed AAB was rebuilt: `8acd5251…`.

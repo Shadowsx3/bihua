@@ -392,7 +392,13 @@ fun WordPracticeScreen(
                         if (speechEnabled) {
                             IconButton(
                                 onClick = {
-                                    onSpeak(if (mode == StudyMode.KOREAN) word.reading else word.word)
+                                    onSpeak(
+                                        com.bassmd.bihua.content.SpokenText.word(
+                                            word.word,
+                                            word.reading,
+                                            mode,
+                                        ),
+                                    )
                                 },
                             ) {
                                 Icon(

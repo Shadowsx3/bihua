@@ -9,6 +9,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.bassmd.bihua.settings.ThemeMode
 
@@ -96,6 +98,10 @@ fun BihuaTheme(
     }
     CompositionLocalProvider(
         LocalBihuaPalette provides if (dark) DarkPalette else LightPalette,
+        // The interface is English and has no RTL layout. Keep it LTR on an
+        // Arabic or Hebrew phone instead of mirroring navigation, charts, and
+        // the tour spotlight into an unreviewed layout.
+        LocalLayoutDirection provides LayoutDirection.Ltr,
     ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,

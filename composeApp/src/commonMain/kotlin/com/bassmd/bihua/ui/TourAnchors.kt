@@ -10,7 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 
 /**
@@ -47,6 +47,10 @@ fun Modifier.tourAnchor(id: String): Modifier = composed {
     this
         .bringIntoViewRequester(requester)
         .onGloballyPositioned { coordinates ->
-            TourAnchors.bounds[id] = coordinates.boundsInWindow()
+            // The overlay is drawn in the same composition root. Root
+            // coordinates stay correct on pre-15 devices, where the window is
+            // inset below the status bar; window coordinates would shift the
+            // spotlight down by that inset.
+            TourAnchors.bounds[id] = coordinates.boundsInRoot()
         }
 }

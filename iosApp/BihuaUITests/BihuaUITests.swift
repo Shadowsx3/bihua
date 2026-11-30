@@ -188,6 +188,43 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(tabChromeVisible(app), "the tab chrome should return after onboarding")
     }
 
+    /// The course page must explain pinyin, kana, kanji, Hangul, and Hanja
+    /// before the first card. The primer follows the selected course and opens
+    /// the full script guide without leaving setup.
+    func testCoursePageExplainsScriptsBeforeStarting() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset-settings", "-reset-progress"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Write it. Keep it."].waitForExistence(timeout: 15))
+        app.buttons["Continue"].tap()
+        app.buttons["Continue"].tap()
+
+        XCTAssertTrue(app.staticTexts["What are you studying?"].waitForExistence(timeout: 10))
+        XCTAssertTrue(containing(app, "Simplified characters · pinyin readings · HSK").exists)
+        XCTAssertTrue(app.staticTexts["Before you start"].exists)
+        XCTAssertTrue(containing(app, "Pinyin is the Latin-alphabet spelling").exists)
+        XCTAssertTrue(app.buttons["Tone guide"].exists)
+        XCTAssertTrue(app.buttons["Script guide"].exists)
+
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "course-primer"
+        shot.lifetime = .keepAlways
+        add(shot)
+
+        app.buttons["Script guide"].tap()
+        XCTAssertTrue(app.staticTexts["Scripts and readings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Kana"].exists)
+        XCTAssertTrue(app.staticTexts["Hanja"].exists)
+        app.buttons["Got it"].tap()
+
+        app.staticTexts["Japanese"].tap()
+        XCTAssertTrue(
+            containing(app, "Kanji are the Chinese characters used in Japanese")
+                .waitForExistence(timeout: 5)
+        )
+        XCTAssertFalse(app.buttons["Tone guide"].exists)
+    }
+
     /// The last page teaches the manual export -> save -> import flow. It must
     /// name both Data actions, recommend iCloud Drive, and never offer an
     /// automatic backup or sign-in.
@@ -365,9 +402,14 @@ final class BihuaUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
         openSettingsSection(app, "Course")
+        XCTAssertTrue(app.staticTexts["What this course uses"].waitForExistence(timeout: 5))
         let japanese = element(app, "Japanese")
         XCTAssertTrue(japanese.waitForExistence(timeout: 5))
         japanese.tap()
+        XCTAssertTrue(
+            containing(app, "Kanji are the Chinese characters used in Japanese")
+                .waitForExistence(timeout: 5)
+        )
 
         // The choice is stored, not just highlighted in this composition.
         app.terminate()
@@ -1956,6 +1998,11 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Appearance"].waitForExistence(timeout: 10))
         XCTAssertTrue(containing(app, "Read characters aloud").exists)
         XCTAssertTrue(containing(app, "Sound effects").exists)
+        XCTAssertTrue(containing(app, "What do the numbers mean?").exists)
+        element(app, "What do the numbers mean?").tap()
+        XCTAssertTrue(app.staticTexts["Pinyin tones"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["er4 = èr"].exists)
+        app.buttons["Got it"].tap()
     }
 
     func testSettingsSearchFindsTheBackupControls() {

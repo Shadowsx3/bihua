@@ -1075,6 +1075,13 @@ fun CharacterDetailOverviewScreen(
                         if (meta.etymology.isNotBlank()) {
                             DetailRow("Etymology", meta.etymology)
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Radical: a shared building block. Components: the parts inside. " +
+                                "Etymology: where the character comes from.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = InkSoft,
+                        )
                     }
                 }
             }

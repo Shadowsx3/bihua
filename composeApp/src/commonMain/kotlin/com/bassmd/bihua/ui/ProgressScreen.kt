@@ -1174,11 +1174,11 @@ private fun CoverageCard(
                     Text(
                         when (mode) {
                             StudyMode.SIMPLIFIED, StudyMode.TRADITIONAL ->
-                                "HSK 3.0 bands, then the non-HSK characters."
+                                "HSK (Chinese proficiency) bands, then the non-HSK characters."
                             StudyMode.JAPANESE ->
-                                "Jōyō grade levels, then the secondary kanji set."
+                                "Jōyō (official kanji list) grade levels, then the secondary kanji set."
                             StudyMode.KOREAN ->
-                                "Hangul, syllables, then the Hanja set."
+                                "Hangul (the alphabet), syllables, then Hanja (Chinese characters)."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = InkSoft,

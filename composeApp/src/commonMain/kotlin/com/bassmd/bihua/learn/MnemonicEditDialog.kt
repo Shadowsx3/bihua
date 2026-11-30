@@ -523,7 +523,7 @@ internal fun mnemonicLabels(mode: StudyMode): MnemonicLabels = when (mode) {
     )
     StudyMode.JAPANESE -> MnemonicLabels(
         "Reading note", "Kanji part", "On / kun",
-        "Readings can be long. A part and one line are enough.",
+        "On is the Chinese-derived reading; kun is native Japanese. A part and one line are enough.",
     )
     StudyMode.KOREAN -> MnemonicLabels(
         "Reading note", "Hanja part", "Meaning note",

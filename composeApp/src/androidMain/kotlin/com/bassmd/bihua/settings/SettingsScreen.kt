@@ -186,7 +186,11 @@ import com.bassmd.bihua.ui.components.InkModelStatusCard
 import com.bassmd.bihua.ui.components.PetPicker
 import com.bassmd.bihua.ui.components.ProfileAvatar
 import com.bassmd.bihua.ui.components.Pill
+import com.bassmd.bihua.ui.components.ScriptGuideDialog
+import com.bassmd.bihua.ui.components.ScriptGuideLink
 import com.bassmd.bihua.ui.components.SoftCard
+import com.bassmd.bihua.ui.components.ToneGuideDialog
+import com.bassmd.bihua.ui.components.ToneGuideLink
 import com.bassmd.bihua.ui.theme.GuideGreen
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.ButterTint
@@ -282,6 +286,8 @@ fun SettingsScreen(
     val settingsListState = rememberLazyListState()
     var showLicences by rememberSaveable { mutableStateOf(false) }
     var showStrokeRules by rememberSaveable { mutableStateOf(false) }
+    var showToneGuide by rememberSaveable { mutableStateOf(false) }
+    var showScriptGuide by rememberSaveable { mutableStateOf(false) }
     val fallbackShowReport = rememberSaveable { mutableStateOf(false) }
     var showReport by (showReportState ?: fallbackShowReport)
     var crashEntry by remember { mutableStateOf<CrashEntry?>(null) }
@@ -2778,6 +2784,11 @@ fun SettingsScreen(
                                 Text("Numbers")
                             }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        ToneGuideLink(onClick = { showToneGuide = true })
+                        if (showToneGuide) {
+                            ToneGuideDialog(onDismiss = { showToneGuide = false })
+                        }
                         Spacer(Modifier.height(12.dp))
                         SwitchRow(
                             title = "Read characters aloud",
@@ -3285,6 +3296,10 @@ fun SettingsScreen(
                 // scroll to grades, paper, or show-answer even when the card
                 // started below the fold.
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ScriptGuideLink(onClick = { showScriptGuide = true })
+                    if (showScriptGuide) {
+                        ScriptGuideDialog(onDismiss = { showScriptGuide = false })
+                    }
                     SoftCard(
                         Modifier
                             .fillMaxWidth()
@@ -4600,7 +4615,7 @@ private fun formatDate(epochMs: Long): String =
     java.time.Instant.ofEpochMilli(epochMs)
         .atZone(java.time.ZoneId.systemDefault())
         .toLocalDate()
-        .format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+        .format(DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH))
 
 private fun InkWidth.label(): String = when (this) {
     InkWidth.THIN -> "Thin"

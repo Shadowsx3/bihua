@@ -98,6 +98,7 @@ import com.bassmd.bihua.settings.BrushConfig
 import com.bassmd.bihua.settings.DrawingTool
 import com.bassmd.bihua.settings.MemoryModel
 import com.bassmd.bihua.settings.RecallCue
+import com.bassmd.bihua.ui.components.CoursePrimer
 import com.bassmd.bihua.ui.components.HighlightedText
 import com.bassmd.bihua.ui.components.InkMascot
 import com.bassmd.bihua.ui.components.Pill
@@ -457,10 +458,24 @@ private fun ScriptPage(
                 ) {
                     Text(glyph, fontSize = 30.sp, color = InkDark, modifier = Modifier.widthIn(min = 40.dp))
                     Spacer(Modifier.size(10.dp))
-                    Text(label, style = MaterialTheme.typography.titleMedium, color = InkDark)
+                    Column(Modifier.weight(1f)) {
+                        Text(label, style = MaterialTheme.typography.titleMedium, color = InkDark)
+                        Text(
+                            when (value) {
+                                StudyMode.SIMPLIFIED -> "Simplified characters · pinyin readings · HSK"
+                                StudyMode.TRADITIONAL -> "Traditional characters · pinyin readings · HSK"
+                                StudyMode.JAPANESE -> "Kanji (Chinese characters) · kana (Japanese syllabaries)"
+                                StudyMode.KOREAN -> "Hangul (Korean alphabet) · Hanja (Chinese characters)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSoft,
+                        )
+                    }
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        CoursePrimer(mode = mode)
         Spacer(Modifier.height(14.dp))
         Surface(
             onClick = { onShareChange(!shareProgress) },
@@ -529,10 +544,10 @@ private fun PacePage(mode: StudyMode, goal: Int, onPick: (Int) -> Unit) {
     }
     val reviewEnd = remember(today) { today.plusWeeks(12) }
     val shortDate = remember {
-        DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+        DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
     }
     val monthYear = remember {
-        DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
+        DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
     }
     var projection by remember { mutableStateOf(Projection.CHARACTERS) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -750,7 +765,7 @@ private fun modeName(mode: StudyMode): String = when (mode) {
 private enum class Projection { CHARACTERS, REVIEWS }
 
 private fun formatPaceCount(value: Int): String =
-    java.text.NumberFormat.getIntegerInstance().format(value)
+    java.text.NumberFormat.getIntegerInstance(Locale.ENGLISH).format(value)
 
 private fun courseSize(mode: StudyMode): Int = when (mode) {
     StudyMode.SIMPLIFIED -> 3180

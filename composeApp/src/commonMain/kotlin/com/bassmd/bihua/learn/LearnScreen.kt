@@ -26,6 +26,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SpaceBar
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -173,6 +175,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brush
 import com.bassmd.bihua.ui.components.Pill
 import com.bassmd.bihua.ui.components.SoftCard
+import com.bassmd.bihua.ui.components.ToneGuideDialog
 import com.bassmd.bihua.ui.components.writingSheet
 import com.bassmd.bihua.ui.theme.Butter
 import com.bassmd.bihua.ui.theme.Gem
@@ -1638,6 +1641,7 @@ private fun IntroCharacter(
     showWords: Boolean = true,
     characterSize: androidx.compose.ui.unit.TextUnit = 148.sp,
 ) {
+    var showToneGuide by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             item.character,
@@ -1669,6 +1673,20 @@ private fun IntroCharacter(
                     )
                 }
             }
+            if (com.bassmd.bihua.ui.LocalPinyinNumbers.current &&
+                (mode == StudyMode.SIMPLIFIED || mode == StudyMode.TRADITIONAL)
+            ) {
+                IconButton(onClick = { showToneGuide = true }) {
+                    Icon(
+                        Icons.Rounded.HelpOutline,
+                        contentDescription = "What do the numbers mean?",
+                        tint = InkSoft,
+                    )
+                }
+            }
+        }
+        if (showToneGuide) {
+            ToneGuideDialog(onDismiss = { showToneGuide = false })
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2265,11 +2283,7 @@ private fun RevealAnswer(
 
 /** Korean TTS reads Hangul more reliably than Hanja; other scripts speak the character. */
 private fun spokenText(item: LearnItem, mode: StudyMode): String =
-    if (mode == StudyMode.KOREAN) {
-        item.reading.substringBefore('/').trim().ifBlank { item.character }
-    } else {
-        item.character
-    }
+    com.bassmd.bihua.content.SpokenText.character(item.character, item.reading, mode)
 
 @Composable
 private fun GradeChoices(
@@ -2658,7 +2672,17 @@ private fun MeaningReview(
                             }
                         }
                         if (speechEnabled) {
-                            TextButton(onClick = { onSpeak(item.character) }) {
+                            TextButton(
+                                onClick = {
+                                    onSpeak(
+                                        com.bassmd.bihua.content.SpokenText.character(
+                                            item.character,
+                                            item.reading,
+                                            mode,
+                                        ),
+                                    )
+                                },
+                            ) {
                                 Icon(
                                     Icons.Rounded.VolumeUp,
                                     contentDescription = null,
@@ -2764,11 +2788,11 @@ private fun MeaningReview(
                                         IconButton(
                                             onClick = {
                                                 onSpeak(
-                                                    if (mode == StudyMode.KOREAN) {
-                                                        word.reading
-                                                    } else {
-                                                        word.word
-                                                    }
+                                                    com.bassmd.bihua.content.SpokenText.word(
+                                                        word.word,
+                                                        word.reading,
+                                                        mode,
+                                                    ),
                                                 )
                                             },
                                         ) {
@@ -2901,11 +2925,19 @@ private fun PronunciationReview(
     revealOnly: Boolean = false,
 ) {
     var input by remember(item.id, round) { mutableStateOf("") }
+    var showToneGuide by remember(item.id, round) { mutableStateOf(false) }
     var result by remember(item.id, round) { mutableStateOf<ReadingCheckResult?>(null) }
     var revealed by remember(item.id, round) { mutableStateOf(false) }
     // Typing is pinyin entry, so its canonical hint is always numbered
     // (ni3hao3). The display setting changes cards and cues, not the answer.
     val expected = com.bassmd.bihua.content.Pinyin.display(item.reading, mode, true)
+    val markedExpected = remember(item.reading, mode) {
+        if (mode == StudyMode.SIMPLIFIED || mode == StudyMode.TRADITIONAL) {
+            com.bassmd.bihua.content.Pinyin.display(item.reading, mode, false)
+        } else {
+            null
+        }
+    }
     // Kana and Hangul entries often describe themselves with their reading
     // ("hiragana for a", "syllable ga"). Never display that answer here.
     val safeMeaning = remember(item.meaning, expected) {
@@ -3029,14 +3061,28 @@ private fun PronunciationReview(
                             placeholder = {
                                 Text(
                                     when (mode) {
-                                        StudyMode.JAPANESE -> "kana or romaji"
-                                        StudyMode.KOREAN -> "Hangul or romaja"
+                                        StudyMode.JAPANESE -> "kana or romaji (Latin letters)"
+                                        StudyMode.KOREAN -> "Hangul or romaja (Latin letters)"
                                         else -> "pinyin, e.g. ni3"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardOptions = KeyboardOptions(
+                                // Pinyin is Latin input. On a phone whose
+                                // system keyboard is Arabic or another script,
+                                // start from a Latin keyboard instead of making
+                                // the learner hunt for it.
+                                keyboardType = if (
+                                    mode == StudyMode.SIMPLIFIED ||
+                                    mode == StudyMode.TRADITIONAL
+                                ) {
+                                    KeyboardType.Ascii
+                                } else {
+                                    KeyboardType.Text
+                                },
+                                imeAction = ImeAction.Done,
+                            ),
                             keyboardActions = KeyboardActions(onDone = { check() }),
                             shape = RoundedCornerShape(14.dp),
                         )
@@ -3053,9 +3099,11 @@ private fun PronunciationReview(
                     }
                     Text(
                         when (mode) {
-                            StudyMode.JAPANESE -> "Type kana, or romaji such as san."
-                            StudyMode.KOREAN -> "Type Hangul, or romaja such as san."
-                            else -> "Type pinyin, with or without tone numbers."
+                            StudyMode.JAPANESE ->
+                                "Type kana (hiragana or katakana), or romaji (Latin letters) such as san."
+                            StudyMode.KOREAN ->
+                                "Type Hangul, or romaja (Latin letters) such as san."
+                            else -> "Type pinyin, with or without tone numbers. 1–4 = tone, 5 = neutral."
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,
@@ -3110,6 +3158,8 @@ private fun PronunciationReview(
                             revealed = revealed,
                             speechEnabled = speechEnabled,
                             revealOnly = revealOnly,
+                            expectedMarked = markedExpected,
+                            onShowToneGuide = { showToneGuide = true },
                             onSpeak = { onSpeak(spokenText(item, mode)) },
                             onTryAgain = {
                                 input = ""
@@ -3190,6 +3240,9 @@ private fun PronunciationReview(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        if (showToneGuide) {
+            ToneGuideDialog(onDismiss = { showToneGuide = false })
+        }
     }
 }
 
@@ -3202,6 +3255,8 @@ private fun ReadingFeedback(
     onSpeak: () -> Unit,
     onTryAgain: () -> Unit,
     revealOnly: Boolean = false,
+    expectedMarked: String? = null,
+    onShowToneGuide: (() -> Unit)? = null,
 ) {
     val accent = when {
         revealed -> Butter
@@ -3263,6 +3318,33 @@ private fun ReadingFeedback(
                     AnswerChip("You typed", input.trim().ifBlank { "—" }, Modifier.weight(1f))
                 }
                 AnswerChip("Accepted", result.expected, Modifier.weight(1f))
+            }
+            if (result.expected.any { it.isDigit() } &&
+                !expectedMarked.isNullOrBlank() &&
+                expectedMarked != result.expected
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = PaperWarm.copy(alpha = 0.76f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 2.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${result.expected} = $expectedMarked",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = InkDark,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onShowToneGuide != null) {
+                            TextButton(onClick = onShowToneGuide) { Text("Tone guide") }
+                        }
+                    }
+                }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (speechEnabled) {
