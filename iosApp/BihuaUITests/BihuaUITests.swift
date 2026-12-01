@@ -2389,11 +2389,22 @@ final class BihuaUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
         element(app, "爱, ài, to love, Known, completed").tap()
         app.buttons["Reset"].firstMatch.tap()
-        XCTAssertTrue(containing(app, "Reset 1 characters?").waitForExistence(timeout: 5))
+        XCTAssertTrue(containing(app, "Reset 1 character?").waitForExistence(timeout: 5))
         let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Reset")).allElementsBoundByIndex.last
         XCTAssertNotNil(confirm)
         confirm?.tap()
         XCTAssertTrue(element(app, "爱, ài, to love, New").waitForExistence(timeout: 10))
+    }
+
+    func testMissingRouteOffersAWayBack() {
+        let app = launch(["-push", "word-practice"])
+        XCTAssertTrue(
+            app.staticTexts["This screen is no longer available."].waitForExistence(timeout: 10)
+        )
+        let back = app.buttons["Go back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(element(app, "Learn 5 new").waitForExistence(timeout: 10))
     }
 
     func testVisibleButtonsHaveSpokenLabels() {

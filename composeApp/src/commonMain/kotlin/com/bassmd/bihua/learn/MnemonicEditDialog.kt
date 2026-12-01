@@ -74,50 +74,31 @@ fun MnemonicEditDialog(
     onSave: (MnemonicEntry) -> Unit,
 ) {
     val labels = remember(mode) { mnemonicLabels(mode) }
-    val dialogKey = "${mode.name}:$character"
-    var part1 by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.part1.$dialogKey",
-    ) {
+    var part1 by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.part1.orEmpty())
     }
-    var part2 by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.part2.$dialogKey",
-    ) {
+    var part2 by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.part2.orEmpty())
     }
-    var part3 by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.part3.$dialogKey",
-    ) {
+    var part3 by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.part3.orEmpty())
     }
-    var person by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.person.$dialogKey",
-    ) {
+    var person by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.person.orEmpty())
     }
-    var place by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.place.$dialogKey",
-    ) {
+    var place by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.place.orEmpty())
     }
-    var action by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.action.$dialogKey",
-    ) {
+    var action by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.action.orEmpty())
     }
-    var story by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.story.$dialogKey",
-    ) {
+    var story by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.story.orEmpty())
     }
-    var strength by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.strength.$dialogKey",
-    ) {
+    var strength by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial?.strength ?: 3)
     }
-    var showSounds by androidx.compose.runtime.saveable.rememberSaveable(
-        key = "mnemonic.showSounds.$dialogKey",
-    ) {
+    var showSounds by androidx.compose.runtime.saveable.rememberSaveable(mode, character) {
         mutableStateOf(initial != null && listOf(initial.part1, initial.part2, initial.part3).any { it.isNotBlank() })
     }
     var meta by remember(character) {

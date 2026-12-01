@@ -36,7 +36,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -1481,13 +1481,6 @@ class IosProgressStore(
             matchesMode(id, card, mode) &&
             DayBoundary.date(card.firstAtMs, dayStartHour).toEpochDays().toInt() == epochDay
     }
-
-    private fun dayOf(atMs: Long): Int =
-        Instant.fromEpochMilliseconds(atMs)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .date
-            .toEpochDays()
-            .toInt()
 
     private fun decodeDocument(bytes: ByteArray): IosProgressFile? =
         runCatching {

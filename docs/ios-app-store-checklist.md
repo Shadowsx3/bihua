@@ -107,6 +107,12 @@ The submitted notes live in App Store Connect; the local copy is
   `store/marketing/store-creative.html`. Upload record:
   `docs/appstore-connect-assets.md`.
 
+## Current state
+
+- App Store 1.0 is approved and released.
+- 1.0.1 (6) is on TestFlight (`VALID`), not submitted for review.
+- `iosApp/project.yml` now builds 7 for the next archive.
+
 ## Submission record
 
 | Field | Value |

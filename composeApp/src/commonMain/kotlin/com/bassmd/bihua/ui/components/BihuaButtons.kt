@@ -12,7 +12,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -145,28 +144,6 @@ fun QuietAction(
     enabled: Boolean = true,
 ) {
     TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        modifier = modifier.heightIn(min = TouchTarget).actionLabel(text, enabled, onClick),
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-fun OutlineAction(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    enabled: Boolean = true,
-) {
-    OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,

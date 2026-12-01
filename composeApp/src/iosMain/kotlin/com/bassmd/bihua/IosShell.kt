@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import platform.Foundation.NSBundle
@@ -151,6 +152,8 @@ import com.bassmd.bihua.learn.NoRecommender
 import com.bassmd.bihua.ui.StrokeOrderScreen
 import com.bassmd.bihua.ui.components.BihuaBackground
 import com.bassmd.bihua.ui.components.BihuaSnackbarHost
+import com.bassmd.bihua.ui.theme.InkDark
+import com.bassmd.bihua.ui.theme.InkSoft
 import com.bassmd.bihua.ui.theme.BihuaTheme
 import com.bassmd.bihua.ui.theme.LightPalette
 import com.bassmd.bihua.ui.theme.LocalBihuaPalette
@@ -725,8 +728,10 @@ fun IosRouteScreen(
         val id = routeId.removePrefix("compare/")
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1200.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
-            if (entry == null) {
+            if (decorated == null) {
                 Loading()
+            } else if (entry == null) {
+                UnavailableRoute("That character is not in this course.", onPop)
             } else {
                 val seeded = remember(entry.id) {
                     val pending = IosDesk.pendingCompareEntries
@@ -780,8 +785,10 @@ fun IosRouteScreen(
                 }
                 guideFinished = true
             }
-            if (entry == null) {
+            if (decorated == null) {
                 Loading()
+            } else if (entry == null) {
+                UnavailableRoute("That character is not in this course.", onPop)
             } else {
                 StrokeOrderScreen(
                     entry = entry,
@@ -861,8 +868,10 @@ fun IosRouteScreen(
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization) {
             val list = IosDesk.studyLists.find(id)
             val loaded = decorated
-            if (list == null || loaded == null) {
+            if (loaded == null) {
                 Loading()
+            } else if (list == null) {
+                UnavailableRoute("That study list was removed.", onPop)
             } else {
                 StudyListDetailScreen(
                     list = list,
@@ -903,8 +912,10 @@ fun IosRouteScreen(
         val id = routeId.removePrefix("practice/")
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 1100.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
-            if (entry == null) {
+            if (decorated == null) {
                 Loading()
+            } else if (entry == null) {
+                UnavailableRoute("That character is not in this course.", onPop)
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
                     IosInkReader(onRequestInkCheck, onRequestInkModel)
@@ -936,7 +947,7 @@ fun IosRouteScreen(
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entries = IosDesk.pendingPaperEntries
             if (entries.isEmpty()) {
-                Loading()
+                UnavailableRoute("Those characters are no longer selected.", onPop)
             } else {
                 PaperDrillScreen(
                     entries = entries,
@@ -957,8 +968,10 @@ fun IosRouteScreen(
         val id = routeId.removePrefix("paper/")
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
-            if (entry == null) {
+            if (decorated == null) {
                 Loading()
+            } else if (entry == null) {
+                UnavailableRoute("That character is not in this course.", onPop)
             } else {
                 PaperDrillScreen(
                     entries = listOf(entry),
@@ -976,7 +989,7 @@ fun IosRouteScreen(
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entries = IosDesk.pendingDrillEntries
             if (entries.isEmpty()) {
-                Loading()
+                UnavailableRoute("Those characters are no longer selected.", onPop)
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
                     IosInkReader(onRequestInkCheck, onRequestInkModel)
@@ -1004,8 +1017,10 @@ fun IosRouteScreen(
         val id = routeId.removePrefix("drill/")
         Themed(settings.themeMode, pinyinNumbers = settings.pinyinNumbers, romanization = settings.showHangulRomanization, maxWidth = 900.dp) {
             val entry = decorated?.firstOrNull { it.id == id }
-            if (entry == null) {
+            if (decorated == null) {
                 Loading()
+            } else if (entry == null) {
+                UnavailableRoute("That character is not in this course.", onPop)
             } else {
                 val reader = androidx.compose.runtime.remember(onRequestInkCheck) {
                     IosInkReader(onRequestInkCheck, onRequestInkModel)
@@ -1031,8 +1046,10 @@ fun IosRouteScreen(
             val queue = IosDesk.pendingWords
                 ?: IosDesk.pendingWord?.let { listOf(it) }
             val loaded = characters
-            if (queue.isNullOrEmpty() || loaded == null) {
+            if (loaded == null) {
                 Loading()
+            } else if (queue.isNullOrEmpty()) {
+                UnavailableRoute("Those words are no longer open.", onPop)
             } else {
                 var index by remember(queue) { mutableIntStateOf(IosDesk.pendingWordIndex) }
                 val word = queue.getOrNull(index) ?: queue.first()
@@ -1565,7 +1582,7 @@ fun IosRouteScreen(
                     onOpenEntry = { next -> onPush("character/${next.id}") },
                     onPush = onPush,
                 )
-                else -> Text("That character is not in this course.")
+                else -> UnavailableRoute("That character is not in this course.", onPop)
             }
         }
         return
@@ -2832,6 +2849,37 @@ private fun Themed(
                 }
             }
         }
+    }
+}
+
+/**
+ * A route whose in-memory data disappeared (process death, a deleted list, or
+ * a content change). It must never leave the learner on a spinner with no way
+ * back.
+ */
+@Composable
+private fun UnavailableRoute(message: String, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "This screen is no longer available.",
+            style = MaterialTheme.typography.titleMedium,
+            color = InkDark,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            message,
+            style = MaterialTheme.typography.bodySmall,
+            color = InkSoft,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onBack) { Text("Go back") }
     }
 }
 

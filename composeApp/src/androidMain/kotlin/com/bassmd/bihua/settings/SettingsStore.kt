@@ -57,8 +57,6 @@ class SettingsStore(private val context: Context) {
     /** The settings value. The language is English until the picker exists. */
     suspend fun currentSettings(): AppSettings = settings.first()
 
-    suspend fun currentProfile(): UserProfile = profile.first()
-
     suspend fun updateSettings(transform: (AppSettings) -> AppSettings) =
         withContext(Dispatchers.IO) {
             // A full disk must not crash the UI; the value simply stays at its
@@ -73,7 +71,6 @@ class SettingsStore(private val context: Context) {
                 }
             }
         }
-
     suspend fun updateProfile(transform: (UserProfile) -> UserProfile) =
         withContext(Dispatchers.IO) {
             runCatching {

@@ -1,6 +1,5 @@
 package com.bassmd.bihua.backup
 
-import com.bassmd.bihua.settings.AppSettings
 import com.bassmd.bihua.settings.DayBoundary
 import kotlinx.datetime.TimeZone
 
@@ -126,7 +125,4 @@ internal object AndroidBackupFiles {
         )
     }
 
-    /** Used by report copy without importing an `AppSettings` default. */
-    fun defaultDayStartHour(settings: AppSettings?): Int =
-        settings?.dayStartHour ?: DayBoundary.DEFAULT_HOUR
 }

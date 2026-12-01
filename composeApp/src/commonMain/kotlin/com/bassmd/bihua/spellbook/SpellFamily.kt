@@ -114,9 +114,4 @@ object SpellFamilies {
 
     fun style(id: String): EffectStyle = byId[id]?.style ?: EffectStyle.PULSE
 
-    /** Chapters that actually hold at least one of the given families. */
-    fun chaptersOf(familyIds: Collection<String>): List<String> {
-        val present = familyIds.mapNotNull { byId[it]?.chapter }.toSet()
-        return chapters.filter { it in present }
-    }
 }

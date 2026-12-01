@@ -102,11 +102,6 @@ object FsrsWeights {
         }
     }
 
-    fun isDefault(weights: List<Float>): Boolean =
-        weights.isEmpty() || (weights.size == SIZE && weights.indices.all {
-            kotlin.math.abs(weights[it] - Fsrs7.DEFAULT_W[it]) < 0.000001f
-        })
-
     private fun trim(value: Float): String {
         val rounded = kotlin.math.round(value * 1_000_000f) / 1_000_000f
         return rounded.toString()

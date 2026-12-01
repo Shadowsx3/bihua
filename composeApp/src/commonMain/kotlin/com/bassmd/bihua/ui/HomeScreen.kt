@@ -1121,114 +1121,6 @@ private fun MetricCard(
         )
     }
 }
-
-@Composable
-private fun WeeklyCard(days: List<DayActivity>, onDayClick: (DayActivity) -> Unit) {
-    val total = days.sumOf { it.learned }
-    SoftCard(modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text("This week", style = MaterialTheme.typography.titleMedium, color = InkDark)
-                    Text(
-                        if (total == 0) "Your first session starts the chart." else "$total characters learned",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSoft,
-                    )
-                }
-                Pill("${formatCount(total)} new", Mint)
-            }
-            Spacer(Modifier.height(14.dp))
-            if (total == 0) {
-                EmptyWeek(days = days, onDayClick = onDayClick)
-            } else {
-                WeeklyBars(days = days, onDayClick = onDayClick)
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyWeek(days: List<DayActivity>, onDayClick: (DayActivity) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        days.forEach { day ->
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "${day.date}: ${day.reviewed} reviews, ${day.learned} learned"
-                    }
-                    .clickable { onDayClick(day) }
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Dot(Sky.copy(alpha = 0.35f), 8.dp)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    day.date.dayOfWeek.name.take(1),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = InkSoft,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WeeklyBars(days: List<DayActivity>, onDayClick: (DayActivity) -> Unit) {
-    val max = days.maxOfOrNull { it.learned + it.reviewed }?.coerceAtLeast(1) ?: 1
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        days.forEach { day ->
-            val value = (day.learned + day.reviewed).toFloat() / max
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "${day.date}: ${day.reviewed} reviews, ${day.learned} learned"
-                    }
-                    .clickable { onDayClick(day) }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Canvas(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                ) {
-                    val barWidth = size.width * 0.55f
-                    val barHeight = (size.height * value).coerceAtLeast(5.dp.toPx())
-                    drawRoundRect(
-                        color = if (day.date == currentLocalDate()) Mint else Sky.copy(alpha = 0.55f),
-                        topLeft = Offset((size.width - barWidth) / 2f, size.height - barHeight),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2f),
-                        style = androidx.compose.ui.graphics.drawscope.Fill,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    day.date.dayOfWeek.name.take(1),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = InkSoft,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun DailyGoalCard(goal: Int, newLeft: Int, modifier: Modifier = Modifier) {
     SoftCard(modifier.fillMaxWidth(), color = ButterTint(0.28f)) {
@@ -1244,21 +1136,6 @@ private fun DailyGoalCard(goal: Int, newLeft: Int, modifier: Modifier = Modifier
         }
     }
 }
-
-@Composable
-private fun SharedCard(modifier: Modifier = Modifier) {
-    SoftCard(modifier.fillMaxWidth(), color = Mint.copy(alpha = 0.20f)) {
-        Column {
-            Text("One shape, one memory", style = MaterialTheme.typography.titleMedium, color = InkDark)
-            Text(
-                "Learn 人 once and it counts in the other scripts. Readings stay separate.",
-                style = MaterialTheme.typography.bodySmall,
-                color = InkSoft,
-            )
-        }
-    }
-}
-
 @Composable
 private fun LevelCard(stats: com.bassmd.bihua.progress.PlayerStats) {
     SoftCard(Modifier.fillMaxWidth(), color = Lilac.copy(alpha = 0.16f)) {

@@ -831,3 +831,47 @@ rebuild is required before the next Play upload or TestFlight build.
 - `PaletteContrastTest` moved to `commonTest`, so the same WCAG checks now run
   in both the Android and iOS unit suites instead of Android only. iOS unit
   tests: **259/259**.
+
+## Fake-action audit — 1 Dec
+
+- Checked every user-visible success claim against the store it names, and
+  searched for queued/coming-soon/TODO/no-op clickables. No no-op buttons
+  remain: settings rows, Data export/import/reset, sync and undo, study lists,
+  the report composer, model downloads, the mnemonic studio, the quest, and
+  the practice tools all call real stores or platform APIs. The earlier
+  “Reset queued…” stub was the only fake action.
+- The Android note editor now reports “Note saved.” only after the database
+  write succeeds; a failure keeps the editor open with an inline error.
+- Bulk Mark known and Reset snackbars now reflect the actual store result
+  (and the reset copy is singular/plural correct).
+- iOS routes whose in-memory data disappears (process death, a deleted list,
+  a content change) no longer sit on an endless spinner. Word practice,
+  paper/drill lists, list detail, and compare/practice/paper/drill/stroke
+  routes show “This screen is no longer available.” with a Go back action.
+  `testMissingRouteOffersAWayBack` covers it.
+
+## Legacy audit — 1 Dec
+
+- Removed dead code with no references: Home’s old WeeklyCard / EmptyWeek /
+  WeeklyBars / SharedCard, EmptyState and OutlineAction, the unused token sets
+  Space / Radius / Elevation / Accent, the LilacDeep / GemDeep / Graphite
+  colours, the unused spellbook Csv parser and SpellFamily.chaptersOf, the old
+  grimoire SpellTier / spellTier / familyName, SettingsStore.currentProfile,
+  Speech.setRate, AndroidBackupFiles.defaultDayStartHour,
+  SettingsScreen.formatBytes, AppSettings.fsrsProfile, FsrsWeights.isDefault,
+  Brush.calligraphyTaper and IosProgressStore.dayOf. GlobalHeader’s unused
+  profile parameter is gone; the manifest now points roundIcon at the existing
+  ic_launcher_round.
+- Pruned 73 unused Android string resources and the translations for them;
+  locales keep the localised app name and the shipped widget labels only.
+- Replaced deprecated `rememberSaveable(key = …)` in MnemonicEditDialog with
+  positional (mode, character) inputs, and migrated the three
+  kotlinx.datetime.Instant imports to kotlin.time.Instant.
+- Kept on purpose: DB schema migrations, legacy card keys, the legacy iOS
+  session field, the LEGACY_ID study list and the old settings JSON keys, since
+  they keep existing installs and backups readable.
+- Found but not changed: `AppSettings.uiLanguage` is dormant (serialized, never
+  read by UI); `iosApp/BihuaWidgets` and `iosApp/WidgetShared` are not in
+  project.yml/pbxproj (unshipped widget sources); `CHANGELOG.md` still says
+  1.1.2 in progress; `docs/download/SHA256SUMS.txt` still describes the 1.1.2
+  landing-page APK. README status and the iOS build records are updated.

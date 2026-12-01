@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.sp
 import com.bassmd.bihua.content.CharacterEntry
 import com.bassmd.bihua.ui.components.pageVine
 import com.bassmd.bihua.content.StudyMode
-import com.bassmd.bihua.content.StudyStatus
 import com.bassmd.bihua.spellbook.Spell
 import com.bassmd.bihua.spellbook.SpellCategories
 import com.bassmd.bihua.ui.FoldState
@@ -78,20 +77,6 @@ import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.Peach
 import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
-
-/** How much of a spell the learner has earned the right to see. */
-enum class SpellTier { KNOWN, SEEN, LOCKED }
-
-/**
- * Known: the character and its meaning. Seen: the character, effect dimmed.
- * Locked: the character dimmed, family name shown, meaning hidden.
- * Derived from the course's own statuses; nothing is written here.
- */
-fun spellTier(status: StudyStatus?): SpellTier = when (status) {
-    StudyStatus.KNOWN -> SpellTier.KNOWN
-    StudyStatus.LEARNING, StudyStatus.REVIEW, StudyStatus.LEECH -> SpellTier.SEEN
-    StudyStatus.NEW, null -> SpellTier.LOCKED
-}
 
 /** One sheet of the book. A spread shows two consecutive pages on wide screens. */
 sealed class BookPage {
@@ -1074,43 +1059,4 @@ private fun sealGlyph(category: String, mode: StudyMode): String {
             "云" to "雲", "马" to "馬", "桥" to "橋", "时" to "時", "灵" to "靈",
         )[simplified] ?: simplified
     }
-}
-
-private fun familyName(family: String): String = when (family) {
-    "water" -> "Water"
-    "ice" -> "Ice"
-    "fire" -> "Fire"
-    "stone" -> "Stone"
-    "earth" -> "Earth"
-    "wood" -> "Wood"
-    "wind" -> "Wind"
-    "rain" -> "Rain"
-    "snow" -> "Snow"
-    "sun" -> "Sun"
-    "moon" -> "Moon"
-    "animal" -> "Creature"
-    "mountain" -> "Mountain"
-    "person" -> "Spark"
-    "hand" -> "Gesture"
-    "boat" -> "Vessel"
-    "metal" -> "Metal"
-    "lightning" -> "Lightning"
-    "cloud" -> "Cloud"
-    "light" -> "Light"
-    "shadow" -> "Shadow"
-    "mind" -> "Mind"
-    "dream" -> "Dream"
-    "sound" -> "Sound"
-    "time" -> "Time"
-    "tool" -> "Tool"
-    "rune" -> "Rune"
-    "mirror" -> "Mirror"
-    "key" -> "Key"
-    "potion" -> "Brew"
-    "illusion" -> "Illusion"
-    "oracle" -> "Omen"
-    "spirit" -> "Spirit"
-    "soul" -> "Soul"
-    "ward" -> "Ward"
-    else -> family.replaceFirstChar { it.uppercase() }
 }

@@ -4668,16 +4668,6 @@ private fun InkWidth.label(): String = when (this) {
     InkWidth.BOLD -> "Bold"
     InkWidth.BRUSH -> "Brush"
 }
-
-private fun formatBytes(bytes: Long): String {
-    val mb = bytes / (1024.0 * 1024.0)
-    return when {
-        mb >= 1.0 -> String.format(java.util.Locale.US, "%.1f MB", mb)
-        bytes >= 1024 -> "${bytes / 1024} KB"
-        else -> "$bytes B"
-    }
-}
-
 private fun OrientationLock.label(): String = when (this) {
     OrientationLock.AUTO -> "Auto"
     OrientationLock.LANDSCAPE -> "Landscape"

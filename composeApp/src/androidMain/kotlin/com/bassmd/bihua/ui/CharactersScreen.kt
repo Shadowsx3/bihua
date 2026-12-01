@@ -164,9 +164,9 @@ fun CharactersScreen(
     onSkip: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSuspend: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     /** Drops one character's card and review history so it returns as new. */
-    onResetCharacter: (CharacterEntry) -> Unit = {},
+    onResetCharacter: suspend (CharacterEntry) -> Boolean = { false },
     /** Marks several characters known at once (bulk selection). */
-    onMarkKnownMany: (List<CharacterEntry>) -> Unit = {},
+    onMarkKnownMany: suspend (List<CharacterEntry>) -> Boolean = { false },
     onToggleStudyList: (CharacterEntry) -> Unit = {},
     brush: com.bassmd.bihua.settings.BrushConfig = com.bassmd.bihua.settings.BrushConfig(),
     allowFinger: Boolean = false,
@@ -634,10 +634,16 @@ fun CharactersScreen(
                         TextButton(
                             enabled = enabled,
                             onClick = {
-                                onMarkKnownMany(chosen)
-                                exitSelection()
                                 scope.launch {
-                                    snackbar.showSnackbar("${chosen.size} marked as known.")
+                                    val ok = onMarkKnownMany(chosen)
+                                    exitSelection()
+                                    snackbar.showSnackbar(
+                                        if (ok) {
+                                            "${chosen.size} marked as known."
+                                        } else {
+                                            "Could not mark those characters. Try again."
+                                        }
+                                    )
                                 }
                             },
                         ) { Text("Mark known") }
@@ -778,11 +784,17 @@ fun CharactersScreen(
                         val entry = selected
                         showReset = false
                         resetChecked = false
-                        entry?.let(onResetCharacter)
-                        scope.launch {
-                            snackbar.showSnackbar(
-                                if (entry != null) "${entry.character} is new again." else "Character reset."
-                            )
+                        if (entry != null) {
+                            scope.launch {
+                                val ok = onResetCharacter(entry)
+                                snackbar.showSnackbar(
+                                    if (ok) {
+                                        "${entry.character} is new again."
+                                    } else {
+                                        "Could not reset ${entry.character}. Try again."
+                                    }
+                                )
+                            }
                         }
                     },
                     enabled = resetChecked,
@@ -797,7 +809,11 @@ fun CharactersScreen(
         val chosen = all.filter { it.id in selectedIds }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showBulkReset = false },
-            title = { Text("Reset ${chosen.size} characters?") },
+            title = {
+                Text(
+                    if (chosen.size == 1) "Reset 1 character?" else "Reset ${chosen.size} characters?",
+                )
+            },
             text = {
                 Text(
                     "They return as new and their review history is cleared. " +
@@ -808,10 +824,22 @@ fun CharactersScreen(
                 Button(
                     onClick = {
                         showBulkReset = false
-                        chosen.forEach(onResetCharacter)
-                        exitSelection()
                         scope.launch {
-                            snackbar.showSnackbar("${chosen.size} characters are new again.")
+                            var failures = 0
+                            chosen.forEach { if (!onResetCharacter(it)) failures++ }
+                            exitSelection()
+                            snackbar.showSnackbar(
+                                when {
+                                    failures == 0 && chosen.size == 1 ->
+                                        "1 character is new again."
+                                    failures == 0 ->
+                                        "${chosen.size} characters are new again."
+                                    failures == 1 ->
+                                        "1 character could not be reset. Try again."
+                                    else ->
+                                        "$failures characters could not be reset. Try again."
+                                }
+                            )
                         }
                     },
                 ) { Text("Reset") }
@@ -1367,6 +1395,7 @@ private fun CharacterDetail(
     var note by remember(entry.id) { mutableStateOf("") }
     var noteDraft by remember(entry.id) { mutableStateOf("") }
     var editingNote by remember(entry.id) { mutableStateOf(false) }
+    var noteError by remember(entry.id) { mutableStateOf(false) }
     var variants by remember(entry.id) { mutableStateOf(emptySet<String>()) }
     var history by remember(entry.id) { mutableStateOf<List<ReviewEntry>>(emptyList()) }
     var historyOpen by rememberSaveable(entry.id) { mutableStateOf(true) }
@@ -2208,15 +2237,30 @@ private fun CharacterDetail(
                     ) {
                         Button(
                             onClick = {
+                                val store = progress
                                 scope.launch {
-                                    runCatching { progress?.saveNote(entry.id, noteDraft.trim()) }
-                                    note = noteDraft.trim()
-                                    editingNote = false
-                                    onNoteSaved()
+                                    val saved = store != null && runCatching {
+                                        store.saveNote(entry.id, noteDraft.trim())
+                                    }.isSuccess
+                                    if (saved) {
+                                        note = noteDraft.trim()
+                                        editingNote = false
+                                        noteError = false
+                                        onNoteSaved()
+                                    } else {
+                                        noteError = true
+                                    }
                                 }
                             },
                             shape = CircleShape,
                         ) { Text("Save note") }
+                    }
+                    if (noteError) {
+                        Text(
+                            "Could not save the note. Free up space and try again.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 } else {
                     Text(

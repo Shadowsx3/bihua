@@ -369,8 +369,6 @@ data class AppSettings(
 
     fun hasCustomWeights(): Boolean = fsrsParameters() != null
 
-    fun fsrsProfile(profile: String): FsrsProfile? = fsrsProfiles[profile]
-
     fun fsrsParameters(profile: String): FloatArray? =
         if (profile == SHARED_WEIGHTS) fsrsParameters() else fsrsProfiles[profile]?.parameters()
 

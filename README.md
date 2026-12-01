@@ -4,12 +4,12 @@
 [![License: MIT](https://img.shields.io/badge/code%20license-MIT-2f7d55.svg)](LICENSE)
 [![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84.svg)](#requirements)
 [![iOS 18+](https://img.shields.io/badge/iOS-18%2B-000000.svg)](docs/ios-kmp-plan.md)
-[![Version](https://img.shields.io/badge/version-1.1.2-e89a6b.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.5-e89a6b.svg)](CHANGELOG.md)
 
 **An offline, handwriting-first app for learning to write and read Simplified
 Chinese, Traditional Chinese, Japanese, and Korean (Hangul and Hanja). Android
-is shipped; the iPhone and iPad app is complete and submitted for App
-Review (version 1.0, build 5).**
+is shipped; the iPhone and iPad app is approved (1.0), with 1.0.1 (6) on
+TestFlight.**
 
 The hand is the interface. Bihua asks the learner to produce a character from a
 cue, fades the reference guide over time, and schedules the next review with
@@ -53,11 +53,11 @@ On iPad the five sections live in a native sidebar; iPhone keeps the system tab
 bar. iOS has no widgets, local sync, foldable target, or crash attachment by
 design, and the app says nothing about them.
 
-Requires iOS 18 or later. TestFlight build 1.0 (3) is the current candidate; the
-App Store submission is waiting for final approval. Build with `make ios` or
-`make ios-ipad`. Architecture lives in `docs/ios-architecture.md`.
+Requires iOS 18 or later. App Store 1.0 is approved; 1.0.1 (6) is on TestFlight
+and includes the post-release fixes. Build with `make ios` or `make ios-ipad`.
+Architecture lives in `docs/ios-architecture.md`.
 
-## New in 1.1.2
+## What's new in 1.1.2
 
 - **Today and Week ahead widgets.** The Today widget shows the day's reviews
   and lessons as done and total, with one plain next-hours line. A dedicated
@@ -324,11 +324,10 @@ code or content.
 
 ## Status
 
-**1.1.1 is live on Play.** The current development version is **1.1.2
-(versionCode 23)**. It adds Today and Week ahead widgets, All time and a
-GitHub-style year heatmap, a local report composer with an optional saved
-crash, a splash that no longer jumps, and two-page landscape layouts for Home,
-Practice, the spell quest, its draw screen, and the grimoire.
+**1.1.3 is live on Play.** 1.1.4 (25) is in closed testing and 1.1.5 (26) is
+the next patch; see `docs/play-store-submission.md` and
+`store/release-notes-1.1.5.txt` for the current build. The 1.1.2 notes below
+stay as history; `CHANGELOG.md` has not caught up yet.
 
 New learners start with five new characters a day, reviews are mixed with new
 lessons, and the session progress bar fills to the next lesson. The app also has

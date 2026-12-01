@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import kotlin.math.pow
 
 /**
  * A filled brush shape. Building the outline instead of drawing dozens of
@@ -66,18 +65,6 @@ fun DrawScope.drawGuideLine(
         color = color,
         alpha = 0.12f,
     )
-}
-
-/**
- * Natural entry, pressure through the middle, and a lifted exit. Used by the
- * learner's ink and by the green stroke-order guide.
- */
-fun calligraphyTaper(t: Float): Float {
-    val position = t.coerceIn(0f, 1f)
-    val body = 0.55f + 0.45f * kotlin.math.sin(kotlin.math.PI.toFloat() * position).pow(0.35f)
-    val entry = 0.84f + 0.16f * (position / 0.12f).coerceIn(0f, 1f)
-    val exit = 0.80f + 0.20f * ((1f - position) / 0.16f).coerceIn(0f, 1f)
-    return body * entry * exit
 }
 
 /** A path fallback for the few glyphs that only ship an SVG outline. */

@@ -335,7 +335,11 @@ fun CharactersOverviewScreen(
         val chosen = characters.filter { it.id in selectedIds }
         AlertDialog(
             onDismissRequest = { showBulkReset = false },
-            title = { Text("Reset ${chosen.size} characters?") },
+            title = {
+                Text(
+                    if (chosen.size == 1) "Reset 1 character?" else "Reset ${chosen.size} characters?",
+                )
+            },
             text = {
                 Text(
                     "They return as new and their review history is cleared. " +

@@ -97,9 +97,6 @@ val GridLine: Color
 val Shadow: Color
     @Composable @ReadOnlyComposable get() = LocalBihuaPalette.current.shadow
 
-val Graphite: Color
-    @Composable @ReadOnlyComposable get() = LocalBihuaPalette.current.graphite
-
 val GuideGreen: Color
     @Composable @ReadOnlyComposable get() = LocalBihuaPalette.current.guideGreen
 
@@ -164,10 +161,8 @@ val Gem = Color(0xFF2DD4BF)
 val MintDeep = Color(0xFF15803D)
 val PeachDeep = Color(0xFFC2410C)
 val SkyDeep = Color(0xFF0369A1)
-val LilacDeep = Color(0xFF6D28D9)
 val ButterDeep = Color(0xFFA16207)
 val RoseDeep = Color(0xFFBE123C)
-val GemDeep = Color(0xFF0F766E)
 
 /** Lifted accents for text and icons on the dark paper. */
 val SkyLight = Color(0xFF8CC8E8)

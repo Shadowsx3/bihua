@@ -1356,33 +1356,33 @@ fun BihuaApp(
             }
         }
     }
-    val resetCharacter: (CharacterEntry) -> Unit = { entry ->
-        scope.launch {
-            runCatching { progressStore.reset(entry, settings) }
-            runCatching {
-                store.updateSettings { current ->
-                    current.copy(
-                        suspendedIds = current.suspendedIds - entry.id,
-                        skippedUntil = current.skippedUntil - entry.id,
-                        priorityIds = current.priorityIds - entry.id,
-                    )
-                }
+    val resetCharacter: suspend (CharacterEntry) -> Boolean = { entry ->
+        val ok = runCatching { progressStore.reset(entry, settings) }.isSuccess
+        runCatching {
+            store.updateSettings { current ->
+                current.copy(
+                    suspendedIds = current.suspendedIds - entry.id,
+                    skippedUntil = current.skippedUntil - entry.id,
+                    priorityIds = current.priorityIds - entry.id,
+                )
             }
-            progressVersion++
         }
+        progressVersion++
+        ok
     }
-    val markKnownMany: (List<CharacterEntry>) -> Unit = { entries ->
-        if (entries.isNotEmpty()) {
-            scope.launch {
-                runCatching {
-                    progressStore.markKnown(
-                        entries,
-                        settings,
-                        entries.mapTo(HashSet()) { it.id },
-                    )
-                }
-                progressVersion++
-            }
+    val markKnownMany: suspend (List<CharacterEntry>) -> Boolean = { entries ->
+        if (entries.isEmpty()) {
+            true
+        } else {
+            val ok = runCatching {
+                progressStore.markKnown(
+                    entries,
+                    settings,
+                    entries.mapTo(HashSet()) { it.id },
+                )
+            }.isSuccess
+            progressVersion++
+            ok
         }
     }
     var wordPractice by remember { mutableStateOf<com.bassmd.bihua.content.WordContext?>(null) }
@@ -2269,7 +2269,6 @@ fun BihuaApp(
                             GlobalHeader(
                                 mode = mode,
                                 onModeChange = changeMode,
-                                profile = profile,
                             )
                         }
                         if (contentError != null && tab != Tab.SETTINGS) {
@@ -2433,7 +2432,6 @@ fun BihuaApp(
                             GlobalHeader(
                                 mode = mode,
                                 onModeChange = changeMode,
-                                profile = profile,
                             )
                         }
                         if (contentError != null && tab != Tab.SETTINGS) {
@@ -3053,8 +3051,8 @@ private fun AppContent(
     onPrioritize: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSkip: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSuspend: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
-    onResetCharacter: (CharacterEntry) -> Unit = {},
-    onMarkKnownMany: (List<CharacterEntry>) -> Unit = {},
+    onResetCharacter: suspend (CharacterEntry) -> Boolean = { false },
+    onMarkKnownMany: suspend (List<CharacterEntry>) -> Boolean = { false },
     onToggleStudyList: (CharacterEntry) -> Unit = {},
     memoryLevels: Map<String, MemoryLevel> = emptyMap(),
     onSetMemoryLevel: (CharacterEntry, MemoryLevel?) -> Unit = { _, _ -> },
@@ -3297,7 +3295,6 @@ private fun BihuaLocals(
 private fun GlobalHeader(
     mode: StudyMode,
     onModeChange: (StudyMode) -> Unit,
-    profile: UserProfile,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = maxWidth < 620.dp

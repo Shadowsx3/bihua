@@ -76,12 +76,6 @@ class Speech(private val context: Context) : AutoCloseable {
             }
         }, INIT_TIMEOUT_MS)
     }
-
-    fun setRate(value: Float) {
-        rate = value.coerceIn(0.5f, 1.3f)
-        engine?.setSpeechRate(rate)
-    }
-
     /** Warm the engine and select the script's voice before the first tap. */
     fun prepare(mode: StudyMode) {
         pendingMode = mode

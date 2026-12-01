@@ -36,6 +36,8 @@ are `ACTIVE` and travel with version 1.0 when it is submitted. Key artwork
 
 - TestFlight build 5 (`f7e0b627-d36e-4066-b497-7f06983072be`) is `VALID` and
   attached to version 1.0.
+- TestFlight build 6 (`b5a0448c-0eb5-4693-92bb-7ca84c2bad74`) is `VALID` for
+  1.0.1; it was not submitted for review.
 - Review submission `641800e4-28f5-40e6-859b-6fff8e4f9cf5`, submitted
   28 November 2026 19:13 UTC, state `WAITING_FOR_REVIEW`, manual release.
 
