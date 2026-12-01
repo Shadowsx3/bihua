@@ -1882,6 +1882,39 @@ fun IosRouteScreen(
                     brush = settings.brush,
                     allowFinger = settings.allowFingerDrawing,
                     onOpenDictionary = { onPush("dictionary") },
+                    onBulkMarkKnown = { entries ->
+                        if (entries.isNotEmpty()) {
+                            IosDesk.progress.markKnown(
+                                entries,
+                                settings,
+                                entries.mapTo(HashSet()) { it.id },
+                            )
+                        }
+                    },
+                    onBulkSuspend = { entries ->
+                        if (entries.isNotEmpty()) {
+                            val ids = entries.mapTo(HashSet()) { it.id }
+                            IosDesk.store.updateSettings { current ->
+                                current.copy(
+                                    suspendedIds = current.suspendedIds + ids,
+                                    skippedUntil = current.skippedUntil - ids,
+                                )
+                            }
+                        }
+                    },
+                    onBulkReset = { entries ->
+                        if (entries.isNotEmpty()) {
+                            entries.forEach { IosDesk.progress.resetCharacter(it, settings) }
+                            val ids = entries.mapTo(HashSet()) { it.id }
+                            IosDesk.store.updateSettings { current ->
+                                current.copy(
+                                    priorityIds = current.priorityIds - ids,
+                                    skippedUntil = current.skippedUntil - ids,
+                                    suspendedIds = current.suspendedIds - ids,
+                                )
+                            }
+                        }
+                    },
                     detailPane = { entry, onSelectEntry ->
                         IosCharacterDetailPage(
                             entry = entry,

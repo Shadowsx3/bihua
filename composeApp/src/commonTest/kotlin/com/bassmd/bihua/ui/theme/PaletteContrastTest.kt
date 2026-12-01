@@ -1,9 +1,9 @@
 package com.bassmd.bihua.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import kotlin.math.max
+import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -32,7 +32,7 @@ class PaletteContrastTest {
 
     private fun assertReadable(name: String, foreground: Color, background: Color, minimum: Double) {
         val ratio = contrast(foreground, background)
-        assertTrue("$name is $ratio, expected at least $minimum", ratio >= minimum)
+        assertTrue(ratio >= minimum, "$name is $ratio, expected at least $minimum")
     }
 
     @Test

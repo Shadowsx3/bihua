@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Compare
 import androidx.compose.material.icons.rounded.Edit
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,6 +66,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -132,6 +135,10 @@ fun CharactersOverviewScreen(
     detailPane: (@Composable (entry: CharacterEntry, onSelectEntry: (CharacterEntry) -> Unit) -> Unit)? = null,
     /** The iOS shell hides its native root bar, so Dictionary lives in this header. */
     onOpenDictionary: (() -> Unit)? = null,
+    /** Bulk actions for a large library; null hides the selection entry. */
+    onBulkMarkKnown: ((List<CharacterEntry>) -> Unit)? = null,
+    onBulkSuspend: ((List<CharacterEntry>) -> Unit)? = null,
+    onBulkReset: ((List<CharacterEntry>) -> Unit)? = null,
     modifier: Modifier = Modifier,
     /** Space the native shell reserves below the last row for the tab bar. */
     bottomClearance: Dp = 0.dp,
@@ -144,6 +151,21 @@ fun CharactersOverviewScreen(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showDrawSearch by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var showBulkReset by remember { mutableStateOf(false) }
+    val canBulk = onBulkMarkKnown != null || onBulkSuspend != null || onBulkReset != null
+    val exitSelection: () -> Unit = {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+    val toggleSelected: (CharacterEntry) -> Unit = { entry ->
+        selectedIds = if (entry.id in selectedIds) {
+            selectedIds - entry.id
+        } else {
+            selectedIds + entry.id
+        }
+    }
     val levels = remember(characters) {
         characters.map { it.levelLabel.ifBlank { "Level ${it.level}" } }.distinct()
     }
@@ -158,7 +180,8 @@ fun CharactersOverviewScreen(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         // iPad portrait and landscape clear both thresholds. iPhone landscape
         // is wide but short, and must keep the pushed phone detail.
         val wide = detailPane != null && maxWidth >= 700.dp && maxHeight >= 600.dp
@@ -188,7 +211,23 @@ fun CharactersOverviewScreen(
                     frequencyLimit = frequencyLimit,
                     writingOnly = writingOnly,
                     selectedId = selectedId,
-                    onSelect = { entry -> selectedId = entry.id },
+                    onSelect = { entry ->
+                        if (selectionMode) toggleSelected(entry) else selectedId = entry.id
+                    },
+                    selectionMode = selectionMode,
+                    selectedIds = selectedIds,
+                    onToggleSelectionMode = if (canBulk) {
+                        {
+                            if (selectionMode) {
+                                exitSelection()
+                            } else {
+                                selectedId = null
+                                selectionMode = true
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     onOpenFilters = { showFilters = true },
                     onDrawSearch = { showDrawSearch = true },
                     onOpenDictionary = onOpenDictionary,
@@ -199,7 +238,7 @@ fun CharactersOverviewScreen(
                     bottomClearance = bottomClearance,
                 )
                 val selected = selectedId?.let { id -> characters.firstOrNull { it.id == id } }
-                if (selected != null) {
+                if (selected != null && !selectionMode) {
                     Box(
                         modifier = Modifier
                             .width(390.dp)
@@ -227,7 +266,22 @@ fun CharactersOverviewScreen(
                 frequencyLimit = frequencyLimit,
                 writingOnly = writingOnly,
                 selectedId = null,
-                onSelect = onOpen,
+                onSelect = { entry ->
+                    if (selectionMode) toggleSelected(entry) else onOpen(entry)
+                },
+                selectionMode = selectionMode,
+                selectedIds = selectedIds,
+                onToggleSelectionMode = if (canBulk) {
+                    {
+                        if (selectionMode) {
+                            exitSelection()
+                        } else {
+                            selectionMode = true
+                        }
+                    }
+                } else {
+                    null
+                },
                 onOpenFilters = { showFilters = true },
                 onDrawSearch = { showDrawSearch = true },
                 onOpenDictionary = onOpenDictionary,
@@ -236,6 +290,31 @@ fun CharactersOverviewScreen(
                 bottomClearance = bottomClearance,
             )
         }
+    }
+    if (selectionMode && canBulk) {
+        BulkSelectionBar(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            count = selectedIds.size,
+            bottomClearance = bottomClearance,
+            onSelectAll = { selectedIds = filtered.mapTo(HashSet()) { it.id } },
+            onMarkKnown = onBulkMarkKnown?.let { action ->
+                {
+                    action(characters.filter { it.id in selectedIds })
+                    exitSelection()
+                }
+            },
+            onSuspend = onBulkSuspend?.let { action ->
+                {
+                    action(characters.filter { it.id in selectedIds })
+                    exitSelection()
+                }
+            },
+            onReset = onBulkReset?.let {
+                { showBulkReset = true }
+            },
+            onCancel = exitSelection,
+        )
+    }
     }
 
 
@@ -250,6 +329,31 @@ fun CharactersOverviewScreen(
                 query = glyph
             },
             onDismiss = { showDrawSearch = false },
+        )
+    }
+    if (showBulkReset) {
+        val chosen = characters.filter { it.id in selectedIds }
+        AlertDialog(
+            onDismissRequest = { showBulkReset = false },
+            title = { Text("Reset ${chosen.size} characters?") },
+            text = {
+                Text(
+                    "They return as new and their review history is cleared. " +
+                        "Notes, lists, and other characters stay. This cannot be undone.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBulkReset = false
+                        onBulkReset?.invoke(chosen)
+                        exitSelection()
+                    },
+                ) { Text("Reset", color = Rose) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkReset = false }) { Text("Cancel") }
+            },
         )
     }
     if (showFilters) {
@@ -329,6 +433,9 @@ private fun CharactersListPane(
     writingOnly: Boolean,
     selectedId: String?,
     onSelect: (CharacterEntry) -> Unit,
+    selectionMode: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
+    onToggleSelectionMode: (() -> Unit)? = null,
     onOpenFilters: () -> Unit,
     onDrawSearch: () -> Unit,
     onOpenDictionary: (() -> Unit)?,
@@ -395,6 +502,30 @@ private fun CharactersListPane(
                             contentDescription = "Filters",
                             tint = InkDark,
                         )
+                    }
+                }
+            }
+            val selectionButton: @Composable () -> Unit = {
+                val toggle = onToggleSelectionMode
+                if (toggle != null) {
+                    Surface(
+                        onClick = toggle,
+                        shape = CircleShape,
+                        color = if (selectionMode) Sky.copy(alpha = 0.45f) else PaperWarm,
+                        border = BorderStroke(1.dp, InkSoft.copy(alpha = 0.16f)),
+                        modifier = Modifier.size(52.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (selectionMode) Icons.Rounded.Close else Icons.Rounded.Checklist,
+                                contentDescription = if (selectionMode) {
+                                    "Cancel selection"
+                                } else {
+                                    "Select characters"
+                                },
+                                tint = InkDark,
+                            )
+                        }
                     }
                 }
             }
@@ -471,6 +602,7 @@ private fun CharactersListPane(
                 ) {
                     dictionaryButton()
                     filterButton()
+                    selectionButton()
                 }
                 searchField(Modifier.fillMaxWidth())
                 CappedFontScale(FIELD_TEXT_MAX_SCALE) {
@@ -509,6 +641,7 @@ private fun CharactersListPane(
                 ) {
                     searchField(Modifier.weight(1f))
                     filterButton()
+                    selectionButton()
                 }
                 // Six chips no longer fit one phone row. Wrapping from the
                 // left keeps the last filter readable instead of clipping it
@@ -586,6 +719,8 @@ private fun CharactersListPane(
                     CharacterCard(
                         entry = entry,
                         selected = entry.id == selectedId,
+                        actionSelected = entry.id in selectedIds,
+                        selectionMode = selectionMode,
                         onClick = { onSelect(entry) },
                     )
                 }
@@ -615,6 +750,8 @@ private fun CharactersListPane(
                                 entry = entry,
                                 showLevel = false,
                                 selected = entry.id == selectedId,
+                                actionSelected = entry.id in selectedIds,
+                                selectionMode = selectionMode,
                                 onClick = { onSelect(entry) },
                             )
                         }
@@ -671,6 +808,8 @@ private fun CharacterCard(
     entry: CharacterEntry,
     showLevel: Boolean = true,
     selected: Boolean = false,
+    actionSelected: Boolean = false,
+    selectionMode: Boolean = false,
     onClick: () -> Unit,
 ) {
     val reading = displayCharacterReading(
@@ -685,6 +824,7 @@ private fun CharacterCard(
     val label = buildString {
         append("${entry.character}, $reading, ${entry.meaning}, ${entry.status.label}")
         if (known) append(", completed")
+        if (actionSelected) append(", selected")
     }
     Surface(
         modifier = Modifier
@@ -699,12 +839,13 @@ private fun CharacterCard(
                 }
             },
         shape = RoundedCornerShape(20.dp),
-        color = if (selected) Sky.copy(alpha = 0.40f) else PaperWarm,
+        color = if (selected || actionSelected) Sky.copy(alpha = 0.40f) else PaperWarm,
         border = BorderStroke(
             1.dp,
-            if (selected) Sky else InkSoft.copy(alpha = 0.12f),
+            if (selected || actionSelected) Sky else InkSoft.copy(alpha = 0.12f),
         ),
     ) {
+        Box {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -745,6 +886,28 @@ private fun CharacterCard(
                     )
                 }
             }
+        }
+        if (selectionMode) {
+            Surface(
+                shape = CircleShape,
+                color = if (actionSelected) Mint else PaperWarm,
+                border = BorderStroke(1.5.dp, InkSoft.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp),
+            ) {
+                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                    if (actionSelected) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = InkDark,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 }
@@ -1711,5 +1874,54 @@ private fun DetailTokenRow(
             modifier = Modifier.width(110.dp),
         )
         Box(Modifier.weight(1f)) { content() }
+    }
+}
+
+/**
+ * The phone/tablet bulk bar. FlowRow keeps every action reachable at AX sizes;
+ * a plain Row crushed the last button to zero width.
+ */
+@Composable
+private fun BulkSelectionBar(
+    modifier: Modifier = Modifier,
+    count: Int,
+    bottomClearance: Dp,
+    onSelectAll: () -> Unit,
+    onMarkKnown: (() -> Unit)?,
+    onSuspend: (() -> Unit)?,
+    onReset: (() -> Unit)?,
+    onCancel: () -> Unit,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp + bottomClearance),
+        shape = RoundedCornerShape(24.dp),
+        color = PaperWarm,
+        tonalElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "$count selected",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = InkDark,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onSelectAll) { Text("Select all") }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                onMarkKnown?.let { action ->
+                    TextButton(onClick = action) { Text("Mark known") }
+                }
+                onSuspend?.let { action ->
+                    TextButton(onClick = action) { Text("Suspend") }
+                }
+                onReset?.let { action ->
+                    TextButton(onClick = action) { Text("Reset", color = Rose) }
+                }
+                TextButton(onClick = onCancel) { Text("Cancel") }
+            }
+        }
     }
 }

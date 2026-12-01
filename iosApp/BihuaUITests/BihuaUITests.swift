@@ -130,7 +130,7 @@ final class BihuaUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", name)
         )
         let row = query.firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "missing Settings row: \(name)")
         usleep(300_000)
         row.tap()
         XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 5))
@@ -2366,4 +2366,110 @@ final class BihuaUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
         #endif
     }
+
+    // MARK: - Bulk parity and spoken labels
+
+    func testBulkSelectionMarksAndResetsCharacters() {
+        let app = launch()
+        tabButton(app, "Characters").tap()
+
+        let tile = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        app.buttons["Select characters"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+        tile.tap()
+        XCTAssertTrue(app.staticTexts["1 selected"].waitForExistence(timeout: 5))
+
+        app.buttons["Mark known"].firstMatch.tap()
+        XCTAssertTrue(
+            element(app, "爱, ài, to love, Known, completed").waitForExistence(timeout: 10)
+        )
+
+        app.buttons["Select characters"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+        element(app, "爱, ài, to love, Known, completed").tap()
+        app.buttons["Reset"].firstMatch.tap()
+        XCTAssertTrue(containing(app, "Reset 1 characters?").waitForExistence(timeout: 5))
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Reset")).allElementsBoundByIndex.last
+        XCTAssertNotNil(confirm)
+        confirm?.tap()
+        XCTAssertTrue(element(app, "爱, ài, to love, New").waitForExistence(timeout: 10))
+    }
+
+    func testVisibleButtonsHaveSpokenLabels() {
+        let app = launch()
+        for tab in ["Home", "Characters", "Practice", "Progress", "Settings"] {
+            tabButton(app, tab).tap()
+            assertButtonsLabeled(app, tab)
+        }
+        tabButton(app, "Characters").tap()
+        let tile = element(app, "爱, ài, to love, New")
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        tile.tap()
+        XCTAssertTrue(containing(app, "Practice this character").waitForExistence(timeout: 10))
+        assertButtonsLabeled(app, "Characters/detail")
+        let characterBack = app.navigationBars.buttons.firstMatch
+        if characterBack.waitForExistence(timeout: 5) {
+            characterBack.tap()
+        }
+        XCTAssertTrue(tile.waitForExistence(timeout: 10))
+        app.buttons["Select characters"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["0 selected"].waitForExistence(timeout: 5))
+        assertButtonsLabeled(app, "Characters/select")
+        app.buttons["Cancel selection"].firstMatch.tap()
+        usleep(300_000)
+
+        let sections = [
+            ("Profile", "Profile", "Profile"),
+            ("Practice", "Practice", "Practice"),
+            ("Study", "Study", "Study"),
+            ("Reminders", "Reminders", "Reminders"),
+            ("Schedule", "Schedule", "Schedule"),
+            ("Writing", "Writing", "Writing"),
+            ("Display", "Display", "Display"),
+            ("Data", "Data", "Data"),
+            ("Help", "Help and tour", "Help and tour"),
+            ("About", "About", "About"),
+        ]
+        for (query, rowPrefix, title) in sections {
+            tabButton(app, "Settings").tap()
+            XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+            usleep(400_000)
+            let search = app.textViews.firstMatch.exists
+                ? app.textViews.firstMatch
+                : app.textFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "Settings search is missing")
+            search.tap()
+            if let value = search.value as? String, value != "Search settings", !value.isEmpty {
+                search.typeText(
+                    String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count)
+                )
+            }
+            search.typeText(query)
+            let row = app.scrollViews.buttons.matching(
+                NSPredicate(format: "label BEGINSWITH %@", rowPrefix)
+            ).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "missing Settings row: \(title)")
+            row.tap()
+            XCTAssertTrue(
+                app.staticTexts[title].waitForExistence(timeout: 5),
+                "Settings/\(title) did not open"
+            )
+            assertButtonsLabeled(app, "Settings/\(title)")
+            let back = app.buttons["Back to settings"].firstMatch
+            XCTAssertTrue(back.waitForExistence(timeout: 5), "Settings/\(title) has no back")
+            back.tap()
+            usleep(600_000)
+        }
+    }
+
+    private func assertButtonsLabeled(_ app: XCUIApplication, _ screen: String) {
+        for button in app.buttons.allElementsBoundByIndex where button.isHittable {
+            XCTAssertFalse(
+                button.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                "\(screen): a visible button has no spoken label"
+            )
+        }
+    }
+
 }

@@ -813,3 +813,21 @@ rebuild is required before the next Play upload or TestFlight build.
   AVD: two marked known, two reset to New, a single reset to New, and the
   action bar wraps cleanly at 1.5× text. iOS bulk selection is not in this
   pass; iOS has the single reset.
+
+## iOS parity for bulk, reset, and the a11y gate — 1 Dec
+
+- iOS now has the Android bulk flow: Select, check overlays, Select all, and
+  Mark known / Suspend / Reset (confirmed) / Cancel on the shared Characters
+  grid, with FlowRow so the bar wraps at AX sizes. The wide two-pane layout
+  hides the detail pane while selecting.
+- The shared detail already had the single reset; both paths call
+  `IosProgressStore.resetCharacter` (card plus its history) and clear
+  pin/skip/suspend.
+- New XCUITests: `testBulkSelectionMarksAndResetsCharacters` runs the select →
+  mark known → reset → New flow, and `testVisibleButtonsHaveSpokenLabels`
+  sweeps the five tabs, the character detail, bulk selection, and all ten
+  Settings subpages with no empty button labels. Both pass on iPhone 17 Pro and
+  iPad Pro 13-inch (two-pane). The full iOS suite is **85/85** on the iPhone.
+- `PaletteContrastTest` moved to `commonTest`, so the same WCAG checks now run
+  in both the Android and iOS unit suites instead of Android only. iOS unit
+  tests: **259/259**.
