@@ -38,6 +38,8 @@ are `ACTIVE` and travel with version 1.0 when it is submitted. Key artwork
   attached to version 1.0.
 - TestFlight build 6 (`b5a0448c-0eb5-4693-92bb-7ca84c2bad74`) is `VALID` for
   1.0.1; it was not submitted for review.
+- TestFlight build 7 (`d8d6af98-b357-45db-9a83-9609fcc4d7cb`) is `VALID` for
+  1.0.1; it carries the post-6 fixes and was not submitted for review.
 - Review submission `641800e4-28f5-40e6-859b-6fff8e4f9cf5`, submitted
   28 November 2026 19:13 UTC, state `WAITING_FOR_REVIEW`, manual release.
 

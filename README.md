@@ -8,7 +8,7 @@
 
 **An offline, handwriting-first app for learning to write and read Simplified
 Chinese, Traditional Chinese, Japanese, and Korean (Hangul and Hanja). Android
-is shipped; the iPhone and iPad app is approved (1.0), with 1.0.1 (6) on
+is shipped; the iPhone and iPad app is approved (1.0), with 1.0.1 (7) on
 TestFlight.**
 
 The hand is the interface. Bihua asks the learner to produce a character from a
@@ -53,7 +53,7 @@ On iPad the five sections live in a native sidebar; iPhone keeps the system tab
 bar. iOS has no widgets, local sync, foldable target, or crash attachment by
 design, and the app says nothing about them.
 
-Requires iOS 18 or later. App Store 1.0 is approved; 1.0.1 (6) is on TestFlight
+Requires iOS 18 or later. App Store 1.0 is approved; 1.0.1 (7) is on TestFlight
 and includes the post-release fixes. Build with `make ios` or `make ios-ipad`.
 Architecture lives in `docs/ios-architecture.md`.
 

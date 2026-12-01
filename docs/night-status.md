@@ -875,3 +875,12 @@ rebuild is required before the next Play upload or TestFlight build.
   project.yml/pbxproj (unshipped widget sources); `CHANGELOG.md` still says
   1.1.2 in progress; `docs/download/SHA256SUMS.txt` still describes the 1.1.2
   landing-page APK. README status and the iOS build records are updated.
+
+## TestFlight 1.0.1 (7) — 1 Dec
+
+- Archived and exported from the cleaned tree at
+  `build/ios-testflight-1.0.1-7/`; the IPA is signed with the App Store
+  distribution identity (Store profile, `get-task-allow=false`).
+- Uploaded with altool: delivery `d8d6af98-b357-45db-9a83-9609fcc4d7cb`,
+  58,301,242 bytes, **UPLOAD SUCCEEDED**, processing state **VALID**.
+- Version 1.0.1, build 7, minimum iOS 18. No App Review submission was made.
