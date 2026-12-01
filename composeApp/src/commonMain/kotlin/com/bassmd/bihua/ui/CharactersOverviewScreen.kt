@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.HorizontalDivider
@@ -110,6 +111,7 @@ import com.bassmd.bihua.ui.theme.Lilac
 import com.bassmd.bihua.ui.theme.Mint
 import com.bassmd.bihua.ui.theme.Paper
 import com.bassmd.bihua.ui.theme.PaperWarm
+import com.bassmd.bihua.ui.theme.Rose
 import com.bassmd.bihua.ui.theme.Sky
 
 /**
@@ -782,6 +784,8 @@ fun CharacterDetailOverviewScreen(
     onTogglePin: (() -> Unit)? = null,
     onSkip: (() -> Unit)? = null,
     onSuspend: (() -> Unit)? = null,
+    /** Drops the card and its history so the character returns as new. */
+    onReset: (() -> Unit)? = null,
     onMatureChange: (Boolean) -> Unit = {},
     onOpenWord: (WordContext) -> Unit = {},
     onLoadMeta: suspend (String) -> CharacterMeta? = { null },
@@ -814,6 +818,7 @@ fun CharacterDetailOverviewScreen(
     val hasMatureWords = remember(entry.words) { entry.words.any { it.mature } }
     val known = entry.status == StudyStatus.KNOWN
     var confirmMature by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (confirmMature) {
@@ -839,6 +844,32 @@ fun CharacterDetailOverviewScreen(
                 androidx.compose.material3.TextButton(
                     onClick = { confirmMature = false },
                 ) { Text("Keep hidden") }
+            },
+        )
+    }
+
+    if (confirmReset && onReset != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset ${entry.character}?") },
+            text = {
+                Text(
+                    "This clears the card state and review history for this character. " +
+                        "Notes, lists, and the other characters stay. This cannot be undone.",
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        confirmReset = false
+                        onReset?.invoke()
+                    },
+                ) { Text("Reset", color = Rose) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { confirmReset = false },
+                ) { Text("Cancel") }
             },
         )
     }
@@ -1056,6 +1087,21 @@ fun CharacterDetailOverviewScreen(
                                     Icons.Rounded.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = InkSoft,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        onReset?.let {
+                            ManageDivider()
+                            ManageActionRow(
+                                title = "Reset this character",
+                                detail = "Returns as new; review history is cleared",
+                                onClick = { confirmReset = true },
+                            ) {
+                                Icon(
+                                    Icons.Rounded.RestartAlt,
+                                    contentDescription = null,
+                                    tint = Rose,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }

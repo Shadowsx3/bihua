@@ -1356,6 +1356,35 @@ fun BihuaApp(
             }
         }
     }
+    val resetCharacter: (CharacterEntry) -> Unit = { entry ->
+        scope.launch {
+            runCatching { progressStore.reset(entry, settings) }
+            runCatching {
+                store.updateSettings { current ->
+                    current.copy(
+                        suspendedIds = current.suspendedIds - entry.id,
+                        skippedUntil = current.skippedUntil - entry.id,
+                        priorityIds = current.priorityIds - entry.id,
+                    )
+                }
+            }
+            progressVersion++
+        }
+    }
+    val markKnownMany: (List<CharacterEntry>) -> Unit = { entries ->
+        if (entries.isNotEmpty()) {
+            scope.launch {
+                runCatching {
+                    progressStore.markKnown(
+                        entries,
+                        settings,
+                        entries.mapTo(HashSet()) { it.id },
+                    )
+                }
+                progressVersion++
+            }
+        }
+    }
     var wordPractice by remember { mutableStateOf<com.bassmd.bihua.content.WordContext?>(null) }
     var wordPracticeFromHome by remember { mutableStateOf(false) }
     var wordQueue by remember { mutableStateOf<List<com.bassmd.bihua.content.WordContext>?>(null) }
@@ -2348,6 +2377,8 @@ fun BihuaApp(
                                 onPrioritize = prioritizeCharacter,
                                 onSkip = skipCharacter,
                                 onSuspend = suspendCharacter,
+                                onResetCharacter = resetCharacter,
+                                onMarkKnownMany = markKnownMany,
                                 onToggleStudyList = toggleStudyList,
                                 memoryLevels = memoryLevels,
                                 onSetMemoryLevel = { entry, level ->
@@ -2511,6 +2542,8 @@ fun BihuaApp(
                                 onPrioritize = prioritizeCharacter,
                                 onSkip = skipCharacter,
                                 onSuspend = suspendCharacter,
+                                onResetCharacter = resetCharacter,
+                                onMarkKnownMany = markKnownMany,
                                 onToggleStudyList = toggleStudyList,
                                 memoryLevels = memoryLevels,
                                 onSetMemoryLevel = { entry, level ->
@@ -3020,6 +3053,8 @@ private fun AppContent(
     onPrioritize: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSkip: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSuspend: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
+    onResetCharacter: (CharacterEntry) -> Unit = {},
+    onMarkKnownMany: (List<CharacterEntry>) -> Unit = {},
     onToggleStudyList: (CharacterEntry) -> Unit = {},
     memoryLevels: Map<String, MemoryLevel> = emptyMap(),
     onSetMemoryLevel: (CharacterEntry, MemoryLevel?) -> Unit = { _, _ -> },
@@ -3140,6 +3175,8 @@ private fun AppContent(
             onPrioritize = onPrioritize,
             onSkip = onSkip,
             onSuspend = onSuspend,
+            onResetCharacter = onResetCharacter,
+            onMarkKnownMany = onMarkKnownMany,
             onToggleStudyList = onToggleStudyList,
             memoryLevels = memoryLevels,
             onSetMemoryLevel = onSetMemoryLevel,

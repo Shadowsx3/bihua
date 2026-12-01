@@ -1430,6 +1430,21 @@ class IosProgressStore(
         save(rotateBackup = false)
     }
 
+    /**
+     * Drops one character's card and the review history stored on it, so the
+     * character returns as new. Notes, lists, and other characters stay.
+     */
+    fun resetCharacter(character: CharacterEntry, settings: AppSettings) {
+        // iOS cards are keyed by character id; accept the prefixed card keys
+        // too so a document imported from Android resets the same entry.
+        val keys = setOf(character.id) + CardKey.fallbacks(character, settings)
+        val existing = file.cards.keys.filter { it in keys }
+        if (existing.isEmpty()) return
+        file = file.copy(cards = file.cards - existing.toSet())
+        revision += 1
+        save()
+    }
+
     /** Clears one course's paused lesson, or every course when mode is null. */
     fun clearSession(mode: StudyMode? = null) {
         val sessions = if (mode == null) emptyMap() else file.sessions - mode.name

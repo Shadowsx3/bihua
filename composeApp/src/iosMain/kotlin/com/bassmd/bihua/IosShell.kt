@@ -2730,6 +2730,17 @@ private fun IosCharacterDetailPage(
             }
             IosDesk.sfx.play(IosSfx.Effect.TICK)
         },
+        onReset = {
+            IosDesk.progress.resetCharacter(entry, settings)
+            IosDesk.store.updateSettings {
+                it.copy(
+                    priorityIds = it.priorityIds - entry.id,
+                    skippedUntil = it.skippedUntil - entry.id,
+                    suspendedIds = it.suspendedIds - entry.id,
+                )
+            }
+            IosDesk.sfx.play(IosSfx.Effect.TICK)
+        },
         onMatureChange = { include ->
             IosDesk.store.updateSettings { it.copy(includeMatureContent = include) }
         },

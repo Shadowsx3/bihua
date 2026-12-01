@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Compare
@@ -162,6 +163,10 @@ fun CharactersScreen(
     onPrioritize: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSkip: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
     onSuspend: (CharacterEntry, Boolean) -> Unit = { _, _ -> },
+    /** Drops one character's card and review history so it returns as new. */
+    onResetCharacter: (CharacterEntry) -> Unit = {},
+    /** Marks several characters known at once (bulk selection). */
+    onMarkKnownMany: (List<CharacterEntry>) -> Unit = {},
     onToggleStudyList: (CharacterEntry) -> Unit = {},
     brush: com.bassmd.bihua.settings.BrushConfig = com.bassmd.bihua.settings.BrushConfig(),
     allowFinger: Boolean = false,
@@ -193,6 +198,7 @@ fun CharactersScreen(
     // result grid with a character page.
     var detailPushed by browseState.detailPushedState
     var showReset by remember { mutableStateOf(false) }
+    var showBulkReset by remember { mutableStateOf(false) }
     var resetChecked by remember { mutableStateOf(false) }
     var levelFilter by browseState.levelFilterState
     var frequencyLimit by browseState.frequencyLimitState
@@ -200,6 +206,12 @@ fun CharactersScreen(
     var showFilters by remember { mutableStateOf(false) }
     var showDrawSearch by remember { mutableStateOf(false) }
     var showDictionary by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val exitSelection = {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
 
     val all = characters
     val counts = remember(all) { all.groupingBy { it.status }.eachCount() }
@@ -321,13 +333,31 @@ fun CharactersScreen(
                             onDrawSearch = { showDrawSearch = true },
                             onOpenDictionary = { showDictionary = true },
                             wrapFilters = LocalFoldState.current == FoldState.BOOK,
+                            selectionMode = selectionMode,
+                            onToggleSelectionMode = {
+                                if (selectionMode) {
+                                    exitSelection()
+                                } else {
+                                    selectedId = null
+                                    detailPushed = false
+                                    selectionMode = true
+                                }
+                            },
                         )
                         CharacterGrid(
                             entries = filtered,
                             selectedId = selectedId,
                             queryActive = query.isNotBlank(),
-                            onSelect = { selectedId = it.id },
+                            onSelect = {
+                                if (selectionMode) {
+                                    selectedIds = if (it.id in selectedIds) selectedIds - it.id else selectedIds + it.id
+                                } else {
+                                    selectedId = it.id
+                                }
+                            },
                             state = gridState,
+                            selectionMode = selectionMode,
+                            selectedIds = selectedIds,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -538,18 +568,97 @@ fun CharactersScreen(
                             onDrawSearch = { showDrawSearch = true },
                             onOpenDictionary = { showDictionary = true },
                             wrapFilters = LocalFoldState.current == FoldState.BOOK,
+                            selectionMode = selectionMode,
+                            onToggleSelectionMode = {
+                                if (selectionMode) {
+                                    exitSelection()
+                                } else {
+                                    selectedId = null
+                                    detailPushed = false
+                                    selectionMode = true
+                                }
+                            },
                         )
                         CharacterGrid(
                             entries = filtered,
                             selectedId = selectedId,
                             queryActive = query.isNotBlank(),
                             onSelect = { entry ->
-                                selectedId = entry.id
-                                detailPushed = true
+                                if (selectionMode) {
+                                    selectedIds = if (entry.id in selectedIds) {
+                                        selectedIds - entry.id
+                                    } else {
+                                        selectedIds + entry.id
+                                    }
+                                } else {
+                                    selectedId = entry.id
+                                    detailPushed = true
+                                }
                             },
                             state = gridState,
+                            selectionMode = selectionMode,
+                            selectedIds = selectedIds,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+        }
+        if (selectionMode) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp, start = 16.dp, end = 16.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = PaperWarm,
+                tonalElevation = 6.dp,
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${selectedIds.size} selected",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = InkDark,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { selectedIds = filtered.mapTo(HashSet()) { it.id } },
+                        ) { Text("Select all") }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                    ) {
+                        val chosen = all.filter { it.id in selectedIds }
+                        val enabled = chosen.isNotEmpty()
+                        TextButton(
+                            enabled = enabled,
+                            onClick = {
+                                onMarkKnownMany(chosen)
+                                exitSelection()
+                                scope.launch {
+                                    snackbar.showSnackbar("${chosen.size} marked as known.")
+                                }
+                            },
+                        ) { Text("Mark known") }
+                        TextButton(
+                            enabled = enabled,
+                            onClick = {
+                                chosen.filter { it.id !in suspendedIds }
+                                    .forEach { onSuspend(it, true) }
+                                exitSelection()
+                                scope.launch {
+                                    snackbar.showSnackbar("${chosen.size} paused from reviews.")
+                                }
+                            },
+                        ) { Text("Suspend") }
+                        TextButton(
+                            enabled = enabled,
+                            onClick = { showBulkReset = true },
+                        ) {
+                            Text("Reset", color = MaterialTheme.colorScheme.error)
+                        }
+                        TextButton(onClick = exitSelection) { Text("Cancel") }
                     }
                 }
             }
@@ -558,7 +667,11 @@ fun CharactersScreen(
             hostState = snackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 96.dp, start = 16.dp, end = 16.dp),
+                .padding(
+                    bottom = if (selectionMode) 210.dp else 96.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                ),
         )
     }
 
@@ -648,7 +761,7 @@ fun CharactersScreen(
             title = { Text("Reset ${selected.character}?") },
             text = {
                 Column {
-                    Text("This clears the card state, review history, and drawings for this character. Other characters stay as they are.")
+                    Text("This clears the card state and review history for this character. Notes, lists, and the other characters stay.")
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
@@ -662,15 +775,49 @@ fun CharactersScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val entry = selected
                         showReset = false
                         resetChecked = false
-                        scope.launch { snackbar.showSnackbar("Reset queued. Memory storage lands with the session database.") }
+                        entry?.let(onResetCharacter)
+                        scope.launch {
+                            snackbar.showSnackbar(
+                                if (entry != null) "${entry.character} is new again." else "Character reset."
+                            )
+                        }
                     },
                     enabled = resetChecked,
                 ) { Text("Reset") }
             },
             dismissButton = {
                 TextButton(onClick = { showReset = false; resetChecked = false }) { Text("Cancel") }
+            },
+        )
+    }
+    if (showBulkReset) {
+        val chosen = all.filter { it.id in selectedIds }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showBulkReset = false },
+            title = { Text("Reset ${chosen.size} characters?") },
+            text = {
+                Text(
+                    "They return as new and their review history is cleared. " +
+                        "Notes, lists, and other characters stay. This cannot be undone.",
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showBulkReset = false
+                        chosen.forEach(onResetCharacter)
+                        exitSelection()
+                        scope.launch {
+                            snackbar.showSnackbar("${chosen.size} characters are new again.")
+                        }
+                    },
+                ) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkReset = false }) { Text("Cancel") }
             },
         )
     }
@@ -763,6 +910,8 @@ private fun ListHeader(
     onDrawSearch: () -> Unit,
     onOpenDictionary: () -> Unit,
     wrapFilters: Boolean = false,
+    selectionMode: Boolean = false,
+    onToggleSelectionMode: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp),
@@ -849,6 +998,24 @@ private fun ListHeader(
                     }
                 }
             }
+            Spacer(Modifier.width(6.dp))
+            Surface(
+                onClick = onToggleSelectionMode,
+                shape = CircleShape,
+                color = if (selectionMode) Sky.copy(alpha = 0.55f) else PaperWarm,
+            ) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (selectionMode) Icons.Rounded.Close else Icons.Rounded.Checklist,
+                        contentDescription = if (selectionMode) {
+                            "Cancel selection"
+                        } else {
+                            "Select characters"
+                        },
+                        tint = InkDark,
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(6.dp))
         if (wrapFilters) {
@@ -913,6 +1080,8 @@ private fun CharacterGrid(
     onSelect: (CharacterEntry) -> Unit,
     state: LazyGridState,
     modifier: Modifier = Modifier,
+    selectionMode: Boolean = false,
+    selectedIds: Set<String> = emptySet(),
 ) {
     if (entries.isEmpty()) {
         Column(
@@ -956,6 +1125,8 @@ private fun CharacterGrid(
                 CharacterTile(
                     entry = entry,
                     selected = entry.id == selectedId,
+                    actionSelected = entry.id in selectedIds,
+                    selectionMode = selectionMode,
                     onClick = { onSelect(entry) },
                 )
             }
@@ -982,6 +1153,8 @@ private fun CharacterGrid(
                             entry = entry,
                             selected = entry.id == selectedId,
                             showLevelLabel = false,
+                            actionSelected = entry.id in selectedIds,
+                            selectionMode = selectionMode,
                             onClick = { onSelect(entry) },
                         )
                     }
@@ -1038,6 +1211,8 @@ private fun CharacterTile(
     entry: CharacterEntry,
     selected: Boolean,
     showLevelLabel: Boolean = true,
+    actionSelected: Boolean = false,
+    selectionMode: Boolean = false,
     onClick: () -> Unit,
 ) {
     // These are pure text transforms. Cache them per card so scrolling never
@@ -1054,10 +1229,11 @@ private fun CharacterTile(
         }
     }
     val known = entry.status == StudyStatus.KNOWN
-    val label = remember(entry.character, reading, entry.meaning, detail, known) {
+    val label = remember(entry.character, reading, entry.meaning, detail, known, actionSelected) {
         buildString {
             append("${entry.character}, $reading, ${entry.meaning}, $detail")
             if (known) append(", completed")
+            if (actionSelected) append(", selected")
         }
     }
     val shape = RoundedCornerShape(20.dp)
@@ -1065,7 +1241,9 @@ private fun CharacterTile(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) Sky.copy(alpha = 0.52f) else PaperWarm)
+            .background(
+                if (selected || actionSelected) Sky.copy(alpha = 0.52f) else PaperWarm,
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = label
@@ -1108,6 +1286,27 @@ private fun CharacterTile(
                     style = MaterialTheme.typography.labelSmall,
                     color = if (selected) InkDark else InkSoft,
                 )
+            }
+        }
+        if (selectionMode) {
+            Surface(
+                shape = CircleShape,
+                color = if (actionSelected) Mint else PaperWarm,
+                border = BorderStroke(1.5.dp, InkSoft.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp),
+            ) {
+                Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                    if (actionSelected) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = InkDark,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -1911,17 +2110,28 @@ private fun CharacterDetail(
                                 .fillMaxWidth()
                                 .then(
                                     if (speechEnabled) {
-                                        Modifier.clickable {
-                                            onSpeak(
-                                                com.bassmd.bihua.content.SpokenText.word(
-                                                    word.word,
-                                                    word.reading,
-                                                    entry.mode,
-                                                ),
-                                            )
-                                        }
-                                    } else {
                                         Modifier
+                                            .semantics {
+                                                contentDescription =
+                                                    "${word.word}, ${word.reading}, ${word.meaning}"
+                                            }
+                                            .clickable(
+                                                role = Role.Button,
+                                                onClickLabel = "Say it",
+                                            ) {
+                                                onSpeak(
+                                                    com.bassmd.bihua.content.SpokenText.word(
+                                                        word.word,
+                                                        word.reading,
+                                                        entry.mode,
+                                                    ),
+                                                )
+                                            }
+                                    } else {
+                                        Modifier.semantics {
+                                            contentDescription =
+                                                "${word.word}, ${word.reading}, ${word.meaning}"
+                                        }
                                     }
                                 )
                                 .padding(vertical = 6.dp),

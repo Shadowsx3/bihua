@@ -78,7 +78,13 @@ fun PrimaryAction(
             containerColor = accent,
             contentColor = AccentInk,
             disabledContainerColor = accent.copy(alpha = 0.35f),
-            disabledContentColor = InkSoft,
+            // A muted container still needs a readable reason label: on the
+            // dark palette InkSoft over 35% accent fell to 3.57:1 (Butter).
+            disabledContentColor = if (LocalBihuaPalette.current.isDark) {
+                InkDark.copy(alpha = 0.78f)
+            } else {
+                InkSoft
+            },
         ),
         modifier = modifier.heightIn(min = if (compact) 40.dp else TouchTarget).actionLabel(text, enabled, onClick),
     ) {

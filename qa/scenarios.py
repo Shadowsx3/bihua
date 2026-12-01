@@ -3493,16 +3493,95 @@ def grade_help(journey: Journey, state: ScenarioState) -> None:
 
 
 def accessibility(journey: Journey, state: ScenarioState) -> None:
+    """Sweep every reachable surface for clickables with no spoken label.
+
+    The top tabs were the original scope; Settings subpages, the character
+    sheet, the filter sheet and the report composer are where custom icon rows
+    live, so they are part of the gate now.
+    """
     issues: list[str] = []
+
+    def check(label: str) -> None:
+        found = journey.a11y_unlabeled()
+        if found:
+            issues.append(f"{label}: {len(found)} unlabeled clickable nodes")
+        journey.screenshot(f"a11y-{label.lower().replace('/', '-').replace(' ', '-')}")
+
     for screen in ("Home", "Characters", "Progress", "Practice", "Settings"):
         with journey.step(f"a11y {screen}"):
             journey.open_tab(screen)
             time.sleep(0.3)
-            found = journey.a11y_unlabeled()
-            if found:
-                issues.append(f"{screen}: {len(found)} unlabeled clickable nodes")
-            journey.screenshot(f"a11y-{screen.lower()}")
-    journey.artifact_dir.joinpath("a11y.txt").write_text("\n".join(issues) or "no unlabeled clickable nodes")
+            check(screen)
+
+    with journey.step("a11y character detail"):
+        journey.open_tab("Characters")
+        journey.wait("Character, meaning, or reading", timeout=10, exact=False)
+        _tap_first_character_tile(journey)
+        journey.wait("of 2 known", timeout=10, exact=False)
+        check("Characters/detail")
+        # The manage rows and notes sit below the fold on a phone.
+        width, height = journey.d.window_size()
+        for _ in range(3):
+            journey.d.swipe(width // 2, int(height * 0.72), width // 2, int(height * 0.32), 0.2)
+            time.sleep(0.2)
+        check("Characters/detail-scrolled")
+        journey.d.press("back")
+        time.sleep(0.4)
+        if journey.exists("Filters", timeout=1):
+            journey.tap("Filters")
+            time.sleep(0.4)
+            check("Characters/filters")
+            journey.d.press("back")
+            time.sleep(0.4)
+
+    with journey.step("a11y bulk selection"):
+        journey.open_tab("Characters")
+        journey.wait("Character, meaning, or reading", timeout=10, exact=False)
+        journey.tap("Select characters")
+        time.sleep(0.3)
+        check("Characters/select")
+        journey.tap("Select all")
+        time.sleep(0.3)
+        check("Characters/select-all")
+        journey.tap("Cancel selection")
+        time.sleep(0.3)
+
+    sections = (
+        "Profile",
+        "Practice",
+        "Study",
+        "Reminders",
+        "Schedule",
+        "Writing",
+        "Display",
+        "Data",
+        "Help & tour",
+        "About",
+    )
+    for section in sections:
+        with journey.step(f"a11y settings {section}"):
+            journey.open_tab("Settings")
+            journey.tap_visible(section)
+            time.sleep(0.4)
+            check(f"Settings/{section}")
+            journey.d.press("back")
+            time.sleep(0.4)
+
+    with journey.step("a11y report composer"):
+        journey.open_tab("Settings")
+        journey.tap_visible("Help & tour")
+        time.sleep(0.3)
+        journey.tap_visible("Report a problem or idea")
+        time.sleep(0.4)
+        check("Settings/report")
+        journey.d.press("back")
+        time.sleep(0.3)
+
+    journey.artifact_dir.joinpath("a11y.txt").write_text(
+        "\n".join(issues) or "no unlabeled clickable nodes"
+    )
+    if issues:
+        raise JourneyFailure("; ".join(issues))
 
 
 SPELL_FAMILIES = [

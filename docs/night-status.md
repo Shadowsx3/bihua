@@ -791,3 +791,25 @@ rebuild is required before the next Play upload or TestFlight build.
   check in grouped grids) and O1 (listing copy) are marked fixed.
 - The staged 1.1.5 AAB and iOS build 6 still predate this pass; rebuild before
   uploading.
+
+## Accessibility sweep, bulk actions, and real reset — 1 Dec
+
+- The QA `accessibility` scenario now sweeps the character detail (top and
+  scrolled), bulk selection and Select all, all ten Settings subpages, and the
+  report composer, and fails the run when a clickable has no spoken label. It
+  found one: the “Found in words” rows. They now carry
+  “word, reading, meaning” with a “Say it” action. Re-run: **0 unlabeled
+  clickables** across those surfaces.
+- `PaletteContrastTest` now covers accent text on cards and disabled primary
+  buttons. The dark disabled label was 3.57:1 on the Butter fill; it now uses
+  InkDark at 78% and is at least 4.69:1 on every accent.
+- The Android “Reset this character” button was a stub that only queued a
+  message. It now calls `ProgressStore.reset` (card and review history),
+  clears pin/skip/suspend, and reports “<character> is new again.” The iOS
+  detail gains the same row backed by `IosProgressStore.resetCharacter`; a
+  unit test proves notes and other cards survive.
+- Android Characters gains bulk selection: Select icon, check overlays,
+  Select all, and Mark known / Suspend / Reset / Cancel. Verified on the phone
+  AVD: two marked known, two reset to New, a single reset to New, and the
+  action bar wraps cleanly at 1.5× text. iOS bulk selection is not in this
+  pass; iOS has the single reset.

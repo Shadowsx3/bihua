@@ -84,8 +84,26 @@ class PaletteContrastTest {
     }
 
     @Test
-    fun dictionaryReadingInkFlipsWithTheTheme() {
-        assertReadable("SkyDeep reading on light paper", SkyDeep, LightPalette.paper, 4.5)
+    fun accentTextOnCardsPasses() {
+        assertReadable("SkyDeep on light card", SkyDeep, LightPalette.paperWarm, 4.5)
+        assertReadable("SkyLight on dark card", SkyLight, DarkPalette.paperWarm, 4.5)
+        assertReadable("ButterDeep on light card", ButterDeep, LightPalette.paperWarm, 4.5)
+        assertReadable("ButterInk on dark card", Butter, DarkPalette.paperWarm, 4.5)
+    }
+
+    @Test
+    fun disabledPrimaryActionsKeepReadableLabels() {
+        listOf(Sky, Mint, Lilac, Butter, Peach, Rose, Gem).forEach { accent ->
+            val darkFill = blend(accent, DarkPalette.paper, 0.35f)
+            val darkInk = blend(DarkPalette.inkDark, darkFill, 0.78f)
+            assertReadable("dark disabled label on $accent", darkInk, darkFill, 4.5)
+            val lightFill = blend(accent, LightPalette.paper, 0.35f)
+            assertReadable("light disabled label on $accent", LightPalette.inkSoft, lightFill, 4.5)
+        }
+    }
+
+    @Test
+    fun dictionaryReadingInkFlipsWithTheTheme() {        assertReadable("SkyDeep reading on light paper", SkyDeep, LightPalette.paper, 4.5)
         assertReadable("SkyLight reading on dark paper", SkyLight, DarkPalette.paper, 4.5)
     }
 
