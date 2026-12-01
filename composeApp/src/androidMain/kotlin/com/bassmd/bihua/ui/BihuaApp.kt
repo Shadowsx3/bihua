@@ -2233,11 +2233,16 @@ fun BihuaApp(
                         )
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        GlobalHeader(
-                            mode = mode,
-                            onModeChange = changeMode,
-                            profile = profile,
-                        )
+                        // iOS Settings has no global bar: the section page owns
+                        // its title and back action. Keeping the mascot here
+                        // showed the pet twice above the Profile card.
+                        if (tab != Tab.SETTINGS) {
+                            GlobalHeader(
+                                mode = mode,
+                                onModeChange = changeMode,
+                                profile = profile,
+                            )
+                        }
                         if (contentError != null && tab != Tab.SETTINGS) {
                             com.bassmd.bihua.ContentFailureBanner(contentError, retryContent)
                         }
@@ -2390,11 +2395,16 @@ fun BihuaApp(
                 }
                 Box(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize()) {
-                        GlobalHeader(
-                            mode = mode,
-                            onModeChange = changeMode,
-                            profile = profile,
-                        )
+                        // iOS Settings has no global bar: the section page owns
+                        // its title and back action. Keeping the mascot here
+                        // showed the pet twice above the Profile card.
+                        if (tab != Tab.SETTINGS) {
+                            GlobalHeader(
+                                mode = mode,
+                                onModeChange = changeMode,
+                                profile = profile,
+                            )
+                        }
                         if (contentError != null && tab != Tab.SETTINGS) {
                             com.bassmd.bihua.ContentFailureBanner(contentError, retryContent)
                         }

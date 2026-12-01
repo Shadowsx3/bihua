@@ -779,6 +779,10 @@ rebuild is required before the next Play upload or TestFlight build.
 - The month calendar now says colours are variety, not a grade. Help gains a
   “Statuses” card (New / Learning / Review / Known / Tricky) on both platforms,
   and the tour’s Skip announces that the tour can be replayed in Help.
+- Android Profile matches iOS: the card has one pet identity (the picker row)
+  instead of a header avatar plus the same pet again, and the Settings tab no
+  longer draws the global mascot/script bar. The script switcher stays on the
+  other tabs and in Settings → Course.
 - Five `BackupNudge` unit tests; 249 iOS unit tests pass; Android unit tests
   green. Stale audit rows A2 (script chips measured 48 × 48 dp), U10 (known
   check in grouped grids) and O1 (listing copy) are marked fixed.
