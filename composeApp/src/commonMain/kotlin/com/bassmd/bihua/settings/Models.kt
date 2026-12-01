@@ -284,6 +284,8 @@ data class AppSettings(
     val showGradeIntervals: Boolean = false,
     /** Epoch millis when vacation mode started; 0 means off. */
     val vacationStartedAtMs: Long = 0L,
+    /** Epoch millis of the last progress backup export; 0 means never. */
+    val lastBackupAtMs: Long = 0L,
     /** End of the shorter-session return window after vacation. */
     val easeBackUntilMs: Long = 0L,
     val guideMode: GuideMode = GuideMode.FADE,

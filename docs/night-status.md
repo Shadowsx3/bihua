@@ -762,3 +762,25 @@ rebuild is required before the next Play upload or TestFlight build.
 - Android guards ML Kit model preparation/download call sites, Settings model
   buttons, widget alarm scheduling, and remaining Progress/detail reads/writes.
 - The signed AAB was rebuilt: `8acd5251…`.
+
+## Data-safety nudge and comprehension copy — 30 Nov
+
+- Progress has no automatic cloud copy on either platform (Android backup is
+  disabled in the manifest, iOS excludes the progress directory from iCloud),
+  so a lost phone was a silent single copy. `BackupNudge` now tracks
+  `AppSettings.lastBackupAtMs`, set only when a progress backup is actually
+  written (Android SAF write success; iOS file created for the share sheet).
+- Home shows “Back up your progress” after 3 study days and 30 days without an
+  export (or ever), with **Back up** opening Settings → Data. Data shows
+  “Last backup: today / N days ago / No backup yet” on both platforms.
+- Verified on API 29 with 30 seeded study days: the card appears, Export → SAVE
+  writes `bihua-backup-20261130.zip`, Data then reads “Last backup: today”, and
+  the Home card disappears.
+- The month calendar now says colours are variety, not a grade. Help gains a
+  “Statuses” card (New / Learning / Review / Known / Tricky) on both platforms,
+  and the tour’s Skip announces that the tour can be replayed in Help.
+- Five `BackupNudge` unit tests; 249 iOS unit tests pass; Android unit tests
+  green. Stale audit rows A2 (script chips measured 48 × 48 dp), U10 (known
+  check in grouped grids) and O1 (listing copy) are marked fixed.
+- The staged 1.1.5 AAB and iOS build 6 still predate this pass; rebuild before
+  uploading.

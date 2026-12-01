@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -169,6 +170,9 @@ fun HomeScreen(
     onSpeak: (String) -> Unit = {},
     showTourInvite: Boolean = false,
     tourInvite: (@Composable (compact: Boolean) -> Unit)? = null,
+    /** Epoch millis of the last progress backup; 0 means never. */
+    lastBackupAtMs: Long = 0L,
+    onOpenBackup: () -> Unit = {},
     /** Space the native shell reserves below the last row for the tab bar. */
     bottomClearance: Dp = 0.dp,
 ) {
@@ -191,6 +195,16 @@ fun HomeScreen(
     val fresh = if (vacation) 0 else newToday
     var showEndVacation by remember { mutableStateOf(false) }
     val known = characters.count { it.status == StudyStatus.KNOWN }
+    val backupDue = remember(lastBackupAtMs, studyDays) {
+        com.bassmd.bihua.settings.BackupNudge.isDue(
+            studyDays = studyDays,
+            lastBackupAtMs = lastBackupAtMs,
+            nowMs = nowEpochMs(),
+        )
+    }
+    val backupSummary = remember(lastBackupAtMs) {
+        com.bassmd.bihua.settings.BackupNudge.summary(lastBackupAtMs, nowEpochMs())
+    }
     val greeting = greetingForHour(currentHour())
     var selectedDay by remember { mutableStateOf<DayActivity?>(null) }
     var showMore by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -303,6 +317,15 @@ fun HomeScreen(
                         speechEnabled = speechEnabled,
                         onSpeak = onSpeak,
                         onPracticeWord = onPracticeWord,
+                    )
+                }
+            }
+            if (backupDue) {
+                item {
+                    BackupNudgeCard(
+                        summary = backupSummary,
+                        firstBackup = lastBackupAtMs <= 0L,
+                        onBackup = onOpenBackup,
                     )
                 }
             }
@@ -495,6 +518,15 @@ fun HomeScreen(
                                 speechEnabled = speechEnabled,
                                 onSpeak = onSpeak,
                                 onPracticeWord = onPracticeWord,
+                            )
+                        }
+                    }
+                    if (backupDue) {
+                        item {
+                            BackupNudgeCard(
+                                summary = backupSummary,
+                                firstBackup = lastBackupAtMs <= 0L,
+                                onBackup = onOpenBackup,
                             )
                         }
                     }
@@ -1558,3 +1590,45 @@ fun statusColor(status: StudyStatus): Color = when (status) {
 
 @OptIn(kotlin.time.ExperimentalTime::class)
 internal fun nowEpochMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
+
+/**
+ * A quiet reminder that the database is the only copy. It disappears as soon
+ * as a progress backup is exported and returns only after a long gap.
+ */
+@Composable
+private fun BackupNudgeCard(
+    summary: String,
+    firstBackup: Boolean,
+    onBackup: () -> Unit,
+) {
+    SoftCard(Modifier.fillMaxWidth(), color = ButterTint(0.30f)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Rounded.CloudUpload,
+                contentDescription = null,
+                tint = InkDark,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Back up your progress",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = InkDark,
+                )
+                Text(
+                    if (firstBackup) {
+                        "This device is the only copy. Export one now."
+                    } else {
+                        "$summary. Export a fresh copy."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSoft,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onBackup) { Text("Back up") }
+        }
+    }
+}
+

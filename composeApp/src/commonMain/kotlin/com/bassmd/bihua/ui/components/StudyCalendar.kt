@@ -154,7 +154,7 @@ fun StudyCalendarCard(
                     CalendarGrid(days = days, today = today, onDayClick = onDayClick)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Tap any day to see what you wrote.",
+                        "Tap a day to see what you wrote. Colours are variety, not a grade.",
                         modifier = Modifier.padding(horizontal = 18.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSoft,

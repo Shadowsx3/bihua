@@ -1151,6 +1151,7 @@ private fun SectionContent(
             )
             SettingsSection.DATA -> DataSection(
                 backupScope = backupScope,
+                lastBackupAtMs = settings.lastBackupAtMs,
                 onBackupScope = onBackupScope,
                 message = message,
                 onMessage = onMessage,
@@ -2579,6 +2580,7 @@ private fun DisplaySection(
 @Composable
 private fun DataSection(
     backupScope: SettingsBackupScope,
+    lastBackupAtMs: Long,
     onBackupScope: (SettingsBackupScope) -> Unit,
     message: String?,
     onMessage: (String) -> Unit,
@@ -2597,6 +2599,15 @@ private fun DataSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = InkSoft,
                 modifier = Modifier.padding(top = 4.dp),
+            )
+            Text(
+                com.bassmd.bihua.settings.BackupNudge.summary(
+                    lastBackupAtMs,
+                    kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSoft,
+                modifier = Modifier.padding(top = 2.dp),
             )
             Spacer(Modifier.height(10.dp))
             Text("What to export", style = MaterialTheme.typography.labelMedium, color = InkSoft)
@@ -2753,6 +2764,17 @@ private fun HelpSection(
             HelpGrade("Hard", "Slow, but you got there.", Peach)
             HelpGrade("Good", "Right with a little thought.", Mint)
             HelpGrade("Easy", "Instant and effortless.", Sky)
+        }
+    }
+    SoftCard(Modifier.fillMaxWidth(), color = PaperWarm) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Statuses", style = MaterialTheme.typography.titleMedium, color = InkDark)
+            Text(
+                "New: not started. Learning: in its first lessons. Review: scheduled. " +
+                    "Known: finished. Tricky: missed often, still scheduled.",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSoft,
+            )
         }
     }
     SoftCard(

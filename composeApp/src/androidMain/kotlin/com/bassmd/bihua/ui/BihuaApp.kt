@@ -2316,6 +2316,10 @@ fun BihuaApp(
                                 reviewedInRange = reviewedInRange,
                                 confusions = confusions,
                                 onOpenSettings = { tab = Tab.SETTINGS },
+                                onOpenBackup = {
+                                    requestedSettingsSection = "Data"
+                                    tab = Tab.SETTINGS
+                                },
                                 onCompare = { entry ->
                                     compareEntries = listOf(entry)
                                 },
@@ -2470,6 +2474,10 @@ fun BihuaApp(
                                 reviewedInRange = reviewedInRange,
                                 confusions = confusions,
                                 onOpenSettings = { tab = Tab.SETTINGS },
+                                onOpenBackup = {
+                                    requestedSettingsSection = "Data"
+                                    tab = Tab.SETTINGS
+                                },
                                 onCompare = { entry ->
                                     compareEntries = listOf(entry)
                                 },
@@ -2980,6 +2988,7 @@ private fun AppContent(
     recentlyLearned: List<CharacterEntry> = emptyList(),
     confusions: List<CharacterEntry> = emptyList(),
     onOpenSettings: () -> Unit = {},
+    onOpenBackup: () -> Unit = onOpenSettings,
     onSpeak: (String) -> Unit = {},
     onCompare: (CharacterEntry) -> Unit = {},
     onCompareFamily: (List<CharacterEntry>) -> Unit = {},
@@ -3089,6 +3098,8 @@ private fun AppContent(
                     compact = compact,
                 )
             },
+            lastBackupAtMs = settings.lastBackupAtMs,
+            onOpenBackup = onOpenBackup,
         )
 
         Tab.CHARACTERS -> CharactersScreen(

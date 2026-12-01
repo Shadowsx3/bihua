@@ -1747,6 +1747,11 @@ fun IosRouteScreen(
                             compact = compact,
                         )
                     },
+                    lastBackupAtMs = settings.lastBackupAtMs,
+                    onOpenBackup = {
+                        IosDesk.requestedSettingsSection = "data"
+                        onSelectTab(IosRoute.SETTINGS.id)
+                    },
                     bottomClearance = IosTabChrome.bottomClearance,
                 )
                     }
@@ -2230,6 +2235,10 @@ fun IosRouteScreen(
                                 Services.current.files.writeBytes(name, text.encodeToByteArray())
                             }
                             if (written) {
+                                if (backupScope != SettingsBackupScope.SETTINGS) {
+                                    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                                    IosDesk.store.updateSettings { it.copy(lastBackupAtMs = now) }
+                                }
                                 onShareFile("${Services.current.files.filesDir}/$name")
                                 report("Backup ready. Choose where to save it in the share sheet.")
                             } else {
