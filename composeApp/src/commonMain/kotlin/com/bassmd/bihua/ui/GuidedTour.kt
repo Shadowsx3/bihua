@@ -63,7 +63,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -644,10 +643,6 @@ fun GuidedTourOverlay(
                                         cue(QuestSound.TICK)
                                         onClose()
                                     },
-                                    modifier = Modifier.semantics {
-                                        contentDescription =
-                                            "Skip the tour. Replay it in Help and tour."
-                                    },
                                 ) { Text("Skip") }
                             }
                         } else {
@@ -664,10 +659,6 @@ fun GuidedTourOverlay(
                                     onClick = {
                                         cue(QuestSound.TICK)
                                         onClose()
-                                    },
-                                    modifier = Modifier.semantics {
-                                        contentDescription =
-                                            "Skip the tour. Replay it in Help and tour."
                                     },
                                 ) { Text("Skip") }
                             }

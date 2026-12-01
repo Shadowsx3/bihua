@@ -171,6 +171,13 @@ struct RootTabsView: UIViewControllerRepresentable {
                 )
                 popover.permittedArrowDirections = []
             }
+            // Kotlin records the backup only when the share completes; a
+            // cancelled sheet must not look like a saved copy.
+            activity.completionWithItemsHandler = { _, completed, _, _ in
+                if completed {
+                    MainViewControllerKt.backupShared(path: path)
+                }
+            }
             navigation.present(activity, animated: true)
         }
         let saveFile: (String) -> Void = { [weak shell] path in

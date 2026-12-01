@@ -1618,7 +1618,7 @@ private fun BackupNudgeCard(
                 )
                 Text(
                     if (firstBackup) {
-                        "This device is the only copy. Export one now."
+                        "Progress is not backed up automatically. Export a copy."
                     } else {
                         "$summary. Export a fresh copy."
                     },

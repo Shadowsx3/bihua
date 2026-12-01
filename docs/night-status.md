@@ -772,13 +772,16 @@ rebuild is required before the next Play upload or TestFlight build.
   written (Android SAF write success; iOS file created for the share sheet).
 - Home shows “Back up your progress” after 3 study days and 30 days without an
   export (or ever), with **Back up** opening Settings → Data. Data shows
-  “Last backup: today / N days ago / No backup yet” on both platforms.
+  “Last backup: today / N days ago / No backup yet” on both platforms. On iOS
+  the date is recorded only when the share sheet reports a completed save, so
+  cancelling it does not fake a backup.
 - Verified on API 29 with 30 seeded study days: the card appears, Export → SAVE
   writes `bihua-backup-20261130.zip`, Data then reads “Last backup: today”, and
   the Home card disappears.
-- The month calendar now says colours are variety, not a grade. Help gains a
-  “Statuses” card (New / Learning / Review / Known / Tricky) on both platforms,
-  and the tour’s Skip announces that the tour can be replayed in Help.
+- The month calendar now says colours are variety, not a grade, and Help gains
+  a “Statuses” card (New / Learning / Review / Known / Tricky) on both
+  platforms. The tour’s Skip keeps its plain label so the XCUITest lookup and
+  VoiceOver wording stay stable; replay lives in Help & tour.
 - Android Profile matches iOS: the card has one pet identity (the picker row)
   instead of a header avatar plus the same pet again, and the Settings tab no
   longer draws the global mascot/script bar. The script switcher stays on the

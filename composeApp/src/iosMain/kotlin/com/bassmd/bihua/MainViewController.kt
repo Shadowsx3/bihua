@@ -76,6 +76,21 @@ fun flushProgress() {
 }
 
 /**
+ * Called by the iOS share sheet after the learner saved a backup. Only a
+ * completed export counts: opening the sheet and cancelling must not claim the
+ * progress is safe. Settings-only exports do not protect progress.
+ */
+@OptIn(kotlin.time.ExperimentalTime::class)
+fun backupShared(path: String) {
+    val name = path.substringAfterLast('/')
+    val isProgressBackup =
+        name.startsWith("bihua-backup-") || name.startsWith("bihua-progress-")
+    if (!isProgressBackup || !(name.endsWith(".zip") || name.endsWith(".json"))) return
+    val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+    IosDesk.store.updateSettings { it.copy(lastBackupAtMs = now) }
+}
+
+/**
  * Called when iOS activates the app: granting notifications in the system
  * Settings app must take effect without a cold start or a settings change.
  */
