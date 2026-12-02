@@ -884,3 +884,16 @@ rebuild is required before the next Play upload or TestFlight build.
 - Uploaded with altool: delivery `d8d6af98-b357-45db-9a83-9609fcc4d7cb`,
   58,301,242 bytes, **UPLOAD SUCCEEDED**, processing state **VALID**.
 - Version 1.0.1, build 7, minimum iOS 18. No App Review submission was made.
+
+## Fresh 1.1.5 AAB — 2 Dec
+
+- Rebuilt from the final tree after the hardening, accessibility, bulk/reset
+  and legacy passes: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
+  (24 MB), SHA-256
+  `1800cc5ea0bca639d635cec0fc72af4eea84fe3e9fb50fbae8eaf65504ec9a87`.
+- `scripts/play-audit.sh`: **all checks passed** — versionCode 26,
+  versionName 1.1.5, target 37, min 29, arm64-only, upload-key signed,
+  expected permissions only, debuggable false.
+- Release APK SHA-256:
+  `3af6c58e1f0ffa83374f1df45a28a10b6799b744d9f8507f6dda687884c952b3`.
+- 1.1.4 remains in closed testing; no Play upload was made in this pass.

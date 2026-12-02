@@ -1,8 +1,8 @@
 # iOS App Store checklist
 
-Status: **1.0 approved**. Version 1.0.1, build 6 is prepared for the next
-submission and has not been uploaded while the one-week patch batch is being
-finished. The 1.0 submission was `641800e4-28f5-40e6-859b-6fff8e4f9cf5`.
+Status: **1.0 approved**. Version 1.0.1, build 7 is on TestFlight (`VALID`)
+and is the submission candidate. The 1.0 submission was
+`641800e4-28f5-40e6-859b-6fff8e4f9cf5`.
 This is the list of questions App Store Connect and App Review ask, the answer
 Bihua gives, and where the proof lives.
 
@@ -20,7 +20,7 @@ Plan: `docs/ios-kmp-plan.md`. The local listing draft is `store/ios-listing.md`
 | Price | Free, no in-app purchase, no subscription, no donation link | App Store Connect |
 | Copyright | © 2026 Jose Manuel Buslon | `NSHumanReadableCopyright` |
 | Bundle id | `com.bassmd.bihua` | Xcode target |
-| Version / build | 1.0.1 / 6 | `iosApp/project.yml`, App Store Connect |
+| Version / build | 1.0.1 / 7 | `iosApp/project.yml`, App Store Connect |
 | Devices | iPhone and iPad, universal, all orientations | `TARGETED_DEVICE_FAMILY=1,2` |
 | Minimum iOS | 18.0 | deployment target |
 | Release | Manual — goes live only when the owner releases it | App Store Connect |
@@ -110,7 +110,7 @@ The submitted notes live in App Store Connect; the local copy is
 ## Current state
 
 - App Store 1.0 is approved and released.
-- 1.0.1 (6) is on TestFlight (`VALID`), not submitted for review.
+- 1.0.1 (7) is on TestFlight (`VALID`), not submitted for review.
 - `iosApp/project.yml` now builds 7 for the next archive.
 
 ## Submission record

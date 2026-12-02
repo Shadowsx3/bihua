@@ -74,3 +74,19 @@ reports, the worksheet PDF, spell quest, compare, the ML Kit reader, and sounds
 are present. Parity is complete; the intentional absences are listed in
 `README.md`. Version 1.0 build 5 was submitted for App Review on 28 November
 2026 and is waiting for review, with a manual release.
+
+## Submit 1.0.1 (7)
+
+The binary is already on TestFlight (`d8d6af98-b357-45db-9a83-9609fcc4d7cb`,
+`VALID`). To submit, in App Store Connect:
+
+1. My Apps → Bihua → **+ Version** → `1.0.1`.
+2. Attach build **7** (1.0.1).
+3. What's New: copy the 1.0.1 block from `store/ios-listing.md`.
+4. Review notes: no account or sign-in; the app is offline-first; the
+   handwriting reader is an optional ~20 MB on-device download, and the app
+   works without it; progress stays on the device and exports/imports through
+   Files.
+5. Confirm App Privacy and age rating still match build 7 (unchanged from 1.0).
+6. Submit for review. Do not submit from the command line; the owner makes the
+   final call.

@@ -1,4 +1,38 @@
-## 1.1.2 (in progress)
+## 1.1.5 (in progress)
+
+- Hangul letter names now show on the card and are accepted in the quiz.
+- Japanese kana pronunciation checks accept the romaji shown on the card and
+  the kana itself; Korean Hanja alternate readings and the known polyphonic
+  Chinese cards are corrected.
+- Short and large-text screens scroll on onboarding, session complete, the
+  dictionary landing, and the day-detail sheet; calendar days are 48 dp.
+- The guided tour runs in its own accessibility window, reads cleanly with
+  TalkBack, and the backup reminder makes the manual export visible.
+- Bulk character actions and a real per-character reset; Android 10 backup
+  export falls back to a checkpointed copy; iOS backup work runs off the main
+  thread.
+
+## 1.1.4
+
+- Fixed the guided tour spotlight and card on small and landscape screens.
+- Added tone and script guides for pinyin, kana, kanji, Hangul, and Hanja.
+- Hangul letters are read by name, so ㅇ is 이응.
+- The interface stays left-to-right on Arabic and other RTL phones.
+- Kept the 1.1.3 crash and restore fixes.
+
+## 1.1.3
+
+- Fixed a crash when Practice opened in phone landscape and when checking the
+  Korean ㅇ reading.
+- Starting the app recovers a damaged or interrupted restore; a damaged
+  preferences file falls back to defaults.
+- Draw search and handwriting-model failures show a message instead of
+  closing the app.
+- Fixed the guided tour on small screens.
+- Added tone and script guides; Android 17 sync asks for nearby-device
+  permission.
+
+## 1.1.2
 
 - The profile is a hand-drawn Mò pet in twelve looks, chosen from a 3 x 4 grid.
   There is no name field and no photo picker; the app never opens the photo

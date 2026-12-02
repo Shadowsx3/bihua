@@ -23,7 +23,7 @@ private. Keep answers consistent with `docs/ios-app-store-checklist.md`,
 - Privacy policy URL: https://shadowsx3.github.io/bihua/privacy.html
 - User privacy choices URL: https://shadowsx3.github.io/bihua/privacy.html#rights
 - Marketing URL: https://shadowsx3.github.io/bihua/
-- Version 1.0.1, build 6. iPhone and iPad, iOS 18.0+.
+- Version 1.0.1, build 7. iPhone and iPad, iOS 18.0+.
 
 ## Promotional text (135 characters)
 
@@ -61,12 +61,16 @@ Import the Android `.zip` backup directly from Files, reliable weekday
 reminders, a count-free iOS reminder that stays truthful, and fixes to the
 lesson queue, XP ledger, paused sessions, and progress recovery. It also fixes
 the Korean ㅇ reading crash, caps very large worksheets, limits imported text
-files, and clamps hostile imported chart dates. The first
-release added four courses, the writing-first review loop, the offline
-dictionary, the character browser, free practice, stroke order, compare,
-progress with a PDF report, a printable practice sheet, spell quest and
-grimoire, study lists, backup export/import, sounds, and optional local
-reminders.
+files, and clamps hostile imported chart dates.
+
+Build 7 adds a backup reminder with one-tap access, larger calendar day
+targets, bulk character actions (mark known, suspend, reset) with a real
+single-character reset, and a guided tour that now reads cleanly with
+VoiceOver and TalkBack. The first release added four courses, the
+writing-first review loop, the offline dictionary, the character browser,
+free practice, stroke order, compare, progress with a PDF report, a printable
+practice sheet, spell quest and grimoire, study lists, backup export/import,
+sounds, and optional local reminders.
 
 ## App Privacy answers
 

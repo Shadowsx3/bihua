@@ -883,8 +883,10 @@ class Journey:
                 continue
             box = bounds(node)
             # A clipped sliver of a control is a layout artifact, not a label
-            # target. Real controls are taller than a few pixels.
-            if box and (box[3] - box[1]) < 8:
+            # target. Real controls are at least 24 px in both axes (48 dp at
+            # mdpi), so a thinner strip is a row under the tab bar, not a
+            # reachable control.
+            if box and ((box[3] - box[1]) < 24 or (box[2] - box[0]) < 24):
                 continue
             # Compose often puts the visible word on a child node. A clickable
             # surface with a labeled child is still understandable.

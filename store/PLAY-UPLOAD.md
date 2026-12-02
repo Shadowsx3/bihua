@@ -1,24 +1,19 @@
 # Play Console upload — Bihua 1.1.5 (versionCode 26)
 
-The AAB is uploaded by hand. The artifact below was rebuilt from the patch
-commit on 30 November 2026 and passed `scripts/play-audit.sh` (versionCode 26,
-target 37, arm64-only, upload-key signed). It adds Hangul letter names on the
-card and in the quiz, fixes Japanese kana checks and Korean Hanja alternate
-readings, corrects the known polyphonic Chinese cards, makes the onboarding and
-review panels scroll, and moves iOS backup work off the main thread.
+The AAB is uploaded by hand. The artifact below was rebuilt from the final
+2 December 2026 tree and passed `scripts/play-audit.sh` (versionCode 26,
+target 37, arm64-only, upload-key signed). It includes the 1.1.5 content fixes
+(Hangul names, kana/Hanja checks, polyphonic readings), the scrolling and backup
+work, the tour accessibility window, the asynchronous iOS first load, 48 dp
+calendar days, the backup nudge, bulk actions and reset, the spoken-label and
+contrast checks, and the legacy cleanup.
 1.1.4 (25) is already in the closed test; do not upload it again.
-
-> **Stale after 30 Nov hardening.** The staged `final-1.1.5` AAB below predates
-> a later pass (tour accessibility window, iOS asynchronous first load, 48 dp
-> calendar days, palace/vacation write guards, export cleanup). Rebuild with
-> `scripts/play-audit.sh` and replace both the file and the hash before
-> uploading; do not ship `1a511d1b…` if that pass is meant to be included.
 
 ## Artifact
 
 - AAB: `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
 - AAB SHA-256:
-  `1a511d1bf7227e4dbdc9d9c6339e1f7bb34765d65895e6f61f843abcfaf4d9e1`
+  `1800cc5ea0bca639d635cec0fc72af4eea84fe3e9fb50fbae8eaf65504ec9a87`
 - Size: 24 MB
 - `targetSdk` / `compileSdk`: 37, `minSdk` 29, arm64-v8a
 - Signature: `CN=Bihua, OU=Mobile, O=Shadowsx3` (`jarsigner -verify` reports
