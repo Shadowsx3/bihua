@@ -896,4 +896,11 @@ rebuild is required before the next Play upload or TestFlight build.
   expected permissions only, debuggable false.
 - Release APK SHA-256:
   `3af6c58e1f0ffa83374f1df45a28a10b6799b744d9f8507f6dda687884c952b3`.
+- Release smoke on API 37: onboarding, lesson/grade (Reveal), restart
+  persistence, and a SAF backup export. On API 29: onboarding, backup export
+  through the Android 10 checkpoint fallback, and import of an API 37 backup
+  (restored the graded state).
+- QA accessibility: phone, tablet and fold-inner all report zero unlabeled
+  clickables; `daily80` passes. The journey ignores sub-48 px clipped slivers
+  under the tab/navigation bar.
 - 1.1.4 remains in closed testing; no Play upload was made in this pass.

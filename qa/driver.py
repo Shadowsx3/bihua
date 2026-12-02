@@ -874,6 +874,13 @@ class Journey:
             if label and box:
                 labeled.append(box)
 
+        # A 48 dp control is 48 * density pixels; clipped rows under the tab
+        # bar expose a shorter sliver and are not reachable targets.
+        info = self.d.info
+        dp_width = info.get("displaySizeDpX") or 0
+        density = (info.get("displayWidth", 0) / dp_width) if dp_width else 1.0
+        minimum_px = 48 * density
+
         issues = []
         for node in root.iter("node"):
             if node.attrib.get("clickable") != "true":
@@ -883,10 +890,12 @@ class Journey:
                 continue
             box = bounds(node)
             # A clipped sliver of a control is a layout artifact, not a label
-            # target. Real controls are at least 24 px in both axes (48 dp at
-            # mdpi), so a thinner strip is a row under the tab bar, not a
-            # reachable control.
-            if box and ((box[3] - box[1]) < 24 or (box[2] - box[0]) < 24):
+            # target. A real 48 dp control is at least minimum_px tall at this
+            # density, so a thinner strip is a row under the tab/navigation bar
+            # (or the gesture area), not a reachable control.
+            if box and (
+                (box[3] - box[1]) < minimum_px or (box[2] - box[0]) < minimum_px
+            ):
                 continue
             # Compose often puts the visible word on a child node. A clickable
             # surface with a labeled child is still understandable.
