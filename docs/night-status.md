@@ -904,3 +904,17 @@ rebuild is required before the next Play upload or TestFlight build.
   clickables; `daily80` passes. The journey ignores sub-48 px clipped slivers
   under the tab/navigation bar.
 - 1.1.4 remains in closed testing; no Play upload was made in this pass.
+
+## Final verification — 2 Dec
+
+- iOS UI suite: 86 tests on iPhone 17 Pro. 83 passed in the batch run; the
+  three failures were simulator runner preflight “Busy” errors, not app
+  failures, and all three pass on rerun. The iPad two-pane selection test
+  passes on iPad Pro 13-inch. Build 7 on TestFlight is `VALID`.
+- Android QA: accessibility sweep passes on phone, tablet and fold-inner;
+  `daily80` session passes. Release smoke on API 37 (onboarding, grade,
+  restart, SAF export) and API 29 (onboarding, Android 10 backup fallback,
+  import of a real backup) pass.
+- `play-audit`: all checks pass; final AAB
+  `1800cc5e…` staged with the 1.1.5 notes. No Play or App Review submission was
+  made from this workspace.
