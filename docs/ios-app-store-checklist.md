@@ -1,7 +1,8 @@
 # iOS App Store checklist
 
-Status: **1.0 approved**. Version 1.0.1, build 7 is on TestFlight (`VALID`)
-and is the submission candidate. The 1.0 submission was
+Status: **1.0 approved**. Version 1.0.1, build 7 was submitted for App Review
+on 6 December 2026 (submission `c56eacb5-55f0-4e52-afdf-a8f780f8a090`,
+`WAITING_FOR_REVIEW`). The 1.0 submission was
 `641800e4-28f5-40e6-859b-6fff8e4f9cf5`.
 This is the list of questions App Store Connect and App Review ask, the answer
 Bihua gives, and where the proof lives.
@@ -110,7 +111,7 @@ The submitted notes live in App Store Connect; the local copy is
 ## Current state
 
 - App Store 1.0 is approved and released.
-- 1.0.1 (7) is on TestFlight (`VALID`), not submitted for review.
+- 1.0.1 (7) is `VALID` on TestFlight and submitted for App Review.
 - `iosApp/project.yml` now builds 7 for the next archive.
 
 ## Submission record

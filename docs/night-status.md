@@ -918,3 +918,14 @@ rebuild is required before the next Play upload or TestFlight build.
 - `play-audit`: all checks pass; final AAB
   `1800cc5e…` staged with the 1.1.5 notes. No Play or App Review submission was
   made from this workspace.
+
+## App Review 1.0.1 (7) — 6 Dec
+
+- Submitted for App Review at 14:07 UTC: version 1.0.1, build 7, submission
+  `c56eacb5-55f0-4e52-afdf-a8f780f8a090`, state `WAITING_FOR_REVIEW`.
+- The 1.0.1 version was created through the App Store Connect API; its en-US
+  description, keywords, URLs, 7 iPhone and 7 iPad screenshots, and review
+  notes were inherited from 1.0. What's New uses the short fixes note in
+  `store/ios-whats-new-1.0.1.txt` (no App Privacy text in the submission).
+- Build 7 (`d8d6af98-…`) is `VALID`, not expired, export compliance false,
+  and attached to 1.0.1. Release type is manual, as before.
