@@ -1,6 +1,6 @@
 # Play Store submission
 
-This is the working checklist for the 1.1.5 upload (1.1.4 is in closed testing). It records what the app
+This is the working checklist for the 1.1.5 upload (1.1.4 is in closed testing). 1.1.5 (26) was uploaded and submitted for review on 6 December 2026. It records what the app
 actually does so the Play Console answers stay honest. Update it with the
 release checklist whenever the manifest, SDKs, or data flows change.
 

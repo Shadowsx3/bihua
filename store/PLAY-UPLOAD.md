@@ -1,5 +1,9 @@
 # Play Console upload — Bihua 1.1.5 (versionCode 26)
 
+**Status: uploaded and submitted for review on 6 December 2026** from the AAB
+below (SHA-256 `1800cc5e…`). Keep it in closed testing; do not start a
+production rollout until the review and the closed-test smoke are done.
+
 The AAB is uploaded by hand. The artifact below was rebuilt from the final
 2 December 2026 tree and passed `scripts/play-audit.sh` (versionCode 26,
 target 37, arm64-only, upload-key signed). It includes the 1.1.5 content fixes

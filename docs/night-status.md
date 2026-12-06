@@ -903,7 +903,8 @@ rebuild is required before the next Play upload or TestFlight build.
 - QA accessibility: phone, tablet and fold-inner all report zero unlabeled
   clickables; `daily80` passes. The journey ignores sub-48 px clipped slivers
   under the tab/navigation bar.
-- 1.1.4 remains in closed testing; no Play upload was made in this pass.
+- 1.1.5 (26) was uploaded to Play and sent for review on 6 December 2026
+  from the staged AAB (`1800cc5e…`); 1.1.4 remains in closed testing.
 
 ## Final verification — 2 Dec
 
@@ -929,3 +930,14 @@ rebuild is required before the next Play upload or TestFlight build.
   `store/ios-whats-new-1.0.1.txt` (no App Privacy text in the submission).
 - Build 7 (`d8d6af98-…`) is `VALID`, not expired, export compliance false,
   and attached to 1.0.1. Release type is manual, as before.
+
+## Play submission 1.1.5 (26) — 6 Dec
+
+- The owner uploaded the staged AAB
+  `store/play-assets/final-1.1.5/bihua-1.1.5.aab`
+  (SHA-256 `1800cc5e…`) and submitted the release for review.
+- Release name `1.1.5 closed test`; notes are the 493-character block in
+  `store/release-notes-1.1.5.txt`; the listing copy and assets were verified
+  before upload.
+- iOS 1.0.1 (7) is also `WAITING_FOR_REVIEW`. No production rollout is planned
+  until both reviews finish and the closed-test smoke passes.
