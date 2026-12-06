@@ -941,3 +941,9 @@ rebuild is required before the next Play upload or TestFlight build.
   before upload.
 - iOS 1.0.1 (7) is also `WAITING_FOR_REVIEW`. No production rollout is planned
   until both reviews finish and the closed-test smoke passes.
+
+## App Store 1.0.1 (7) approved — 6 Dec
+
+- App Store Connect now reports version 1.0.1 as `READY_FOR_SALE`
+  (`READY_FOR_DISTRIBUTION`), build 7, review submission `c56eacb5-…`
+  `COMPLETE`. The update is live; 1.0 remains in its history.
