@@ -1,0 +1,6 @@
+Bug fixes and polish:
+
+- Japanese kana and Korean Hanja answers are accepted correctly, and several Chinese readings were corrected.
+- Small and large-text screens scroll properly, and calendar days are easier to tap.
+- Backup export and import are more reliable, with a quiet reminder when a backup is overdue.
+- Resetting a character now works as expected, and the app opens faster.

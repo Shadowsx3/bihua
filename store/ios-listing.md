@@ -57,20 +57,15 @@ handwriting,Chinese,Japanese,Korean,characters,kanji,hanzi,hangeul,offline,flash
 
 ## What's new (version 1.0.1)
 
-Import the Android `.zip` backup directly from Files, reliable weekday
-reminders, a count-free iOS reminder that stays truthful, and fixes to the
-lesson queue, XP ledger, paused sessions, and progress recovery. It also fixes
-the Korean ㅇ reading crash, caps very large worksheets, limits imported text
-files, and clamps hostile imported chart dates.
+Bug fixes and polish:
 
-Build 7 adds a backup reminder with one-tap access, larger calendar day
-targets, bulk character actions (mark known, suspend, reset) with a real
-single-character reset, and a guided tour that now reads cleanly with
-VoiceOver and TalkBack. The first release added four courses, the
-writing-first review loop, the offline dictionary, the character browser,
-free practice, stroke order, compare, progress with a PDF report, a printable
-practice sheet, spell quest and grimoire, study lists, backup export/import,
-sounds, and optional local reminders.
+- Japanese kana and Korean Hanja answers are accepted correctly, and several
+  Chinese readings were corrected.
+- Small and large-text screens scroll properly, and calendar days are easier
+  to tap.
+- Backup export and import are more reliable, with a quiet reminder when a
+  backup is overdue.
+- Resetting a character now works as expected, and the app opens faster.
 
 ## App Privacy answers
 
